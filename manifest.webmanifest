@@ -1,0 +1,9 @@
+{
+  "name": "Last Stand: Endless Fantasy Survival",
+  "short_name": "Last Stand",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#120c1e",
+  "theme_color": "#120c1e"
+}

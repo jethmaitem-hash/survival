@@ -1,0 +1,162 @@
+'use strict';
+// =====================================================================
+// PERMANENT PROGRESSION — character level, class rank, skill trees,
+// weapon mastery, equipment, class evolution. Also stat compilation.
+// =====================================================================
+const MAX_LEVEL = 100;
+const Prog = {
+  xpForLevel: (l) => Math.floor(120 * Math.pow(l, 1.5)),
+  addAccountXp(x) {
+    const d = Save.data; let gained = 0;
+    d.xp += Math.floor(x);
+    while (d.level < MAX_LEVEL && d.xp >= this.xpForLevel(d.level)) { d.xp -= this.xpForLevel(d.level); d.level++; d.sp++; d.spEarned++; gained++; }
+    return gained;
+  },
+  classRec(id) { const d = Save.data; if (!d.classes[id]) d.classes[id] = defaultClassRecord(); return d.classes[id]; },
+  addClassXp(id, x) {
+    const r = this.classRec(id); let gained = 0;
+    r.rxp += Math.floor(x);
+    while (r.rank < MAX_RANK && r.rxp >= CLASS_RANK_XP[r.rank + 1]) { r.rank++; Save.data.sp++; Save.data.spEarned++; gained++; }
+    return gained;
+  },
+  lineage(id) {
+    const out = []; let cur = id, guard = 0;
+    while (cur && guard++ < 6) { out.unshift(cur); const rec = Save.data.classes[cur]; cur = rec && rec.from ? rec.from : (CLASSES[cur].parents.length === 1 ? CLASSES[cur].parents[0] : null); }
+    return out;
+  },
+  masteryLevel(key) { return masteryLevel(Save.data.mastery[key] || 0); },
+  addMastery(key, x) { const d = Save.data; d.mastery[key] = (d.mastery[key] || 0) + x; },
+
+  // ---- skill tree operations ----
+  skillLevel(classId, node) { return (this.classRec(classId).skills[node] || 0); },
+  canLearn(classId, nodeId) {
+    const tree = getSkillTree(classId), n = tree.byId[nodeId], d = Save.data, lvl = this.skillLevel(classId, nodeId);
+    if (!d.unlockedClasses.includes(classId)) return { ok: false, why: 'Class locked' };
+    if (lvl >= n.max) return { ok: false, why: 'Maxed' };
+    if (d.level < n.reqLevel) return { ok: false, why: `Requires character level ${n.reqLevel}` };
+    if (n.req && this.skillLevel(classId, n.req.node) < n.req.lvl) return { ok: false, why: `Requires ${tree.byId[n.req.node].name} Lv${n.req.lvl}` };
+    if (d.sp < n.cost) return { ok: false, why: `Need ${n.cost} skill point${n.cost > 1 ? 's' : ''}` };
+    return { ok: true };
+  },
+  learn(classId, nodeId) {
+    const c = this.canLearn(classId, nodeId); if (!c.ok) return false;
+    const n = getSkillTree(classId).byId[nodeId];
+    Save.data.sp -= n.cost; const r = this.classRec(classId); r.skills[nodeId] = (r.skills[nodeId] || 0) + 1; Save.save(); return true;
+  },
+  pointsSpent(classId) { const t = getSkillTree(classId); let s = 0; for (const [k, v] of Object.entries(this.classRec(classId).skills)) if (t.byId[k]) s += v * t.byId[k].cost; return s; },
+  respecCost(classId) { return Math.round(this.pointsSpent(classId) * 60 * CLASSES[classId].tier); },
+  respec(classId) {
+    const cost = this.respecCost(classId), d = Save.data; if (d.coins < cost || cost <= 0) return false;
+    d.coins -= cost; d.sp += this.pointsSpent(classId); this.classRec(classId).skills = {}; Save.save(); return true;
+  },
+
+  // ---- evolution ----
+  evoRequirements(childId, parentId) {
+    const C = CLASSES[childId], R = EVO_REQ[C.tier], d = Save.data, pr = this.classRec(parentId);
+    const killType = C.reqKill, isBossKill = !!BOSSES[killType];
+    const killNeed = isBossKill ? (C.tier >= 5 ? 3 : 1) : R.kills;
+    const killName = isBossKill ? BOSSES[killType].name : ENEMIES[killType].name;
+    const killCur = (pr.killsBy && pr.killsBy[killType]) || 0;
+    const skillNode = getSkillTree(parentId).byId[C.reqSkill];
+    const skillCur = this.skillLevel(parentId, C.reqSkill);
+    const skillNeed = Math.min(R.skillLvl, skillNode.max);
+    const list = [
+      { label: `Character Level ${R.level}`, cur: d.level, need: R.level },
+      { label: `${CLASSES[parentId].name} Rank ${R.rank}`, cur: pr.rank, need: R.rank },
+      { label: `Reach wave ${R.wave} as ${CLASSES[parentId].name}`, cur: pr.bestWave, need: R.wave },
+    ];
+    if (R.bosses) list.push({ label: `Defeat ${R.bosses} boss${R.bosses > 1 ? 'es' : ''} as ${CLASSES[parentId].name}`, cur: pr.bosses, need: R.bosses });
+    list.push({ label: `Slay ${killNeed} ${killName}${killNeed > 1 && !isBossKill ? 's' : ''} as ${CLASSES[parentId].name}`, cur: killCur, need: killNeed });
+    list.push({ label: `Skill: ${skillNode.name} Lv${skillNeed} (${CLASSES[parentId].name})`, cur: skillCur, need: skillNeed });
+    for (const [m, n] of Object.entries(R.mats)) list.push({ label: `${MAT_NAMES[m]} x${n}`, cur: d.mats[m] || 0, need: n, mat: m });
+    list.push({ label: `${fmt(R.coins)} Coins`, cur: d.coins, need: R.coins, coins: true });
+    if (R.special) list.push({ label: 'Achievement: Dragonbane (defeat the evolved dragon)', cur: d.stats.flags[R.special] ? 1 : 0, need: 1 });
+    list.forEach((r) => (r.ok = r.cur >= r.need));
+    return list;
+  },
+  canEvolve(childId, parentId) {
+    const d = Save.data;
+    if (d.unlockedClasses.includes(childId) || !d.unlockedClasses.includes(parentId)) return false;
+    if (!CLASSES[childId].parents.includes(parentId)) return false;
+    return this.evoRequirements(childId, parentId).every((r) => r.ok);
+  },
+  availableEvolutions(parentId) { return CLASSES[parentId].children.filter((c) => this.canEvolve(c, parentId)); },
+  anyEvolutionAvailable() { const d = Save.data; for (const c of d.unlockedClasses) if (this.availableEvolutions(c).length) return c; return null; },
+  evolve(childId, parentId) {
+    if (!this.canEvolve(childId, parentId)) return false;
+    const d = Save.data, R = EVO_REQ[CLASSES[childId].tier];
+    for (const [m, n] of Object.entries(R.mats)) d.mats[m] -= n;
+    d.coins -= R.coins;
+    d.unlockedClasses.push(childId);
+    d.classes[childId] = defaultClassRecord(); d.classes[childId].from = parentId;
+    d.currentClass = childId;
+    Save.save();
+    return true;
+  },
+
+  // ---- stat compilation ----
+  // Returns { mods, flags } aggregated from all permanent sources for a class
+  permanentMods(classId) {
+    const d = Save.data, C = CLASSES[classId], mods = {}, flags = {};
+    const add = (o, mult = 1) => { if (o) for (const k in o) mods[k] = (mods[k] || 0) + o[k] * mult; };
+    const addF = (o) => { if (o) for (const k in o) { const v = o[k]; if (typeof v === 'number') flags[k] = (flags[k] || 0) + v; else flags[k] = v; } };
+    add(C.stats);
+    if (C.passive) { add(C.passive.mods); addF(C.passive.flags); }
+    // skill trees of the full lineage stack
+    for (const cid of this.lineage(classId)) {
+      const t = getSkillTree(cid), rec = this.classRec(cid);
+      for (const [nid, lvl] of Object.entries(rec.skills)) { const n = t.byId[nid]; if (n && lvl > 0) mods[n.stat] = (mods[n.stat] || 0) + n.val * lvl; }
+    }
+    // equipment
+    for (const s of SLOTS) {
+      const it = d.equipment.slots[s]; if (!it) continue;
+      if (it.slot === 'weapon' && it.arch && it.arch !== C.arch) continue; // incompatible
+      add(it.stats, itemStatMult(it));
+      if (it.unique) { add(UNIQUES[it.unique].mods); addF(UNIQUES[it.unique].flags); }
+    }
+    return { mods, flags };
+  },
+  finalStats(classId, mods) {
+    const d = Save.data, C = CLASSES[classId], tm = TIER_MULT[C.tier], L = d.level;
+    const m = (k) => mods[k] || 0;
+    const maxHp = Math.max(30, (100 + m('hp')) * (1 + m('hpPct')) * tm * (1 + 0.025 * (L - 1)));
+    const s = {
+      maxHp,
+      atk: (10 + m('atk')) * tm * (1 + 0.02 * (L - 1)),
+      dmgMult: 1 + m('atkPct'),
+      atkSpd: Math.max(0.3, 1 + m('atkSpd')),
+      speed: 205 * Math.max(0.4, 1 + m('speedPct')),
+      crit: clamp(0.05 + m('crit'), 0, 1),
+      critDmg: 1.5 + m('critDmg'),
+      armor: Math.max(0, m('armor') * (1 + m('armorPct'))),
+      dr: clamp(m('dr'), 0, 0.8),
+      dodge: clamp(m('dodge'), 0, 0.75),
+      lifesteal: m('lifesteal'),
+      xpMult: 1 + m('xpMult'),
+      pickup: 85 * (1 + m('pickupPct')),
+      cdr: clamp(m('cdr'), 0, 0.6),
+      resist: clamp(m('resist'), 0, 0.8),
+      maxShield: maxHp * m('shieldPct'),
+      regen: m('regen'),
+      range: 1 + m('range'),
+      projCount: Math.floor(m('projCount')),
+      pierce: Math.floor(m('pierce')),
+      explDmg: 1 + m('explDmg'),
+      explRad: 1 + m('explRad'),
+      area: 1 + m('area'),
+      goldMult: 1 + m('goldMult'),
+      rareDrop: m('rareDrop'),
+      dashCd: 2.1 * (1 - clamp(m('dashCd') + m('cdr') * 0.5, 0, 0.75)),
+      dashDist: 165 * (1 + m('dashDist')),
+      freezeCh: m('freezeCh'), burnCh: m('burnCh'), poisonCh: m('poisonCh'),
+      summonDmg: 1 + m('summonDmg'),
+      execute: m('execute'), rage: m('rage'), onKillHeal: m('onKillHeal'), lastStand: clamp(m('lastStand'), 0, 0.7), thorns: m('thorns'),
+      abilityDmg: 1 + m('abilityDmg'), abilityCdr: clamp(m('abilityCdr') + m('cdr'), 0, 0.7), abilityArea: 1 + m('abilityArea'),
+      ultDmg: 1 + m('ultDmg'), ultCharge: 1 + m('ultCharge'), ultArea: 1 + m('ultArea'),
+      spirits: Math.floor(m('spirits')),
+    };
+    return s;
+  },
+};
+const MAT_NAMES = { shard: 'Soul Shard', core: 'Boss Core', scale: 'Dragon Scale', essence: 'Mythic Essence' };
+const MAT_ICONS = { shard: 'shard', core: 'core', scale: 'scale', essence: 'essence' };

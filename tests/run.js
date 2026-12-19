@@ -1,0 +1,19 @@
+// usage: node h.js <script.js>  ; script exports async (pg, shot, log)
+const { chromium, devices } = require('playwright');
+(async () => {
+  const spec = require(require('path').resolve(process.argv[2]));
+  const b = await chromium.launch();
+  const ctx = await b.newContext(spec.device ? devices[spec.device] : { viewport: spec.viewport || { width: 1280, height: 800 } });
+  const pg = await ctx.newPage();
+  const errs = [];
+  pg.on('pageerror', e => errs.push('PAGEERR ' + e.message + ' @ ' + (e.stack||'').split('\n').slice(1,3).join(' | ')));
+  pg.on('console', m => { if (m.type() === 'error' || m.type()==='warning') errs.push(m.type()+': ' + m.text()); });
+  await pg.goto('(process.env.GAME_URL || 'http://localhost:8765/index.html')' + (spec.query || ''));
+  if (spec.clear) { await pg.evaluate(() => localStorage.clear()); await pg.reload(); }
+  await pg.waitForFunction(() => typeof UI !== 'undefined' && UI.cur === 'menu', null, { timeout: 15000 });
+  const dir = require('path').join(__dirname, 'shots') + '/'; require('fs').mkdirSync(dir, { recursive: true });
+  const shot = (n) => pg.screenshot({ path: dir + n + '.png' });
+  try { await spec.run(pg, shot, console.log); } catch (e) { console.log('TEST ERROR', e.message); }
+  console.log('--- errors (' + errs.length + ')'); console.log([...new Set(errs)].slice(0, 25).join('\n'));
+  await b.close();
+})();
