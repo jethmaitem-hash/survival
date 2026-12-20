@@ -44,10 +44,10 @@ Any static host works. Upload the repository as it is.
 - **Wave system:** follows the requested schedule. Champion mini-bosses appear on waves 5/15/25…, bosses every 10 waves, and a new difficulty modifier every 10 waves. Surround "horde" events occur, enemies spawn outside the camera, and the enemy cap adapts to device quality.
 - **16 class-specific armory weapons, 4 per class line.** They auto-fire alongside your class attack, have rarities and 8 levels, and each one evolves:
   - **Warrior:** Throwing Axes, Orbiting Blades, Earthshaker (ground slam), Wind Slash
-  - **Archer:** Assault Rifle, Shotgun, Sniper Rifle, Machine Gun
-  - **Mage:** Laser Gun, Flamethrower, Rocket Launcher, Grenade Launcher
+  - **Archer:** Repeating Crossbow, Scatter Bow, Ballista Longbow, Storm Quiver
+  - **Mage:** Arcane Ray, Dragonfire Tome, Fireball Staff, Frost Bomb Orb
   - **Assassin:** Shuriken Fan, Throwing Kunai, Venom Flask, Shadow Ring
-  A class is only offered its own line's weapons.
+  A class is only offered its own line's weapons. The original spec's 8 firearms were re-themed as these bows and spells with the same mechanics (Assault Rifle → Repeating Crossbow, Shotgun → Scatter Bow, Sniper Rifle → Ballista Longbow, Machine Gun → Storm Quiver, Laser → Arcane Ray, Flamethrower → Dragonfire Tome, Rocket Launcher → Fireball Staff, Grenade Launcher → Frost Bomb Orb).
 - **Level-up choices:** 3 options per level drawn from 29 upgrades with rarities and stack limits, new weapons, weapon levels and evolutions, with 2 rerolls per run. Offers fit your class: each archetype favours its own stats (Warrior: HP, armor, regen; Archer: attack speed, multishot, range; Mage: cooldowns, ultimate, elements; Assassin: crit, dodge, dash). Upgrades that would do nothing for your build (for example Multishot with only a sword) are never offered. Gold and legendary chests give better choices.
 - **Pickups:** Health Potion, Shield Orb, Damage Boost, Speed Boost, Magnet, Bomb, Invincibility, Gold Chest, Legendary Chest, Boss Chest, equipment and materials.
 - **3 arenas** (Grassland, Forest at wave 12, Ruins at wave 25) with trees, rocks, ruins, statues, torches, walls and crystals that block movement. Day/night lighting follows the waves.

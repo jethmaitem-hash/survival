@@ -1,6 +1,7 @@
 'use strict';
 // =====================================================================
-// ARMORY WEAPONS — auto-firing arcane firearms acquired during a run.
+// ARMORY WEAPONS — auto-firing secondary weapons acquired during a run,
+// four per class line (Warrior steel, Archer bows, Mage spells, Assassin blades).
 // Each has rarity, 8 upgrade levels, and an evolution recipe:
 // max level + a specific temporary upgrade + Weapon Mastery 3.
 // =====================================================================
@@ -15,43 +16,43 @@ const RARITY_ORDER = ['common', 'rare', 'epic', 'legendary'];
 // stat keys: dmg (×Attack), cd (s), range, speed, count, spread, crit, pierce, special keys
 const WEAPONS = {
   rifle: {
-    name: 'Assault Rifle', arch: 'archer', kind: 'bullet', unlock: 0, dmg: 0.5, cd: 0.2, range: 520, speed: 950, count: 1, spread: 0.06, crit: 0.05, pierce: 0, sfx: 'gun', target: 'nearest',
-    desc: 'Steady stream of runed bullets at the nearest enemy.', look: { shape: 'rifle', body: '#5a3a24', metal: '#8a909c', accent: '#d4a63a' }, proj: { sprite: 'bullet', color: '#ffd060' },
+    name: 'Repeating Crossbow', arch: 'archer', kind: 'bullet', unlock: 0, dmg: 0.5, cd: 0.2, range: 520, speed: 950, count: 1, spread: 0.06, crit: 0.05, pierce: 0, sfx: 'bow', target: 'nearest',
+    desc: 'Rapid volley of runed bolts at the nearest enemy.', look: {}, wart: { type: 'crossbow', color: '#8a8f9a', hilt: '#6b4426' }, proj: { sprite: 'arrow', color: '#e8d8a0' },
     evo: { into: 'stormrifle', need: 'atkspd' },
   },
   shotgun: {
-    name: 'Shotgun', arch: 'archer', kind: 'shotgun', unlock: 0, dmg: 0.6, cd: 0.95, range: 260, speed: 780, count: 6, spread: 0.6, crit: 0.03, pierce: 1, sfx: 'shotgun', target: 'nearest', knock: 40,
-    desc: 'Close-range spread of pellets with knockback.', look: { shape: 'shotgun', body: '#6a3a20', metal: '#9aa0ac', accent: '#c08030' }, proj: { sprite: 'bullet', color: '#ffb040' },
+    name: 'Scatter Bow', arch: 'archer', kind: 'shotgun', unlock: 0, dmg: 0.6, cd: 0.95, range: 260, speed: 780, count: 6, spread: 0.6, crit: 0.03, pierce: 1, sfx: 'bow', target: 'nearest', knock: 40,
+    desc: 'Looses a close-range spread of arrows that knock foes back.', look: {}, wart: { type: 'bow', color: '#8a5a2c', trim: '#d4a63a' }, proj: { sprite: 'arrow', color: '#f0d090' },
     evo: { into: 'dragonshotgun', need: 'dmg' },
   },
   sniper: {
-    name: 'Sniper Rifle', arch: 'archer', kind: 'bullet', unlock: 900, dmg: 3.2, cd: 1.6, range: 950, speed: 2200, count: 1, spread: 0, crit: 0.25, pierce: 3, sfx: 'sniper', target: 'strongest',
-    desc: 'Targets the toughest enemy with a piercing, high-crit round.', look: { shape: 'sniper', body: '#3a3a44', metal: '#7a808c', accent: '#60c0ff', glow: null }, proj: { sprite: 'bolt', color: '#c0f0ff', len: 34 },
+    name: 'Ballista Longbow', arch: 'archer', kind: 'bullet', unlock: 900, dmg: 3.2, cd: 1.6, range: 950, speed: 2200, count: 1, spread: 0, crit: 0.25, pierce: 3, sfx: 'bow', target: 'strongest',
+    desc: 'Targets the toughest enemy with a piercing, high-crit siege arrow.', look: {}, wart: { type: 'bow', color: '#5a3a24', trim: '#60c0ff', size: 1.25 }, proj: { sprite: 'bolt', color: '#c0f0ff', len: 34 },
     evo: { into: 'phantompiercer', need: 'crit' },
   },
   mg: {
-    name: 'Machine Gun', arch: 'archer', kind: 'bullet', unlock: 1400, dmg: 0.3, cd: 0.085, range: 470, speed: 1000, count: 1, spread: 0.22, crit: 0.03, pierce: 0, sfx: 'gun', target: 'nearest',
-    desc: 'Extreme fire rate with wide spread.', look: { shape: 'mg', body: '#4a4a50', metal: '#7a808c', accent: '#d4a63a' }, proj: { sprite: 'bullet', color: '#fff080' },
+    name: 'Storm Quiver', arch: 'archer', kind: 'bullet', unlock: 1400, dmg: 0.3, cd: 0.085, range: 470, speed: 1000, count: 1, spread: 0.22, crit: 0.03, pierce: 0, sfx: 'bow', target: 'nearest',
+    desc: 'An enchanted quiver that fires arrows at blistering speed.', look: {}, wart: { type: 'bow', color: '#4a6a3a', trim: '#fff080' }, proj: { sprite: 'arrow', color: '#fff0a0' },
     evo: { into: 'gatling', need: 'proj' },
   },
   rocket: {
-    name: 'Rocket Launcher', arch: 'mage', kind: 'rocket', unlock: 1600, dmg: 2.4, cd: 1.8, range: 620, speed: 420, count: 1, spread: 0.1, crit: 0.05, pierce: 0, explode: 85, sfx: 'rocket', target: 'densest',
-    desc: 'Slow rockets that explode in a wide radius.', look: { shape: 'rocket', body: '#4a5a3a', metal: '#8a909c', accent: '#e04030' }, proj: { sprite: 'rocket', color: '#e04030' },
+    name: 'Fireball Staff', arch: 'mage', kind: 'rocket', unlock: 1600, dmg: 2.4, cd: 1.8, range: 620, speed: 420, count: 1, spread: 0.1, crit: 0.05, pierce: 0, explode: 85, sfx: 'magic', target: 'densest',
+    desc: 'Hurls slow, homing fireballs that explode in a wide radius.', look: {}, wart: { type: 'staff', gem: '#ff6020', glow: '#ff4010', hilt2: '#c9a227' }, proj: { sprite: 'orb', color: '#ff7030' },
     evo: { into: 'meteorlauncher', need: 'explrad' },
   },
   flame: {
-    name: 'Flamethrower', arch: 'mage', kind: 'flame', unlock: 0, dmg: 0.32, cd: 0.07, range: 200, speed: 380, count: 1, spread: 0.35, crit: 0.0, pierce: 99, burn: 0.6, sfx: 'flame', target: 'nearest',
-    desc: 'Short-range torrent of fire that ignites enemies.', look: { shape: 'flame', body: '#5a3a24', metal: '#9a8a7a', accent: '#e05020' }, proj: { color: '#ff7020' },
+    name: 'Dragonfire Tome', arch: 'mage', kind: 'flame', unlock: 0, dmg: 0.32, cd: 0.07, range: 200, speed: 380, count: 1, spread: 0.35, crit: 0.0, pierce: 99, burn: 0.6, sfx: 'flame', target: 'nearest',
+    desc: 'A spellbook that breathes a short-range torrent of fire.', look: {}, wart: { type: 'book', color: '#7a2a1a', gem: '#ff8030' }, proj: { color: '#ff7020' },
     evo: { into: 'infernocannon', need: 'dmg' },
   },
   laser: {
-    name: 'Laser Gun', arch: 'mage', kind: 'laser', unlock: 0, dmg: 1.4, cd: 0.7, range: 600, speed: 0, count: 1, spread: 0, crit: 0.08, pierce: 99, width: 10, sfx: 'laser', target: 'nearest',
-    desc: 'Instant beam that pierces every enemy in a line.', look: { shape: 'laser', body: '#3a3a5a', metal: '#b0b8d0', accent: '#40ffff', glow: '#40ffff', runes: true }, proj: { color: '#40ffff' },
+    name: 'Arcane Ray', arch: 'mage', kind: 'laser', unlock: 0, dmg: 1.4, cd: 0.7, range: 600, speed: 0, count: 1, spread: 0, crit: 0.08, pierce: 99, width: 10, sfx: 'laser', target: 'nearest',
+    desc: 'An instant beam of pure arcana that pierces every enemy in a line.', look: {}, wart: { type: 'staff', head: 'star', gem: '#40ffff', glow: '#40e0ff' }, proj: { color: '#40ffff' },
     evo: { into: 'prism', need: 'critdmg' },
   },
   grenade: {
-    name: 'Grenade Launcher', arch: 'mage', kind: 'grenade', unlock: 2200, dmg: 2.0, cd: 1.4, range: 480, speed: 1.0, count: 1, spread: 0.3, crit: 0.05, pierce: 0, explode: 80, sfx: 'grenade', target: 'random',
-    desc: 'Lobs grenades that explode on landing.', look: { shape: 'grenade', body: '#4a5a3a', metal: '#7a808c', accent: '#c0a040' }, proj: { sprite: 'grenade', color: '#5a7a3a' },
+    name: 'Frost Bomb Orb', arch: 'mage', kind: 'grenade', unlock: 2200, dmg: 2.0, cd: 1.4, range: 480, speed: 1.0, count: 1, spread: 0.3, crit: 0.05, pierce: 0, explode: 80, frost: true, sfx: 'magic', target: 'random',
+    desc: 'Lobs orbs of ice that burst and chill enemies on landing.', look: {}, wart: { type: 'orb', color: '#80d8ff', glow: '#40b0ff' }, proj: { sprite: 'orb', color: '#a0e8ff' },
     evo: { into: 'cluster', need: 'expldmg' },
   },
   // ---------- WARRIOR set: thrown steel, orbiting blades, ground slams ----------
@@ -97,14 +98,14 @@ const WEAPONS = {
     evo: { into: 'eclipsering', need: 'dodge' },
   },
   // ---------- evolutions ----------
-  stormrifle: { name: 'Rapid Storm Rifle', evolved: true, base: 'rifle', kind: 'bullet', dmg: 0.8, cd: 0.1, range: 600, speed: 1200, count: 2, spread: 0.08, crit: 0.1, pierce: 1, chain: 2, sfx: 'gun', target: 'nearest', desc: 'Bullets crackle with lightning and chain between foes.', look: { shape: 'rifle', body: '#2a3a6a', metal: '#c0c8e0', accent: '#ffe040', glow: '#ffe040', runes: true }, proj: { sprite: 'bolt', color: '#ffe860', len: 20 } },
-  dragonshotgun: { name: 'Dragon Breath Shotgun', evolved: true, base: 'shotgun', kind: 'shotgun', dmg: 1.0, cd: 0.8, range: 320, speed: 820, count: 10, spread: 0.75, crit: 0.05, pierce: 2, burn: 1.2, knock: 60, sfx: 'shotgun', target: 'nearest', desc: 'Pellets of dragonfire that set the ground ablaze.', look: { shape: 'shotgun', body: '#5a1a14', metal: '#e0a040', accent: '#ff6020', glow: '#ff6020', runes: true }, proj: { sprite: 'orb', color: '#ff6020', r: 4 } },
-  phantompiercer: { name: 'Phantom Piercer', evolved: true, base: 'sniper', kind: 'bullet', dmg: 6, cd: 1.3, range: 1200, speed: 2600, count: 1, spread: 0, crit: 0.45, pierce: 999, homing: 4, critExplode: 90, sfx: 'sniper', target: 'strongest', desc: 'Spectral rounds pierce everything; crits explode.', look: { shape: 'sniper', body: '#2a2a44', metal: '#c0f0ff', accent: '#a0f0ff', glow: '#a0f0ff', runes: true }, proj: { sprite: 'bolt', color: '#a0f0ff', len: 44 } },
-  gatling: { name: 'Gatling Tempest', evolved: true, base: 'mg', kind: 'bullet', dmg: 0.45, cd: 0.05, range: 520, speed: 1150, count: 2, spread: 0.3, crit: 0.06, pierce: 1, sfx: 'gun', target: 'nearest', desc: 'Twin barrels sweep a hurricane of lead.', look: { shape: 'mg', body: '#2a2a30', metal: '#d0b060', accent: '#ff8020', glow: '#ffb040', runes: true }, proj: { sprite: 'bullet', color: '#ffb040' } },
-  meteorlauncher: { name: 'Meteor Launcher', evolved: true, base: 'rocket', kind: 'meteor', dmg: 5, cd: 1.5, range: 700, speed: 0, count: 2, spread: 0, crit: 0.08, pierce: 0, explode: 140, burnZone: true, sfx: 'rocket', target: 'densest', desc: 'Calls down burning meteors that leave fire zones.', look: { shape: 'rocket', body: '#5a2a14', metal: '#e0a040', accent: '#ff6020', glow: '#ff6020', runes: true }, proj: { sprite: 'meteor', color: '#ff6020' } },
-  infernocannon: { name: 'Inferno Cannon', evolved: true, base: 'flame', kind: 'flame', dmg: 0.6, cd: 0.05, range: 300, speed: 480, count: 2, spread: 0.45, crit: 0.03, pierce: 99, burn: 1.5, burnZone: true, sfx: 'flame', target: 'nearest', desc: 'A roaring inferno that leaves scorched earth.', look: { shape: 'flame', body: '#3a1410', metal: '#e0a040', accent: '#ff3010', glow: '#ff5020', runes: true }, proj: { color: '#ff4010' } },
-  prism: { name: 'Prism Annihilator', evolved: true, base: 'laser', kind: 'laser', dmg: 2.6, cd: 0.55, range: 720, speed: 0, count: 3, spread: 0.35, crit: 0.12, pierce: 99, width: 14, sfx: 'laser', target: 'nearest', desc: 'Splits into three rainbow beams of annihilation.', look: { shape: 'laser', body: '#2a2a4a', metal: '#ffffff', accent: '#ff60ff', glow: '#ff80ff', runes: true }, proj: { color: '#ff80ff', rainbow: true } },
-  cluster: { name: 'Cluster Cataclysm', evolved: true, base: 'grenade', kind: 'grenade', dmg: 3.2, cd: 1.2, range: 520, speed: 1.0, count: 2, spread: 0.4, crit: 0.06, pierce: 0, explode: 100, cluster: 5, sfx: 'grenade', target: 'random', desc: 'Grenades burst into a chain of cluster bombs.', look: { shape: 'grenade', body: '#3a2a4a', metal: '#c0a0ff', accent: '#ff60a0', glow: '#ff60a0', runes: true }, proj: { sprite: 'grenade', color: '#a040ff' } },
+  stormrifle: { name: 'Thunderbolt Repeater', evolved: true, base: 'rifle', kind: 'bullet', dmg: 0.8, cd: 0.1, range: 600, speed: 1200, count: 2, spread: 0.08, crit: 0.1, pierce: 1, chain: 2, sfx: 'bow', target: 'nearest', desc: 'Bolts crackle with lightning and chain between foes.', look: {}, wart: { type: 'crossbow', color: '#c0c8e0', hilt: '#2a3a6a', glow: '#ffe040' }, proj: { sprite: 'bolt', color: '#ffe860', len: 20 } },
+  dragonshotgun: { name: 'Dragonfire Volley', evolved: true, base: 'shotgun', kind: 'shotgun', dmg: 1.0, cd: 0.8, range: 320, speed: 820, count: 10, spread: 0.75, crit: 0.05, pierce: 2, burn: 1.2, knock: 60, sfx: 'bow', target: 'nearest', desc: 'A spread of flaming arrows that sets the ground ablaze.', look: {}, wart: { type: 'bow', color: '#5a1a14', trim: '#ff6020', glow: '#ff6020' }, proj: { sprite: 'orb', color: '#ff6020', r: 4 } },
+  phantompiercer: { name: 'Phantom Longbow', evolved: true, base: 'sniper', kind: 'bullet', dmg: 6, cd: 1.3, range: 1200, speed: 2600, count: 1, spread: 0, crit: 0.45, pierce: 999, homing: 4, critExplode: 90, sfx: 'bow', target: 'strongest', desc: 'Spectral arrows pierce everything; crits explode.', look: {}, wart: { type: 'bow', color: '#2a2a44', trim: '#a0f0ff', glow: '#a0f0ff', size: 1.25 }, proj: { sprite: 'bolt', color: '#a0f0ff', len: 44 } },
+  gatling: { name: 'Arrow Tempest', evolved: true, base: 'mg', kind: 'bullet', dmg: 0.45, cd: 0.05, range: 520, speed: 1150, count: 2, spread: 0.3, crit: 0.06, pierce: 1, sfx: 'bow', target: 'nearest', desc: 'A hurricane of twin arrows sweeps the field.', look: {}, wart: { type: 'bow', color: '#2a2a30', trim: '#ffb040', glow: '#ffb040' }, proj: { sprite: 'bullet', color: '#ffb040' } },
+  meteorlauncher: { name: 'Meteor Staff', evolved: true, base: 'rocket', kind: 'meteor', dmg: 5, cd: 1.5, range: 700, speed: 0, count: 2, spread: 0, crit: 0.08, pierce: 0, explode: 140, burnZone: true, sfx: 'magic', target: 'densest', desc: 'Calls down burning meteors that leave fire zones.', look: {}, wart: { type: 'staff', head: 'skull', gem: '#ff6020', glow: '#ff6020' }, proj: { sprite: 'meteor', color: '#ff6020' } },
+  infernocannon: { name: 'Inferno Grimoire', evolved: true, base: 'flame', kind: 'flame', dmg: 0.6, cd: 0.05, range: 300, speed: 480, count: 2, spread: 0.45, crit: 0.03, pierce: 99, burn: 1.5, burnZone: true, sfx: 'flame', target: 'nearest', desc: 'A roaring inferno that leaves scorched earth.', look: {}, wart: { type: 'book', color: '#3a1410', gem: '#ff3010' }, proj: { color: '#ff4010' } },
+  prism: { name: 'Prismatic Ray', evolved: true, base: 'laser', kind: 'laser', dmg: 2.6, cd: 0.55, range: 720, speed: 0, count: 3, spread: 0.35, crit: 0.12, pierce: 99, width: 14, sfx: 'laser', target: 'nearest', desc: 'Splits into three rainbow beams of annihilation.', look: {}, wart: { type: 'staff', head: 'crescent', gem: '#ff80ff', glow: '#ff80ff' }, proj: { color: '#ff80ff', rainbow: true } },
+  cluster: { name: 'Glacial Cataclysm', evolved: true, base: 'grenade', frost: true, kind: 'grenade', dmg: 3.2, cd: 1.2, range: 520, speed: 1.0, count: 2, spread: 0.4, crit: 0.06, pierce: 0, explode: 100, cluster: 5, sfx: 'magic', target: 'random', desc: 'Ice orbs shatter into a chain of freezing blasts.', look: {}, wart: { type: 'orb', color: '#c0f0ff', glow: '#60c0ff' }, proj: { sprite: 'grenade', color: '#a040ff' } },
   cycloneaxes: { name: 'Cyclone Axes', evolved: true, base: 'throwaxe', arch: 'warrior', kind: 'bullet', dmg: 2.4, cd: 0.8, range: 460, speed: 560, count: 3, spread: 0.6, crit: 0.08, pierce: 5, knock: 60, spin: true, homing: 2, sfx: 'heavy', target: 'nearest', desc: 'A storm of homing axes that cleave through crowds.', wart: { type: 'axe', color: '#ffb060', glow: '#ff8020' }, proj: { sprite: 'axe', color: '#ffb060', r: 10 } },
   bladestorm: { name: 'Blade Storm', evolved: true, base: 'orbitblades', arch: 'warrior', kind: 'orbit', dmg: 1.2, cd: 0.3, range: 105, speed: 4.2, count: 4, spread: 0, crit: 0.1, pierce: 0, knock: 40, sfx: 'swing', target: 'nearest', desc: 'Four radiant swords spin around you at blinding speed.', wart: { type: 'sword', color: '#ffe080', glow: '#ffd040' }, proj: { sprite: 'sword', color: '#ffe080', glow: true } },
   titanquake: { name: "Titan's Wrath", evolved: true, base: 'quake', arch: 'warrior', kind: 'pulse', dmg: 3, cd: 2.0, range: 170, speed: 0, count: 1, spread: 0, crit: 0.08, pierce: 0, explode: 170, knock: 110, stun: 0.8, aftershock: true, sfx: 'slam', target: 'nearest', desc: 'Earth-splitting slams followed by a second aftershock wave.', wart: { type: 'hammer', color: '#ffb060', glow: '#ff8020' }, proj: { color: '#ffb060' } },

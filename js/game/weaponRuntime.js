@@ -120,13 +120,13 @@ Object.assign(Game.prototype, {
           const sp = D.speed * (D.kind === 'shotgun' ? rand(0.85, 1.1) : 1);
           this.spawnProj({ x: ox + Math.cos(a) * 18, y: oy + Math.sin(a) * 18, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: D.proj.r || 5, dmg: S.dmg, pierce: S.pierce, life: S.range / sp, img, glowImg: D.evolved ? FxArt.glow(color, 14) : null, src: S.key, critBonus: S.crit, chain: D.chain, homing: D.homing, critExplode: D.critExplode, knock: D.knock, spinV: D.spin ? 14 : 0, size: D.proj.sprite === 'slash' ? 0.8 : 1, burnMul: D.burn, el: D.burn ? 'fire' : D.chain ? 'lightning' : undefined, ox, oy, color, light: D.evolved ? 50 : 0 });
         }
-        this.fx.spark(ox + Math.cos(ang) * 20, oy + Math.sin(ang) * 20, ang, '#ffe080', 2);
+        this.fx.spark(ox + Math.cos(ang) * 20, oy + Math.sin(ang) * 20, ang, color || '#ffe080', 2);
         break;
       }
       case 'rocket': {
         for (let i = 0; i < S.count; i++) {
           const a = ang + (i - (S.count - 1) / 2) * 0.2;
-          this.spawnProj({ x: ox, y: oy, vx: Math.cos(a) * D.speed, vy: Math.sin(a) * D.speed, r: 8, dmg: S.dmg, pierce: 0, life: S.range / D.speed + 0.3, img: projImg('rocket', color), explode: S.explode, src: S.key, critBonus: S.crit, ox, oy, color: '#ff8020', trail: '#ffa040', light: 60, homing: 1.5, onEnd: (pr) => this.explode(pr.x, pr.y, S.explode, S.dmg, '#ff8020', { src: S.key }) });
+          this.spawnProj({ x: ox, y: oy, vx: Math.cos(a) * D.speed, vy: Math.sin(a) * D.speed, r: 8, dmg: S.dmg, pierce: 0, life: S.range / D.speed + 0.3, img: projImg(D.proj.sprite || 'rocket', color, { r: 8 }), glowImg: D.proj.sprite === 'orb' ? FxArt.glow(color, 16) : null, explode: S.explode, src: S.key, critBonus: S.crit, ox, oy, color: '#ff8020', trail: '#ffa040', light: 60, homing: 1.5, onEnd: (pr) => this.explode(pr.x, pr.y, S.explode, S.dmg, '#ff8020', { src: S.key }) });
         }
         break;
       }
@@ -184,10 +184,10 @@ Object.assign(Game.prototype, {
           const t = i === 0 ? tgt : this.pickTarget('random', S.range) || tgt;
           const tx = t.x + rand(-30, 30), ty = t.y + rand(-30, 30);
           const dur = 0.45 + dist(ox, oy, tx, ty) / 900;
-          this.lob('p', ox, oy, tx, ty, dur, 90, projImg('grenade', color), () => {
-            this.explode(tx, ty, S.explode, S.dmg, D.poisonZone ? '#70e040' : D.cluster ? '#c060ff' : '#ff9030', { src: S.key, el: D.poisonZone ? 'poison' : undefined });
+          this.lob('p', ox, oy, tx, ty, dur, 90, projImg(D.proj.sprite || 'grenade', color, { r: 7 }), () => {
+            this.explode(tx, ty, S.explode, S.dmg, D.poisonZone ? '#70e040' : D.frost ? '#a0e8ff' : D.cluster ? '#c060ff' : '#ff9030', { src: S.key, el: D.poisonZone ? 'poison' : D.frost ? 'ice' : undefined });
             if (D.poisonZone) this.addZone({ x: tx, y: ty, r: S.explode * 0.9, dur: 4, dmg: S.dmg * 0.22, el: 'poison', owner: 'p', kind: 'poison', color: '#70e040' });
-            if (D.cluster) for (let k = 0; k < D.cluster; k++) { const a2 = k / D.cluster * TAU, cx = tx + Math.cos(a2) * S.explode, cy = ty + Math.sin(a2) * S.explode; this.after(0.15 + k * 0.06, () => this.explode(cx, cy, S.explode * 0.55, S.dmg * 0.45, '#ff60a0', { src: S.key })); }
+            if (D.cluster) for (let k = 0; k < D.cluster; k++) { const a2 = k / D.cluster * TAU, cx = tx + Math.cos(a2) * S.explode, cy = ty + Math.sin(a2) * S.explode; this.after(0.15 + k * 0.06, () => this.explode(cx, cy, S.explode * 0.55, S.dmg * 0.45, D.frost ? '#c0f0ff' : '#ff60a0', { src: S.key, el: D.frost ? 'ice' : undefined })); }
           });
         }
         break;

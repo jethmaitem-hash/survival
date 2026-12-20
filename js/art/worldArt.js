@@ -303,7 +303,7 @@ const Icons = {
   },
 };
 
-// ---------------- Armory weapons (fantasy firearms) art ----------------
+// ---------------- Legacy armory art (fallback when a weapon has no `wart`) ----------------
 const GunArt = {
   // drawn pointing right, grip near origin. icon=true draws centered
   draw(c, id, icon) {
