@@ -32,7 +32,8 @@ Object.assign(Game.prototype, {
     const p = this.player, n = p.flags.revive || 0;
     if (n > p.reviveCap) { p.revives += n - p.reviveCap; p.reviveCap = n; }
   },
-  xpForLevel(l) { return Math.floor(7 + l * 7 + Math.pow(l, 1.75) * 1.4); },
+  // past level 35 each level costs 7% more than the curve, so levels soft-cap instead of running away
+  xpForLevel(l) { return Math.floor((7 + l * 7 + Math.pow(l, 1.75) * 1.4) * (l > 35 ? Math.pow(1.07, l - 35) : 1)); },
   recomputeStats(first) {
     const p = this.player, mods = { ...p.perm.mods };
     for (const k in p.runMods) mods[k] = (mods[k] || 0) + p.runMods[k];
@@ -92,7 +93,7 @@ Object.assign(Game.prototype, {
     // ---- aiming ----
     const autoAim = Input.st.touch || this.settings.autoAim;
     if (autoAim) {
-      const tgt = this.nearestEnemy(p.x, p.y, 520 * s.range);
+      const tgt = this.focusTarget(520 * s.range);
       if (tgt) p.aim = Math.atan2(tgt.y - 12 - p.y, tgt.x - p.x);
       else if (p.moving) p.aim = Math.atan2(mv.y, mv.x);
       p.hasTarget = !!tgt;

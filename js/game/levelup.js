@@ -11,7 +11,9 @@ const ARCH_UPGRADE_BIAS = {
   assassin: { crit: 1.8, critdmg: 1.8, dodge: 1.6, speed: 1.4, dashcd: 1.6, dashdist: 1.3, poison: 1.5, lifesteal: 1.2, armor: 0.6, regen: 0.8 },
 };
 // Upgrades that may keep stacking past their cap at half strength ("Limit Break")
-const LIMIT_BREAK = new Set(['dmg', 'atkspd', 'critdmg', 'maxhp', 'armor', 'regen', 'expldmg', 'xp', 'gold', 'shield']);
+// (diminishing: each extra rank is weaker than the last; attack speed and armor never break their caps)
+const LIMIT_BREAK = new Set(['dmg', 'critdmg', 'maxhp', 'regen', 'expldmg', 'xp', 'gold']);
+function limitBreakMult(beyond) { return 0.5 / (1 + beyond * 0.25); }
 // In-run ability upgrades (5 ranks each)
 const ABILITY_UPS = {
   abil: { max: 5, mods: { abilityDmg: 0.2, abilityCdr: 0.06, abilityArea: 0.08 }, text: '+20% ability damage · -6% cooldown · +8% area' },
@@ -86,7 +88,7 @@ Object.assign(Game.prototype, {
     switch (c.type) {
       case 'up': {
         const U = UPGRADES[c.id], have = p.upgrades[c.id] || 0;
-        if (c.lb) { const v = upgradeValue(c.id, c.rarity) * 0.5; return { title: 'Limit Break: ' + U.name, desc: U.fmt === 'pct' ? `${U.label} +${Math.round(v * 100)}% (no cap)` : `${U.label} +${+v.toFixed(2)} (no cap)`, icon: U.icon, color: RARITY[c.rarity].color, rarity: c.rarity, tag: 'Limit Break', lvl: `+${have - U.max + 1} beyond max` }; }
+        if (c.lb) { const v = upgradeValue(c.id, c.rarity) * limitBreakMult(have - U.max); return { title: 'Limit Break: ' + U.name, desc: U.fmt === 'pct' ? `${U.label} +${Math.round(v * 100)}% (no cap)` : `${U.label} +${+v.toFixed(2)} (no cap)`, icon: U.icon, color: RARITY[c.rarity].color, rarity: c.rarity, tag: 'Limit Break', lvl: `+${have - U.max + 1} beyond max` }; }
         return { title: U.name, desc: upgradeText(c.id, c.rarity), icon: U.icon, color: RARITY[c.rarity].color, rarity: c.rarity, tag: U.cat, lvl: `${have} → ${have + 1} / ${U.max}` };
       }
       case 'abil': case 'ultup': {
@@ -105,7 +107,7 @@ Object.assign(Game.prototype, {
     const p = this.player;
     switch (c.type) {
       case 'up': {
-        const U = UPGRADES[c.id], v = upgradeValue(c.id, c.rarity) * (c.lb ? 0.5 : 1);
+        const U = UPGRADES[c.id], v = upgradeValue(c.id, c.rarity) * (c.lb ? limitBreakMult((p.upgrades[c.id] || 0) - U.max) : 1);
         p.upgrades[c.id] = (p.upgrades[c.id] || 0) + 1;
         p.runMods[U.stat] = (p.runMods[U.stat] || 0) + v;
         if (U.extra) for (const k in U.extra) p.runMods[k] = (p.runMods[k] || 0) + U.extra[k] * UP_RARITY_MULT[c.rarity];

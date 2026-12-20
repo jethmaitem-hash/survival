@@ -142,7 +142,7 @@ const Prog = {
       pickup: 85 * (1 + m('pickupPct')),
       cdr: clamp(m('cdr'), 0, 0.6),
       resist: clamp(m('resist'), 0, 0.8),
-      maxShield: maxHp * m('shieldPct'),
+      maxShield: maxHp * clamp(m('shieldPct'), 0, 1.5),
       regen: m('regen'),
       range: 1 + m('range'),
       projCount: Math.floor(m('projCount')),

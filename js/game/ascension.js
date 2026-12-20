@@ -21,7 +21,7 @@ Object.assign(Game.prototype, {
   ascendHint() {
     const p = this.player, C = p.cls, lvl = ASCEND_LEVELS[C.tier];
     if (!lvl || !C.children.length || this.ascOffered[C.tier] || this.ascTrial) return null;
-    const wv = this.mode === 'bossrush' ? `round ${Math.ceil(ASCEND_WAVES[C.tier] / 10) + 1}` : `wave ${ASCEND_WAVES[C.tier]}`;
+    const wv = this.mode === 'bossrush' ? `round ${Math.ceil(ASCEND_WAVES[C.tier] / 10) + 1}` : `${this.journey ? 'floor' : 'wave'} ${ASCEND_WAVES[C.tier]}`;
     return `✦ Next class at LV ${lvl} or ${wv}: ${C.children.map((c) => CLASSES[c].name).join(' / ')}`;
   },
   canAscend() {
@@ -65,7 +65,7 @@ Object.assign(Game.prototype, {
     if (d.unlockedClasses.includes(childId)) this.creditClass = childId;
     else {
       this.ascTrial = { cls: childId, from: prev, waves: 0, need: this.ascTrialNeed(childId) };
-      this.after(3.4, () => this.banner('ASCENSION TRIAL', `Survive ${this.ascTrial ? this.ascTrial.need : 0} ${this.mode === 'bossrush' ? 'boss rounds' : 'waves'} to unlock ${C.name} forever`, '#ffd84a', 3));
+      this.after(3.4, () => this.banner('ASCENSION TRIAL', `Survive ${this.ascTrial ? this.ascTrial.need : 0} ${this.mode === 'bossrush' ? 'boss rounds' : this.journey ? 'floors' : 'waves'} to unlock ${C.name} forever`, '#ffd84a', 3));
     }
     if (typeof HUD !== 'undefined' && Input.st.touch) HUD.setupTouch(this);
   },
@@ -98,6 +98,6 @@ Object.assign(Game.prototype, {
   },
   ascTrialHud() {
     const t = this.ascTrial; if (!t) return null;
-    return { name: `Ascension Trial: ${CLASSES[t.cls].name}`, prog: `${t.waves} / ${t.need} ${this.mode === 'bossrush' ? 'rounds' : 'waves'}`, frac: t.waves / t.need };
+    return { name: `Ascension Trial: ${CLASSES[t.cls].name}`, prog: `${t.waves} / ${t.need} ${this.mode === 'bossrush' ? 'rounds' : this.journey ? 'floors' : 'waves'}`, frac: t.waves / t.need };
   },
 });

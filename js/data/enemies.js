@@ -81,6 +81,8 @@ const BOSSES = {
   lich: { name: 'Lich King', evoName: 'Eternal Lich Sovereign', look: 'lich', hp: 5000, speed: 70, dmg: 30, r: 40, xp: 600, color: '#80e8ff', el: 'ice', attacks: ['soul_bolts', 'summon_skeletons', 'frost_nova', 'bone_ring'], evoAttacks: ['blink_nova', 'grave_field'], deathColor: '#80e8ff', intro: 'The air freezes... THE LICH KING returns from the grave!' },
   dragon: { name: 'Ancient Dragon', evoName: 'Elder Storm Dragon', look: 'dragon', hp: 9000, speed: 90, dmg: 40, r: 56, xp: 800, color: '#ff8020', el: 'fire', attacks: ['fire_breath', 'fireballs', 'wing_shock', 'summon_whelps'], evoAttacks: ['dive', 'meteor_rain'], deathColor: '#ffb040', intro: 'A shadow blots out the sun... THE ANCIENT DRAGON!' },
 };
+// The final guardian of the Journey (wave 60, then every 60 waves). Never rolled into a normal cycle.
+BOSSES.hollowking = { name: 'The Hollow King', evoName: 'The Hollow King Unbound', look: 'hollowking', hp: 14000, speed: 84, dmg: 44, r: 46, xp: 1600, color: '#d060ff', el: 'void', attacks: ['soul_bolts', 'fireballs', 'slam', 'summon_skeletons', 'fire_ring', 'blink_nova'], evoAttacks: ['meteor_rain', 'grave_field', 'quake', 'frost_nova'], deathColor: '#ffd860', intro: 'The thousandth floor. THE HOLLOW KING rises from his throne!', final: true };
 const BOSS_ORDER = ['demonlord', 'golem', 'spiderqueen', 'lich', 'dragon'];
 
 // Boss affixes: from the second boss of a run, each boss rolls 1 (2 from wave 40)
@@ -96,7 +98,7 @@ const BOSS_AFFIX_IDS = Object.keys(BOSS_AFFIXES);
 for (const id in BOSSES) BOSSES[id].id = id;
 
 const GAME_MODES = {
-  endless: { name: 'Endless Survival', desc: 'Survive endless waves. Bosses every 10 waves. How long can you last?', icon: 'skull' },
+  endless: { name: 'The Hollow Tower', desc: 'Climb 1000 floors. Clear each floor, beat a guardian every 10th, and face the Hollow King at the top.', icon: 'skull' },
   bossrush: { name: 'Boss Rush', desc: 'Fight every boss back to back, growing stronger each round. Big boss rewards.', icon: 'crown', unlock: 10 },
   challenge: { name: 'Survival Challenge', desc: 'Survive 10 minutes of accelerated waves. Win for a large bonus.', icon: 'clock', unlock: 5 },
 };

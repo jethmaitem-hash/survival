@@ -21,12 +21,13 @@ module.exports = { async run(pg, shot, log) {
     const r = await pg.evaluate(async (w) => {
       try {
         App.startRun({ mode: 'endless', classId: 'warrior', arena: 'ruins' });
-        const g = App.game; g.wave = w - 1; g.waveT = g.waveDur; g.addBuff('invuln', 99999, null, { invuln: true });
-        for (let i = 0; i < 60 * 8; i++) { g.update(1/60); if (UI.cur === 'levelup') UI.pickChoice(0); }
+        const g = App.game; g.wave = w - 1; g.nextWave(); g.addBuff('invuln', 99999, null, { invuln: true });
+        const fr = () => { if (UI.cur === 'levelup') UI.pickChoice(0); else if (UI.cur === 'ascend') UI.acts.ascend.call(UI, 'stay'); };
+        for (let i = 0; i < 60 * 8; i++) { g.update(1/60); fr(); }
         const b = g.boss; if (!b) return { err: 'no boss' };
         const name = b.name;
         // damage boss in steps through phases while simulating
-        for (let s = 0; s < 10; s++) { g.dealDamage(b, b.maxHp * 0.11, { raw: true, noCrit: true }); for (let i = 0; i < 120; i++) { g.update(1/60); if (UI.cur === 'levelup') UI.pickChoice(0); } }
+        for (let s = 0; s < 14 && !b.dead; s++) { b.stance = 0; b.untargetable = false; b.warded = false; g.dealDamage(b, b.maxHp * 0.11, { raw: true, noCrit: true }); for (let i = 0; i < 120; i++) { g.update(1/60); fr(); } }
         return { over: g.over, name, phase: b.phase, dead: b.dead, bossKills: g.bossKills, pickups: g.pickups.filter(k=>k.type==='bosschest').length };
       } catch (e) { return { err: e.message + ' ' + (e.stack||'').split('\n').slice(1,3).join('|') }; }
     }, w);

@@ -29,10 +29,13 @@ class Game {
     this.quality = Game.resolveQuality(st.quality);
     this.maxEnemies = st.maxEnemies || (this.quality === 'low' ? 140 : this.quality === 'med' ? 220 : 320);
     this.fx = new Effects(this);
+    this.initJourney(opts);
     this.buildWorld();
     this.initAscension();
     this.initPlayer();
     this.initWaves();
+    this.initThreat();
+    if (this.journey) this.startJourney();
     this.cam = { x: this.player.x, y: this.player.y, zoom: 1 };
     this.vw = window.innerWidth || 800; this.vh = window.innerHeight || 600;
     this._view = this.viewRect();
@@ -51,6 +54,7 @@ class Game {
     if (this.slowmo > 0) { this.slowmo -= dtRaw; dt *= 0.35; }
     this.time += dt;
     this.updatePlayer(dt);
+    this.updateThreat(dt);
     this.updateWaves(dt);
     // timers
     for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); try { t.fn(); } catch (e) { console.error(e); } } }
@@ -64,6 +68,7 @@ class Game {
     this.updateTelegraphs(dt);
     this.updatePickups(dt);
     this.fx.update(dt);
+    if (this.bossCard) { this.bossCard.t -= dtRaw; if (this.bossCard.t <= 0) this.bossCard = null; }
     this.updateVisuals(dt);
     this.updateCamera(dt);
     this.score = Math.floor(this.kills * 10 + (this.wave - 1) * 500 + this.bossKills * 5000 + this.time * 2);
@@ -78,6 +83,13 @@ class Game {
     const res = out || this.tmp; let j = 0;
     for (let i = 0; i < res.length; i++) { const e = res[i]; if (!e.dead && dist2(x, y, e.x, e.y) <= (r + e.r) * (r + e.r)) res[j++] = e; }
     res.length = j; return res;
+  }
+  // auto-targeting: the guardian takes priority unless something is right on top of you
+  focusTarget(range) {
+    const p = this.player, b = this.boss;
+    const near = this.nearestEnemy(p.x, p.y, range);
+    if (b && !b.dead && !b.untargetable && !b.warded && dist2(b.x, b.y, p.x, p.y) < range * range && (!near || near === b || dist2(near.x, near.y, p.x, p.y) > 130 * 130)) return b;
+    return near;
   }
   nearestEnemy(x, y, maxR = 9999, filter) {
     let best = null, bd = maxR * maxR;
@@ -121,6 +133,7 @@ class Game {
     this.drawWorld(ctx);
     this.drawZonesAndTelegraphs(ctx);
     this.drawObjectivesWorld(ctx);
+    this.drawGate(ctx);
     this.drawPickups(ctx);
     this.drawCorpses(ctx);
     this.drawActors(ctx);
@@ -146,6 +159,8 @@ class Game {
     const p = this.player;
     if (p.hp < p.stats.maxHp * 0.3 && !p.dead) { ctx.fillStyle = `rgba(200,0,20,${0.12 + 0.08 * Math.sin(this.time * 6)})`; ctx.fillRect(0, 0, W, H); }
     if (this.flash > 0) { ctx.fillStyle = rgba(this.flashColor, Math.min(0.8, this.flash)); ctx.fillRect(0, 0, W, H); }
+    this.drawFade(ctx, W, H);
+    this.drawBossCard(ctx, W, H);
     HUD.draw(ctx, this, W, H);
   }
   drawLighting(ctx, W, H) {
@@ -181,6 +196,7 @@ class Game {
     const phase = ((this.wave - 1) + this.waveT / Math.max(1, this.waveDur)) / 8 * TAU;
     let d = 0.12 + 0.3 * (0.5 - 0.5 * Math.cos(phase));
     if (this.arenaId === 'forest') d += 0.1;
+    d += (ARENAS[this.arenaId] && ARENAS[this.arenaId].dark0) || 0;
     if (this.boss) d += 0.15;
     return d;
   }

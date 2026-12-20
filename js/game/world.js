@@ -3,7 +3,7 @@
 // WORLD — arena generation, environmental collisions, environment draw.
 // =====================================================================
 const PROP_DEF = {
-  tree: { r: 17, oy: 44, scale: 1 }, rock: { r: 18, oy: 6, scale: 1 }, statue: { r: 22, oy: 44, scale: 1 }, pillar: { r: 15, oy: 42, scale: 1 },
+  tree: { r: 17, oy: 44, scale: 1 }, deadtree: { r: 14, oy: 44, scale: 1 }, snowtree: { r: 16, oy: 46, scale: 1 }, rock: { r: 18, oy: 6, scale: 1 }, statue: { r: 22, oy: 44, scale: 1 }, pillar: { r: 15, oy: 42, scale: 1 },
   wall: { r: 14, oy: 22, scale: 1, wall: true }, crystal: { r: 15, oy: 34, scale: 1 }, torch: { r: 7, oy: 28, scale: 1 }, bush: { r: 0, oy: 4, scale: 1, decor: true },
 };
 Object.assign(Game.prototype, {
@@ -42,7 +42,8 @@ Object.assign(Game.prototype, {
     // ground decals
     const dirt = WorldArt.dirtPatch(A.dirt);
     for (let i = 0; i < 55; i++) this.decals.push({ x: rand(0, this.W), y: rand(0, this.H), img: dirt, s: rand(0.8, 2.2), rot: rand(0, TAU) });
-    for (let i = 0; i < 90; i++) this.decals.push({ x: rand(0, this.W), y: rand(0, this.H), img: WorldArt.props.mush[0], s: rand(0.8, 1.3), rot: 0 });
+    if (!A.noDecor) for (let i = 0; i < 90; i++) this.decals.push({ x: rand(0, this.W), y: rand(0, this.H), img: WorldArt.props.mush[0], s: rand(0.8, 1.3), rot: 0 });
+    if (A.lava) { const lava = WorldArt.dirtPatch('#ff5010'); for (let i = 0; i < 40; i++) this.decals.push({ x: rand(0, this.W), y: rand(0, this.H), img: lava, s: rand(0.6, 1.6), rot: rand(0, TAU), glow: true }); }
     this.decals.sort((a, b) => a.y - b.y);
     this._oq = [];
   },

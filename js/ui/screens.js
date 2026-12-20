@@ -81,10 +81,11 @@ const UI = {
           <button data-act="go" data-arg="armory">${this.icon('w:rifle', '#d4a63a')}Armory</button>
           <button data-act="go" data-arg="equipment">${this.icon('slot:chest', '#8a9ab0')}Equipment</button>
           <button data-act="go" data-arg="achievements">${this.icon('trophy', '#ffd84a')}Achievements <small>${ach}/${ACHIEVEMENTS.length}</small></button>
+          <button data-act="go" data-arg="story">${this.icon('crown', '#ffd860')}Story <small>${shardCount()}/5 shards</small></button>
         </div>
         <button class="wide" data-act="go" data-arg="settings">${this.icon('cdr', '#a0a0b0')}Settings</button>
       </div>
-      <div class="menu-foot">${this.currency()}<small>Best wave ${d.stats.bestWave} · ${fmt(d.stats.totalKills)} kills · build ${GAME_BUILD}</small></div>
+      <div class="menu-foot">${this.currency()}<small>Tower floor ${towerData().best || 0}/${TOWER_FLOORS} · ${fmt(d.stats.totalKills)} kills · build ${GAME_BUILD}</small></div>
     </div>`;
     this.root.classList.add('on'); document.body.classList.add('menu');
     App.menuHeroCanvas = document.getElementById('menu-hero');
@@ -95,20 +96,22 @@ const UI = {
       <div class="help">
       <p><b>Phone / tablet:</b> drag anywhere on the left half to move (floating joystick). Your hero <b>auto-aims and auto-attacks</b> the nearest enemy. Buttons on the right: <b>Dash</b>, <b>Ability</b>, <b>Ultimate</b> (charges as you fight). Hold <b>Attack</b> to attack even with auto-fire off.</p>
       <p><b>Keyboard &amp; mouse:</b> WASD move · mouse aims · left click attacks · Space dash · E ability · Q ultimate · Esc pause.</p>
-      <p>Collect XP gems to level up and choose upgrades. Every 10 waves a boss appears. Coins, materials and class XP are kept after each run — use them to evolve classes, learn skills, unlock weapons and upgrade equipment.</p>
+      <p>Collect XP gems to level up and choose upgrades. Climb the Hollow Tower: clear each floor, duel a unique guardian every 10th floor, and face the Hollow King on floor 1000. Coins, materials and class XP are kept after each run — use them to evolve classes, learn skills, unlock weapons and upgrade equipment.</p>
       </div><button class="big" data-act="noop" data-close>Got it</button>`);
   },
   acts: {
     noop() {},
     back() { this.closeModals(); this.showMenu(); },
-    go(id) { this.closeModals(); ({ play: () => this.showPlay(), character: () => this.showCharacter(), classes: () => this.showClasses(), skills: () => this.showSkills(), armory: () => this.showArmory(), equipment: () => this.showEquipment(), achievements: () => this.showAchievements(), settings: () => this.showSettings() })[id](); },
+    go(id) { this.closeModals(); ({ play: () => this.showPlay(), character: () => this.showCharacter(), classes: () => this.showClasses(), skills: () => this.showSkills(), armory: () => this.showArmory(), equipment: () => this.showEquipment(), achievements: () => this.showAchievements(), story: () => this.showStoryScreen(), settings: () => this.showSettings() })[id](); },
     help() { this.showHelp(); },
     // play setup
     mode(id) { Save.data.lastMode = id; this.showPlay(); },
     arena(id) { Save.data.arena = id; this.showPlay(); },
     pickClass(id) { Save.data.currentClass = id; this.playAttack = 0; this.showPlay(); },
     atkOpt(i) { this.playAttack = +i; this.showPlay(); },
-    start() { Save.save(); this.hide(); App.startRun({ mode: Save.data.lastMode, classId: Save.data.currentClass, arena: Save.data.arena, attackOpt: this.playAttack || 0 }); },
+    start() { Save.save(); this.hide(); App.startRun({ mode: Save.data.lastMode, classId: Save.data.currentClass, arena: Save.data.arena, attackOpt: this.playAttack || 0, startFloor: Save.data.towerStart || 1 }); },
+    startFloor(f) { Save.data.towerStart = +f; Save.save(); this.showPlay(); },
+    storyClose() { const g = App.game; this.hide(); if (g) g.paused = false; Input.st.lmb = false; },
     // classes
     lineage(id) { this.classTab = id; this.showClasses(); },
     classInfo(id) { this.showClassInfo(id); },
@@ -194,17 +197,52 @@ const UI = {
   // ===================================================================
   // PLAY SETUP (mode, arena, class)
   // ===================================================================
+  towerStartHtml() {
+    const d = Save.data, t = towerData(), cps = [1];
+    for (let f = 11; f <= t.checkpoint; f += 10) cps.push(f);
+    const show = cps.length > 6 ? [1].concat(cps.slice(-5)) : cps;
+    if (!cps.includes(d.towerStart)) d.towerStart = 1;
+    return `<section><h3>Starting Floor <small>best ${t.best}/${TOWER_FLOORS}</small></h3><div class="opts floors">${show.map((f) => {
+      const r = regionOf(f);
+      return `<button class="opt ${d.towerStart === f ? 'sel' : ''}" data-act="startFloor" data-arg="${f}"><i class="swatch" style="background:${r.R.color}"></i><b>Floor ${f}</b><small>${esc(r.R.name)}${f > 1 ? ' · checkpoint, hero catches up automatically' : ' · the full climb'}</small></button>`;
+    }).join('')}</div><p class="hint">Beat a guardian (every 10th floor) to unlock the floor above it as a checkpoint.</p></section>`;
+  },
+  // in-run story card (prologue / epilogue)
+  showStory(g, which) {
+    if (this.cur === 'levelup' || this.cur === 'ascend' || g.over) { g.after(1, () => this.showStory(g, which)); return; }
+    g.paused = true; this.cur = 'story';
+    const lines = which === 'prologue' ? STORY.prologue : [STORY.king.defeat, STORY.epilogue];
+    this.root.innerHTML = `<div class="overlay levelup story-card"><h2>${which === 'prologue' ? esc(STORY.title) : 'THE CROWN IS WHOLE'}</h2>
+      <div class="story-lines">${lines.map((l, i) => `<p style="animation-delay:${i * 0.6}s">${esc(l)}</p>`).join('')}</div>
+      <div class="row"><button class="big play" data-act="storyClose">${which === 'prologue' ? 'Begin the climb' : 'Continue'}</button></div></div>`;
+    this.root.classList.add('on');
+  },
+  showStoryScreen() {
+    const st = storyData(), t = towerData();
+    const shards = SHARD_ORDER.map((id) => {
+      const S = STORY.shards[id], B = BOSSES[id], got = st.shards[id];
+      const fl = REGIONS.findIndex((R) => R.boss === id) * 10 + 10;
+      return `<div class="story-shard ${got ? 'got' : 'locked'}" style="--sc:${S.color}"><b>${got ? '✦' : '◇'} ${esc(S.name)}</b><small>Held by ${esc(B.name)} · floor ${fl}</small><p>${got ? esc(S.lore) : 'Defeat its guardian to reclaim this shard and learn its story.'}</p></div>`;
+    }).join('');
+    this.screen('story', esc(STORY.title), `
+      <section class="story-pro">${STORY.prologue.map((l) => `<p>${esc(l)}</p>`).join('')}</section>
+      <section><h3>The Climb</h3><p>Highest floor: <b>${t.best}</b> / ${TOWER_FLOORS} · Checkpoint: floor <b>${t.checkpoint}</b></p>
+        <div class="tower-lands">${REGIONS.map((R, i) => `<span style="color:${R.color}">Floors ${i * 10 + 1}–${i * 10 + 10}: ${esc(R.name)}</span>`).join('')}<span>…the six lands repeat, stronger each time, up to floor ${TOWER_FLOORS}. From floor 60 every guardian is unique.</span></div></section>
+      <section><h3>Shards of the Sun Crown (${shardCount()}/5)</h3>${shards}</section>
+      <section><h3>The Hollow King</h3><div class="story-shard ${st.kingDefeated ? 'got' : 'locked'}" style="--sc:#ffd860"><b>${st.kingDefeated ? '♛ Defeated' : '♛ Waiting on floor ' + TOWER_FLOORS}</b><p>${esc(STORY.king.lore)}</p></div>
+        ${st.kingDefeated ? `<p class="story-epi">${esc(STORY.epilogue)}</p>` : ''}</section>`);
+  },
   showPlay() {
     const d = Save.data, best = d.stats.bestWave;
     if (!d.unlockedClasses.includes(d.currentClass)) d.currentClass = 'warrior';
     const C = CLASSES[d.currentClass];
     const modes = Object.entries(GAME_MODES).map(([id, M]) => {
       const locked = M.unlock && best < M.unlock;
-      return `<button class="opt ${d.lastMode === id ? 'sel' : ''} ${locked ? 'disabled locked' : ''}" data-act="mode" data-arg="${id}">${this.icon(M.icon, '#ffd84a')}<b>${M.name}</b><small>${locked ? `Reach wave ${M.unlock} to unlock` : M.desc}</small></button>`;
+      return `<button class="opt ${d.lastMode === id ? 'sel' : ''} ${locked ? 'disabled locked' : ''}" data-act="mode" data-arg="${id}">${this.icon(M.icon, '#ffd84a')}<b>${M.name}</b><small>${locked ? `Reach wave or floor ${M.unlock} to unlock` : M.desc}</small></button>`;
     }).join('');
     const arenas = Object.entries(ARENAS).map(([id, A]) => {
       const locked = best < A.unlock;
-      return `<button class="opt arena ${d.arena === id ? 'sel' : ''} ${locked ? 'disabled locked' : ''}" data-act="arena" data-arg="${id}"><i class="swatch" style="background:linear-gradient(135deg,${A.light},${A.dark})"></i><b>${A.name}</b><small>${locked ? `Reach wave ${A.unlock} to unlock` : A.desc}</small></button>`;
+      return `<button class="opt arena ${d.arena === id ? 'sel' : ''} ${locked ? 'disabled locked' : ''}" data-act="arena" data-arg="${id}"><i class="swatch" style="background:linear-gradient(135deg,${A.light},${A.dark})"></i><b>${A.name}</b><small>${locked ? `Reach floor ${A.unlock} to unlock` : A.desc}</small></button>`;
     }).join('');
     const classes = d.unlockedClasses.map((id) => {
       const K = CLASSES[id];
@@ -215,14 +253,14 @@ const UI = {
     const stats = Prog.finalStats(d.currentClass, Prog.permanentMods(d.currentClass).mods);
     this.screen('play', 'Prepare for Battle', `
       <section><h3>Game Mode</h3><div class="opts">${modes}</div></section>
-      <section><h3>Arena</h3><div class="opts">${arenas}</div></section>
+      ${d.lastMode === 'endless' ? this.towerStartHtml() : `<section><h3>Arena</h3><div class="opts">${arenas}</div></section>`}
       <section><h3>Hero</h3><div class="cls-row">${classes}</div>
         <div class="hero-preview"><img src="${this.heroImg(d.currentClass, true)}">
           <div><h4 style="color:${TIER_COLORS[C.tier]}">${esc(C.name)} <small>${TIER_NAMES[C.tier]}</small></h4><p>${esc(C.desc)}</p>
           ${atkOpts.length > 1 ? `<div class="seg">${atkOpts.map((a, i) => `<button class="${pa === i ? 'sel' : ''}" data-act="atkOpt" data-arg="${i}">${esc(a.name)}</button>`).join('')}</div>` : `<p><b>Attack:</b> ${esc(C.attack.name)}</p>`}
           <div class="mini-stats"><span>❤ ${Math.round(stats.maxHp)}</span><span>⚔ ${stats.atk.toFixed(0)}</span><span>✦ ${Math.round(stats.crit * 100)}%</span><span>🛡 ${Math.round(stats.armor)}</span></div>
           <p class="abil"><b>E</b> ${esc(ABILITIES[C.active].name)} · <b>Q</b> ${esc(ABILITIES[C.ult].name)}</p>
-          ${C.children.length && ASCEND_LEVELS[C.tier] ? `<p class="asc-note">✦ Ascension at run level ${ASCEND_LEVELS[C.tier]} or wave ${ASCEND_WAVES[C.tier]}: ${C.children.map((c) => `<span style="color:${TIER_COLORS[CLASSES[c].tier]}">${esc(CLASSES[c].name)}${d.unlockedClasses.includes(c) ? '' : ' 🔒'}</span>`).join(' / ')}</p>` : ''}</div>
+          ${C.children.length && ASCEND_LEVELS[C.tier] ? `<p class="asc-note">✦ Ascension at run level ${ASCEND_LEVELS[C.tier]} or floor ${ASCEND_WAVES[C.tier]}: ${C.children.map((c) => `<span style="color:${TIER_COLORS[CLASSES[c].tier]}">${esc(CLASSES[c].name)}${d.unlockedClasses.includes(c) ? '' : ' 🔒'}</span>`).join(' / ')}</p>` : ''}</div>
         </div></section>
       <button class="big play sticky" data-act="start">▶ START ${esc(GAME_MODES[d.lastMode].name.toUpperCase())}</button>`);
   },
@@ -248,7 +286,7 @@ const UI = {
       </div></div>
       <section><h3>Attributes <small>(permanent, before run upgrades)</small></h3><div class="stat-grid">${rows.map((r) => `<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')}</div></section>
       <section><h3>Records</h3><div class="stat-grid">
-        <div><span>Best wave</span><b>${d.stats.bestWave}</b></div><div><span>Total kills</span><b>${fmt(d.stats.totalKills)}</b></div><div><span>Bosses slain</span><b>${d.stats.totalBosses}</b></div>
+        <div><span>Best wave / floor</span><b>${d.stats.bestWave}</b></div><div><span>Total kills</span><b>${fmt(d.stats.totalKills)}</b></div><div><span>Bosses slain</span><b>${d.stats.totalBosses}</b></div>
         <div><span>Runs</span><b>${d.stats.runs}</b></div><div><span>Best score</span><b>${fmt(d.stats.bestScore)}</b></div><div><span>Play time</span><b>${fmtTime(d.stats.playTime)}</b></div>
         <div><span>Coins earned</span><b>${fmt(d.stats.totalCoins)}</b></div><div><span>Classes unlocked</span><b>${d.unlockedClasses.length}/${Object.keys(CLASSES).length}</b></div><div><span>${esc(C.name)} best wave</span><b>${rec.bestWave}</b></div>
       </div></section>
@@ -315,7 +353,7 @@ const UI = {
       const P = K.parents.filter((p) => d.unlockedClasses.includes(p)), best = (d.ascBest && d.ascBest[id]) || 0, need = 3 + K.tier;
       const lv = ASCEND_LEVELS[K.tier - 1], wv = ASCEND_WAVES[K.tier - 1];
       reqHtml = `<div class="evo-path asc-path"><h4>Ascend in a run <small>free</small></h4>
-        <p>Start a run as ${K.parents.map((p) => esc(CLASSES[p].name)).join(' or ')}. At run level ${lv} or wave ${wv} the Ascension screen appears — choose <b>${esc(K.name)}</b>, then survive ${need} more waves to unlock it forever.${best ? ` <b>Best attempt: ${best}/${need} waves.</b>` : ''}</p>
+        <p>Start a run as ${K.parents.map((p) => esc(CLASSES[p].name)).join(' or ')}. At run level ${lv} or tower floor ${wv} the Ascension screen appears — choose <b>${esc(K.name)}</b>, then clear ${need} more floors to unlock it forever.${best ? ` <b>Best attempt: ${best}/${need} floors.</b>` : ''}</p>
         ${P.length ? P.map((p) => `<button class="big gold" data-act="ascendFrom" data-arg="${p}">▶ Play as ${esc(CLASSES[p].name)}</button>`).join('') : `<p class="hint">Unlock ${K.parents.map((p) => esc(CLASSES[p].name)).join(' or ')} first.</p>`}</div>
         <h4 class="or">— or evolve instantly —</h4>` + K.parents.map((p) => {
         const has = d.unlockedClasses.includes(p), reqs = Prog.evoRequirements(id, p), can = Prog.canEvolve(id, p);
@@ -576,7 +614,7 @@ const UI = {
         const K = CLASSES[o.id], Ab = ABILITIES[K.active], Ul = ABILITIES[K.ult], col = TIER_COLORS[K.tier];
         return `<button class="card asc" data-act="ascend" data-arg="${o.id}" style="--rc:${col}"><small class="tag">${TIER_NAMES[K.tier]} · Tier ${K.tier}</small><img class="asc-hero" src="${this.heroImg(o.id)}"><b>${esc(K.name)}</b><span>${esc(K.desc)}</span>
           <span class="asc-kit"><i>Passive</i> ${esc(K.passive.name)}<br><i>Ability</i> ${esc(Ab.name)}<br><i>Ultimate</i> ${esc(Ul.name)}</span>
-          <em>${o.unlocked ? 'Already unlocked' : `Trial: survive ${o.need} ${g.mode === 'bossrush' ? 'rounds' : 'waves'} to unlock forever`}</em></button>`;
+          <em>${o.unlocked ? 'Already unlocked' : `Trial: survive ${o.need} ${g.mode === 'bossrush' ? 'rounds' : g.journey ? 'floors' : 'waves'} to unlock forever`}</em></button>`;
       }).join('')}</div>
       <div class="row"><button data-act="ascend" data-arg="stay">Stay ${esc(C.name)} (take a legendary reward)</button></div></div>`;
     this.root.classList.add('on');
@@ -626,7 +664,7 @@ const UI = {
     this.cur = 'gameover';
     document.body.classList.add('menu');
     const lines = [
-      ['Final wave', g.wave], ['Time survived', fmtTime(g.time)], ['Enemies defeated', fmt(g.kills)], ['Bosses defeated', g.bossKills],
+      [g.journey ? 'Highest floor' : 'Final wave', g.wave], ['Time survived', fmtTime(g.time)], ['Enemies defeated', fmt(g.kills)], ['Bosses defeated', g.bossKills],
       ['Level reached', g.player.level], ['Trials completed', R.trials], ['Max combo', g.maxCombo], ['Score', fmt(g.score) + (R.newBest ? ' <i class="new">NEW BEST</i>' : '')],
     ];
     const rew = [
@@ -638,7 +676,7 @@ const UI = {
       ...(R.sp ? [['Skill points earned', '+' + R.sp]] : []),
     ];
     this.root.innerHTML = `<div class="overlay gameover ${g.victory ? 'victory' : ''}"><h2>${g.victory ? 'VICTORY!' : 'YOU HAVE FALLEN'}</h2>
-      <p>${g.victory ? 'You survived the challenge!' : `Your last stand ended on wave ${g.wave}.`}</p>
+      <p>${g.victory ? (g.storyComplete ? 'You conquered the Hollow Tower!' : 'You survived the challenge!') : `Your last stand ended on ${g.journey ? "floor" : "wave"} ${g.wave}.`}</p>
       <div class="go-grid"><section><h3>Run</h3><ul class="reqs">${lines.map((l) => `<li><span>${l[0]}</span><b>${l[1]}</b></li>`).join('')}</ul></section>
       <section><h3>Rewards</h3><ul class="reqs">${rew.map((l) => `<li><span>${l[0]}</span><b>${l[1]}</b></li>`).join('')}</ul></section></div>
       ${R.achievements.length ? `<section class="ach-new"><h3>Achievements unlocked</h3>${R.achievements.map((a) => `<div class="ach got">${this.icon(a.icon, '#ffd84a')}<span><b>${esc(a.name)}</b><small>${esc(a.desc)}</small></span></div>`).join('')}</section>` : ''}

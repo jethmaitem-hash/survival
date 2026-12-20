@@ -9,22 +9,34 @@ Object.assign(Game.prototype, {
     const a = rand(0, TAU), x = clamp(p.x + Math.cos(a) * 420, 120, this.W - 120), y = clamp(p.y + Math.sin(a) * 420, 120, this.H - 120);
     // HP comes from the boss's slot in the run (order is shuffled) so the first boss is never the toughest
     const baseHp = slot === undefined ? B.hp : BOSS_SLOT_HP[Math.min(slot, BOSS_SLOT_HP.length - 1)];
-    const hp = baseHp * this.hpScale(w) * 0.55 * (1 + cycle * 0.5) * (evo ? 1.6 : 1) * (1 + this.diff.hp) * (1 + affixes.length * 0.12);
+    const th = this.threat || { hp: 1, dmg: 1, dps: 0 };
+    // a guardian is a wall: it always takes a real fight, however strong you are
+    // (measured DPS counts area damage on every enemy, so a guardian only "receives" a share of it)
+    const minFight = (25 + (slot || 0) * 7 + Math.min(cycle, 10) * 4 + affixes.length * 6) * (B.final ? 2 : 1) * 0.8;
+    const hp = Math.max(baseHp * this.hpScale(w) * 0.6 * (1 + cycle * 0.5) * (evo ? 1.6 : 1) * (1 + this.diff.hp) * (1 + affixes.length * 0.12) * th.hp, th.dps * minFight);
     const e = {
       id: uid(), type: id, def: { ...B, look: B.look, xp: B.xp }, boss: true, bdef: B, evo, name: evo ? B.evoName : B.name,
-      x, y, r: B.r, hp, maxHp: hp, dmg: B.dmg * this.dmgScale(w) * (1 + this.diff.dmg) * (evo ? 1.25 : 1), speed: B.speed * (evo ? 1.1 : 1), scale: 1, mods: [], elite: true,
+      x, y, r: B.r, hp, maxHp: hp, dmg: B.dmg * this.dmgScale(w) * (1 + this.diff.dmg) * (evo ? 1.25 : 1) * th.dmg * (w <= 10 ? 0.55 : w <= 20 ? 0.8 : 1), speed: B.speed * (evo ? 1.1 : 1), scale: 1, mods: [], elite: true,
       kx: 0, ky: 0, anim: 'walk', animT: 0, hurtT: 0, atkT: 0, facing: 1, slowT: 0, slowAmt: 0, frozenT: 0, stunT: 0, burn: { dps: 0, t: 0 }, poison: { dps: 0, t: 0 }, dotT: 0, markT: 0, markAmp: 0, contactCd: 0, modT: 99,
       ai: { t: 0, cd: 2.5, cd2: 0, state: 'move', st: 0 }, phase: 1, actT: 0, last: null, stance: 0, sheet: enemySheet(B.look, evo), alpha: 1, entering: 1.2,
-      affixes, affT: 4,
+      affixes, affT: 4, slot: slot || 0, duel: !!this.journey,
     };
-    if (affixes.length) e.name = affixes.map((k) => BOSS_AFFIXES[k].name).join(' ') + ' ' + e.name;
+    e.baseHp = baseHp * this.hpScale(w) * 0.6 * (1 + Math.min(cycle, 10) * 0.3) * (1 + affixes.length * 0.12);
+    if (affixes.length && !B.gen) e.name = affixes.map((k) => BOSS_AFFIXES[k].name).join(' ') + ' ' + e.name;
     if (affixes.includes('frenzied')) e.speed *= 1.3;
     this.enemies.push(e);
     this.boss = e; this.bossCount++;
+    if (e.duel) this.startDuel(e);
     if (affixes.length) this.after(3.2, () => { for (const k of affixes) this.notify(`${BOSS_AFFIXES[k].name}: ${BOSS_AFFIXES[k].desc}`, BOSS_AFFIXES[k].color); });
     this.fx.explosion(x, y, 160, B.color, true); this.addShake(14); AudioSys.play('roar');
     this.banner(e.name.toUpperCase(), evo ? 'EVOLVED BOSS' : 'BOSS FIGHT', evo ? '#c060ff' : '#ff4040', 3);
     AudioSys.setMusic('boss');
+    // guardian title card
+    const S = STORY.shards[id], king = id === 'hollowking';
+    const title = king ? 'Lord of the Hollow Tower' : S ? `Guardian of the ${S.name}` : B.gen ? `Guardian of Floor ${w}` : 'Boss';
+    const taunt = king ? STORY.king.taunt : S ? S.taunt : B.taunt || '';
+    this.bossCard = { name: e.name, title, taunt, color: king ? '#ffd860' : B.color, t: 4.2, dur: 4.2 };
+    e.entering = 2.2;
     return e;
   },
   updateBoss(e, dt) {
@@ -37,6 +49,22 @@ Object.assign(Game.prototype, {
     if (e.phase === 2 && frac < (vengeful ? 0.4 : 0.25)) this.bossPhase(e, 3);
     e.stance -= dt;
     this.updateBossAffixes(e, dt);
+    e.fightT = (e.fightT || 0) + dt;
+    // duel calibration: after 8s, size the guardian's HP to the damage you actually deal to it,
+    // so the duel lasts about a minute (never below its base toughness)
+    if (e.duel && !e.calibrated && e.fightT >= 8) {
+      e.calibrated = true;
+      const dealt = Math.max(1, e.dealtT || 0), dps = dealt / 8, frac = e.hp / e.maxHp;
+      const target = (B.final ? 150 : 50 + Math.min(e.slot || 0, 5) * 6 + Math.min(this.loop || 0, 10) * 2);
+      const want = Math.max(e.baseHp, dps * target);
+      e.maxHp = want; e.hp = Math.max(1, want * frac);
+    }
+    // guardians enrage if the fight drags on: hit harder every 20s past the limit
+    const lim = 90 + (e.slot || 0) * 10;
+    if (e.fightT > lim && e.fightT - dt <= lim + Math.floor((e.fightT - lim) / 20) * 20 && Math.floor((e.fightT - lim) / 20) !== e.enrN) {
+      e.enrN = Math.floor((e.fightT - lim) / 20); e.dmg *= e.enrN === 0 ? 1.5 : 1.25; e.speed *= 1.05;
+      this.banner(e.enrN === 0 ? 'GUARDIAN ENRAGED' : 'RAGE GROWS', 'It hits harder the longer the fight lasts', '#ff2020', 2); AudioSys.play('roar'); this.addShake(8);
+    }
     // shockwaves owned by this boss
     if (e.waves) for (const w of e.waves) {
       w.r += w.speed * dt;
@@ -55,12 +83,14 @@ Object.assign(Game.prototype, {
       if (e.actTick) e.actTick(dt);
       if (e.actT <= 0) { e.state = 'move'; e.actMove = 0; e.actTick = null; e.untargetable = false; e.alpha = 1; }
     } else if (!frozen) {
-      const keep = id2keep(B.id);
+      const keep = B.keep || id2keep(B.id);
       if (d > keep) { mvx = Math.cos(ang) * spd; mvy = Math.sin(ang) * spd; }
       else if (d < keep * 0.5) { mvx = -Math.cos(ang) * spd * 0.5; mvy = -Math.sin(ang) * spd * 0.5; }
       A.cd -= dt;
       if (A.cd <= 0) {
-        const pool = B.attacks.concat(e.evo ? B.evoAttacks : []).filter((x) => x !== e.last);
+        let pool = B.attacks.concat(e.evo ? B.evoAttacks : []);
+        if (e.duel) pool = pool.map((x) => DUEL_SWAP[x] || x);
+        pool = pool.filter((x) => x !== e.last);
         const atk = pick(pool); e.last = atk;
         this.bossAttack(e, atk, ang, d);
         A.cd = ([0, 2.8, 2.1, 1.5][e.phase]) * (e.evo ? 0.85 : 1) * (e.affixes.includes('frenzied') ? 0.75 : 1) + (e.actT > 0 ? e.actT : 0);
@@ -85,7 +115,7 @@ Object.assign(Game.prototype, {
     const p = this.player, a = Math.atan2(p.y - e.y, p.x - e.x);
     if (dist2(p.x, p.y, e.x, e.y) < 200 * 200) { p.vx += Math.cos(a) * 700; p.vy += Math.sin(a) * 700; }
     const sum = { demonlord: 'imp', golem: null, spiderqueen: 'spiderling', dragon: 'whelp', lich: 'skelminion' }[e.bdef.id];
-    if (sum) for (let i = 0; i < 4 + n; i++) this.spawnEnemy(sum, e.x + rand(-80, 80), e.y + rand(-80, 80), { summoned: true, evo: e.evo, force: true });
+    if (sum && !e.duel) for (let i = 0; i < 4 + n; i++) this.spawnEnemy(sum, e.x + rand(-80, 80), e.y + rand(-80, 80), { summoned: true, evo: e.evo, force: true });
     if (e.affixes.includes('warded')) this.raiseWard(e);
   },
   // Warded: the boss becomes immune until its crystals are destroyed
@@ -125,8 +155,8 @@ Object.assign(Game.prototype, {
   },
   bossAct(e, dur, opts = {}) { e.state = 'action'; e.actT = dur; e.atkT = Math.min(dur, 0.8); e.animT = 0; Object.assign(e, opts); },
   bossAttack(e, atk, ang, d) {
-    const p = this.player, B = e.bdef, ph = e.phase, dmg = e.dmg, col = e.evo ? '#c060ff' : B.color;
-    const fireCol = e.evo && B.id === 'dragon' ? '#40c0ff' : e.evo ? '#c060ff' : '#ff6020';
+    const p = this.player, B = e.bdef, ph = e.phase, dmg = e.dmg, col = e.evo && !B.gen ? '#c060ff' : B.color;
+    const fireCol = B.gen ? B.color : e.evo && B.id === 'dragon' ? '#40c0ff' : e.evo ? '#c060ff' : '#ff6020';
     switch (atk) {
       case 'fireballs': {
         const n = 5 + ph * 2, volleys = ph >= 3 ? 3 : ph === 2 ? 2 : 1;
@@ -207,7 +237,7 @@ Object.assign(Game.prototype, {
         for (let i = 0; i < n; i++) this.after(i * 0.18, () => {
           if (e.dead) return;
           const a = rand(0, TAU), rr = i === 0 ? 0 : rand(60, 240), tx = p.x + Math.cos(a) * rr, ty = p.y + Math.sin(a) * rr;
-          this.addTelegraph({ kind: 'circle', x: tx, y: ty, r: 70, delay: 1.0, color: col, fire: (tg) => { this.fx.explosion(tx, ty, 70, col); if (this.playerInTelegraph(tg)) this.hurtPlayer(dmg * 0.8, 'shadow', null); const m = this.spawnEnemy('skelminion', tx, ty, { summoned: true, force: true, evo: e.evo }); if (m) m.hp = m.maxHp = m.hp * 0.6; AudioSys.play('smallboom'); } });
+          this.addTelegraph({ kind: 'circle', x: tx, y: ty, r: 70, delay: 1.0, color: col, fire: (tg) => { this.fx.explosion(tx, ty, 70, col); if (this.playerInTelegraph(tg)) this.hurtPlayer(dmg * 0.8, 'shadow', null); if (!e.duel) { const m = this.spawnEnemy('skelminion', tx, ty, { summoned: true, force: true, evo: e.evo }); if (m) m.hp = m.maxHp = m.hp * 0.6; } else this.addZone({ x: tx, y: ty, r: 60, dur: 2.5, dmg: dmg * 0.2, el: 'shadow', owner: 'e', kind: 'poison', color: col }); AudioSys.play('smallboom'); } });
         });
         break;
       }
@@ -290,7 +320,7 @@ Object.assign(Game.prototype, {
   },
   onBossDeath(e) {
     const B = e.bdef, p = this.player;
-    this.boss = null; this.bossKills++;
+    this.boss = null; this.bossKills++; this.duelRing = null;
     if (e.wardCrystals) for (const c of e.wardCrystals) if (!c.dead) this.dealDamage(c, c.hp + 1, { raw: true, noCrit: true, silent: true });
     if (B.id === 'dragon' && e.evo) Save.data.stats.flags.dragonEvo = true;
     this.slowmo = 1.6; this.screenFlash('#ffffff', 0.9); this.addShake(18); AudioSys.play('roar');
@@ -317,4 +347,4 @@ Object.assign(Game.prototype, {
   },
 });
 function id2keep(id) { return id === 'dragon' ? 260 : id === 'lich' ? 230 : id === 'spiderqueen' ? 150 : 120; }
-const BOSS_SLOT_HP = [3800, 5200, 6000, 7000, 9000];
+const BOSS_SLOT_HP = [3800, 5200, 6000, 7000, 9000, 12000];

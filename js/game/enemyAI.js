@@ -3,13 +3,29 @@
 // ENEMY AI — spawning, per-type behaviours, modifiers, status effects.
 // =====================================================================
 Object.assign(Game.prototype, {
-  hpScale(w) { return (1 + 0.16 * (w - 1)) * Math.pow(1.03, w - 1); },
-  dmgScale(w) { return 1 + 0.075 * (w - 1); },
+  // base curves (polynomial so the 1000-floor tower stays finite), multiplied by the adaptive threat
+  hpScale(w) { return (1 + 0.2 * (w - 1)) * Math.pow(1 + 0.03 * (w - 1), 1.5); },
+  dmgScale(w) { return (1 + 0.07 * (w - 1)) * Math.pow(1 + 0.012 * (w - 1), 1.4); },
+  // The horde adapts: enemies get extra HP when your damage outgrows the floor, and extra damage
+  // when your toughness does. Exponents < 1 keep your growth meaningful.
+  initThreat() { this.threat = { hp: 1, dmg: 1, dps: 0, t: 0, last: 0 }; },
+  updateThreat(dt) {
+    const T = this.threat, p = this.player; T.t += dt;
+    if (T.t < 1) return;
+    const tot = this.totalDamage || 0, sample = (tot - T.last) / T.t; T.last = tot; T.t = 0;
+    if (this.enemies.length > 3 && !this.traveling) T.dps += (sample - T.dps) * (sample > T.dps ? 0.15 : 0.05);
+    const w = this.wave, s = p.stats;
+    const hpT = Math.pow(clamp(T.dps / (300 * this.hpScale(w)), 1, 1e8), 0.85);
+    T.hp = Math.max(hpT, T.hp * 0.99);
+    const ehp = s.maxHp * (1 + s.armor / 100) / Math.max(0.2, 1 - s.dr) + (s.maxShield || 0);
+    T.dmg = Math.pow(clamp(ehp / (120 * (1 + 0.1 * (w - 1))), 1, 1e5), 0.65);
+  },
   speedScale(w) { return 1 + Math.min(0.35, 0.008 * (w - 1)); },
   spawnEnemy(type, x, y, o = {}) {
     if (this.enemies.length >= this.maxEnemies + 40 && !o.force) return null;
     const D = ENEMIES[type], w = this.wave, dm = this.diff;
-    let hp = D.hp * this.hpScale(w) * (1 + dm.hp), dmg = D.dmg * this.dmgScale(w) * (1 + dm.dmg), speed = D.speed * this.speedScale(w) * (1 + dm.speed), scale = 1;
+    const th = this.threat || { hp: 1, dmg: 1 };
+    let hp = D.hp * this.hpScale(w) * (1 + dm.hp) * th.hp, dmg = D.dmg * this.dmgScale(w) * (1 + dm.dmg) * th.dmg, speed = D.speed * this.speedScale(w) * (1 + dm.speed), scale = 1;
     const mods = o.mods || [];
     if (o.evo) { hp *= 1.7; dmg *= 1.3; speed *= 1.08; }
     for (const m of mods) { const M = MODIFIERS[m]; hp *= M.hp; dmg *= M.dmg; speed *= M.speed || 1; scale *= M.scale || 1; }

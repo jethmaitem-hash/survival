@@ -87,7 +87,7 @@ Object.assign(Game.prototype, {
   },
   pickTarget(mode, range) {
     const p = this.player;
-    if (mode === 'nearest') return this.nearestEnemy(p.x, p.y, range);
+    if (mode === 'nearest') return this.focusTarget(range);
     const list = this.enemiesNear(p.x, p.y, range, this.tmp2).filter((e) => !e.untargetable);
     if (!list.length) return null;
     if (mode === 'strongest') { let b = list[0]; for (const e of list) if (e.hp > b.hp) b = e; return b; }

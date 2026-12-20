@@ -96,7 +96,8 @@ const HUD = {
     this.text(ctx, info.label, cx, pad + 7 * k, 14 * k, '#ffd84a', 'center');
     this.text(ctx, info.time, cx, pad + 24 * k, 12 * k, info.time === 'BOSS' ? '#ff6060' : '#ffffff', 'center');
     let ty = pad + 44 * k;
-    if (g.activeDiffMods.length) { this.text(ctx, g.activeDiffMods.map((id) => DIFFICULTY_MODS.find((m) => m.id === id).name).join(' · '), cx, ty, 8.5 * k, '#ff9070', 'center'); ty += 12; }
+    const thr = g.threat && g.threat.hp >= 1.3 ? `Horde adapts ×${g.threat.hp < 10 ? g.threat.hp.toFixed(1) : Math.round(g.threat.hp)}` : '';
+    if (g.activeDiffMods.length || thr) { this.text(ctx, g.activeDiffMods.map((id) => DIFFICULTY_MODS.find((m) => m.id === id).name).concat(thr ? [thr] : []).join(' · '), cx, ty, 8.5 * k, '#ff9070', 'center'); ty += 12; }
     if (info.theme || info.goal) { this.text(ctx, [info.theme && info.theme.name, info.goal].filter(Boolean).join(' · '), cx, ty, 9 * k, info.theme ? info.theme.color : '#ffc0a0', 'center'); ty += 13; }
     const at = g.ascTrialHud();
     if (at) { this.text(ctx, `✦ ${at.name} · ${at.prog}`, cx, ty, 9 * k, '#ffd84a', 'center'); ty += 13; }
@@ -137,7 +138,7 @@ const HUD = {
     }
     g.notifications = g.notifications.filter((n) => n.t > 0);
     // ---------------- banners (center) ----------------
-    const bn = g.banners[0];
+    const bn = g.bossCard ? null : g.banners[0];
     if (bn) {
       const t = bn.dur - bn.t, a = Math.min(1, t * 4, bn.t * 2.5), sc = 1 + Math.max(0, 0.25 - t) * 1.5;
       ctx.globalAlpha = a;
@@ -176,6 +177,7 @@ const HUD = {
     if (g.settings.showFps) this.text(ctx, `${Math.round(App.fps || 0)} FPS · ${g.enemies.length} foes`, W / 2, H - 28 - xpH, 9, '#80ff80', 'center');
     // off-screen boss arrow
     if (g.boss && !g.inView(g.boss.x, g.boss.y, -20)) this.offArrow(ctx, g, g.boss, W, H, '#ff3030');
+    if (g.gate && !g.inView(g.gate.x, g.gate.y, -20)) this.offArrow(ctx, g, g.gate, W, H, g.gate.color);
     const tt = g.trialTarget();
     if (tt && !g.inView(tt.x, tt.y, -20)) this.offArrow(ctx, g, tt, W, H, g.trial ? TRIALS[g.trial.type].color : '#ffd84a');
     ctx.restore();
@@ -223,6 +225,7 @@ const HUD = {
     let n = 0;
     for (const e of g.enemies) { if (e.boss || n++ > 160) continue; ctx.fillRect(x + e.x * sc - 0.75, y + e.y * sc - 0.75, e.elite ? 2.5 : 1.5, e.elite ? 2.5 : 1.5); }
     for (const k of g.pickups) if (k.type.endsWith('chest') || k.type === 'item') { ctx.fillStyle = '#ffd84a'; ctx.fillRect(x + k.x * sc - 1.5, y + k.y * sc - 1.5, 3, 3); }
+    if (g.gate) { ctx.fillStyle = g.gate.color; ctx.fillRect(x + g.gate.x * sc - 3, y + g.gate.y * sc - 3, 6, 6); }
     const tt = g.trialTarget(); if (tt) { ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.arc(x + tt.x * sc, y + tt.y * sc, 3, 0, TAU); ctx.fill(); }
     if (g.boss) { ctx.fillStyle = '#ff2020'; ctx.beginPath(); ctx.arc(x + g.boss.x * sc, y + g.boss.y * sc, 3.5, 0, TAU); ctx.fill(); }
     ctx.fillStyle = '#60ff90'; ctx.beginPath(); ctx.arc(x + g.player.x * sc, y + g.player.y * sc, 2.5, 0, TAU); ctx.fill();

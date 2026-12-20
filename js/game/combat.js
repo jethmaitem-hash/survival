@@ -38,8 +38,9 @@ Object.assign(Game.prototype, {
       if (e.barrier <= 0) { this.fx.ring(e.x, e.y - e.r, e.r * 2.5, '#80b0ff', 0.4, 4); AudioSys.play('block'); }
       if (d <= 0) { if (!o.silent && !o.dot && this.inView(e.x, e.y, 20)) this.fx.text(e.x, e.y - e.r * 1.6 - 10, fmt(ab), '#80b0ff', 11); return ab; }
     }
+    this.totalDamage = (this.totalDamage || 0) + Math.min(d, Math.max(0, e.hp)); // effective damage (no overkill)
+    if (e.boss && e.fightT !== undefined && e.fightT < 8) e.dealtT = (e.dealtT || 0) + d;
     e.hp -= d; e.hurtT = 0.12;
-    this.totalDamage = (this.totalDamage || 0) + d;
     // feedback
     if (!o.silent && this.inView(e.x, e.y, 20)) {
       const el = o.el || 'physical';
@@ -116,7 +117,7 @@ Object.assign(Game.prototype, {
     e.dead = true; e.deathT = 0;
     if (!e.noCorpse) { this.corpses.push(e); if (this.corpses.length > 70) this.corpses.shift(); }
     const p = this.player;
-    if (!e.summoned || e.def.xp >= 1) { this.kills++; this.killsBy[e.type] = (this.killsBy[e.type] || 0) + 1; }
+    if (!e.summoned || e.def.xp >= 1) { this.kills++; if (!e.objective) this.floorKills = (this.floorKills || 0) + 1; this.killsBy[e.type] = (this.killsBy[e.type] || 0) + 1; }
     if (src) this.weaponKills[src] = (this.weaponKills[src] || 0) + 1;
     p.combo++; p.comboT = 2.5; this.maxCombo = Math.max(this.maxCombo, p.combo);
     p.ult = Math.min(100, p.ult + (e.boss ? 40 : e.elite ? 4 : 0.6) * p.stats.ultCharge);
@@ -138,7 +139,7 @@ Object.assign(Game.prototype, {
   dropLoot(e) {
     const p = this.player, w = this.wave;
     const xpv = e.def.xp * (1 + (w - 1) * 0.12) * (e.elite ? 4 : 1) * (e.mods && e.mods.length ? 1 + e.mods.length * 0.6 : 1);
-    if (xpv > 0) this.spawnXp(e.x, e.y, xpv);
+    if (xpv > 0) this.spawnXp(e.x, e.y, xpv * (this.journey && this.boss && !e.boss ? 0.4 : 1));
     if (chance(0.22 + (e.elite ? 1 : 0))) this.spawnPickup('coin', e.x + rand(-8, 8), e.y + rand(-8, 8), Math.ceil((1 + w * 0.15) * (e.elite ? 6 : 1) * p.stats.goldMult));
     const rd = 1 + p.stats.rareDrop;
     if (e.objective) return; // trial targets have their own rewards
@@ -165,7 +166,14 @@ Object.assign(Game.prototype, {
   },
   xpImg(v) { const I = PickupArt.imgs; return v >= 60 ? I.xp4 : v >= 15 ? I.xp3 : v >= 4 ? I.xp2 : I.xp1; },
   spawnPickup(type, x, y, val) {
-    if (this.pickups.length > 520 && type === 'xp') return;
+    if (this.pickups.length > 520 && (type === 'xp' || type === 'coin')) {
+      // never throw rewards away: fold them into the nearest orb of the same kind, or bank directly
+      let best = null, bd = Infinity;
+      for (const k of this.pickups) if (k.type === type && !k.dead) { const d = dist2(k.x, k.y, x, y); if (d < bd) { bd = d; best = k; } }
+      if (best) { best.val += val; if (type === 'xp') best.img = this.xpImg(best.val); return best; }
+      if (type === 'xp') this.addXp(val); else this.coins += val;
+      return null;
+    }
     const I = PickupArt.imgs;
     const img = type === 'xp' ? this.xpImg(val) : type === 'item' ? I.item[val.rarity] : type === 'coin' ? null : I[type];
     const k = { type, x, y, val, img, vx: rand(-60, 60), vy: rand(-60, 60), magnet: false, t: 0, bob: Math.random() * TAU };
@@ -180,6 +188,8 @@ Object.assign(Game.prototype, {
       const d2 = dist2(k.x, k.y, p.x, p.y - 10);
       const auto = k.type === 'xp' || k.type === 'coin' || k.type === 'shard' || k.type === 'core';
       if (!k.magnet && (auto ? d2 < pr * pr : d2 < 30 * 30)) k.magnet = true;
+      // stray XP and coins drift to you after a while so nothing piles up out of reach
+      if (!k.magnet && (k.type === 'xp' || k.type === 'coin') && k.t > 14) { k.magnet = true; k.vac = d2 > 600 * 600; }
       if (k.magnet && !p.dead) {
         const d = Math.sqrt(d2) || 1, sp = 300 + k.t * 120 + (k.vac ? 600 : 0);
         k.vx = (p.x - k.x) / d * sp; k.vy = (p.y - 10 - k.y) / d * sp;

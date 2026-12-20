@@ -333,3 +333,17 @@ body.menu #touch-controls { display: none !important; }
 .asc-path p { font-size: 13px; line-height: 1.4; margin: 4px 0 8px; }
 h4.or { text-align: center; color: var(--muted); font-weight: 600; margin: 10px 0 4px; }
 .unique.set { line-height: 1.45; }
+
+/* story & tower */
+.story-card .story-lines { max-width: 520px; margin: 10px auto 16px; text-align: center; }
+.story-card .story-lines p { opacity: 0; animation: storyIn 0.8s forwards; font-size: 15px; line-height: 1.5; color: #efe6d0; margin: 10px 0; }
+@keyframes storyIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.story-pro p { font-style: italic; color: #e8dcc0; margin: 6px 0; }
+.story-shard { border: 1px solid var(--sc); border-radius: 10px; padding: 8px 10px; margin: 8px 0; background: rgba(0,0,0,0.25); }
+.story-shard b { color: var(--sc); display: block; }
+.story-shard small { opacity: 0.7; }
+.story-shard.locked { opacity: 0.6; border-style: dashed; }
+.story-shard p { margin: 4px 0 0; font-size: 13px; }
+.tower-lands { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.story-epi { color: #ffd860; font-style: italic; }
+.hint { font-size: 12px; opacity: 0.7; margin: 6px 0 0; }

@@ -5,6 +5,9 @@
 const ARENAS = {
   grassland: { name: 'Verdant Grassland', base: '#5f9a3e', dark: '#4a8030', light: '#7ab84e', accent: ['#f0e060', '#ffffff', '#e070a0', '#80a0ff'], dirt: '#8a6a40', props: { tree: 26, rock: 22, statue: 5, pillar: 10, wall: 7, crystal: 3, torch: 14, bush: 40 }, unlock: 0, desc: 'Rolling meadows dotted with ruins.' },
   forest: { name: 'Whispering Forest', base: '#3f7030', dark: '#2e5a24', light: '#558a3c', accent: ['#c0a040', '#b06030', '#e0e0a0', '#a080ff'], dirt: '#5a4028', props: { tree: 70, rock: 16, statue: 3, pillar: 4, wall: 3, crystal: 6, torch: 10, bush: 60 }, unlock: 12, desc: 'Dense ancient woods, darker nights.' },
+  ashen: { name: 'Ashen Wastes', base: '#4a3a34', dark: '#2e2420', light: '#6a5046', accent: ['#ff6020', '#ffa040', '#ff3010', '#ffd060'], dirt: '#ff4a10', lava: true, noDecor: true, dark0: 0.06, props: { deadtree: 26, rock: 30, statue: 4, pillar: 8, wall: 4, torch: 18 }, unlock: 20, desc: 'Scorched earth and rivers of embers.' },
+  frost: { name: 'Frozen Peaks', base: '#c4d4e0', dark: '#a2b6c8', light: '#e8f2f8', accent: ['#ffffff', '#a0e0ff', '#d0f0ff', '#80c0ff'], dirt: '#8aa8c0', noDecor: true, dark0: -0.06, props: { snowtree: 44, rock: 22, crystal: 14, pillar: 6, statue: 3, wall: 3, torch: 8 }, unlock: 30, desc: 'Howling snowfields where the dead march.' },
+  void: { name: 'Hollow Throne', base: '#3a3048', dark: '#28203a', light: '#4c405e', accent: ['#c060ff'], dirt: '#8040c0', stone: true, moss: '#a050ff', noDecor: true, dark0: 0.18, props: { crystal: 24, pillar: 26, wall: 14, statue: 8, torch: 22, rock: 10 }, unlock: 50, desc: 'The shattered seat of the Hollow King.' },
   ruins: { name: 'Fallen Citadel', base: '#7a7468', dark: '#625c52', light: '#948e80', accent: ['#a0a090', '#6a8a50', '#c0b8a0', '#e0c080'], dirt: '#5a5040', stone: true, props: { tree: 8, rock: 20, statue: 12, pillar: 30, wall: 22, crystal: 8, torch: 26, bush: 12 }, unlock: 25, desc: 'A ruined castle courtyard.' },
 };
 
@@ -28,7 +31,7 @@ const WorldArt = {
         wrap(() => { c.fillStyle = col; c.fillRect(x + 2, y + 2, ts - 4, ts - 4); c.strokeStyle = rgba('#2a2620', 0.5); c.lineWidth = 2; c.strokeRect(x + 1, y + 1, ts - 2, ts - 2); });
         if (rnd() < 0.3) wrap(() => { c.strokeStyle = rgba('#2a2620', 0.35); c.lineWidth = 1; c.beginPath(); c.moveTo(x + rnd() * ts, y + 4); c.lineTo(x + ts / 2, y + ts / 2); c.lineTo(x + rnd() * ts, y + ts - 4); c.stroke(); });
       }
-      for (let i = 0; i < 400; i++) { const x = rnd() * S, y = rnd() * S; wrap(() => { c.fillStyle = rgba('#5a8a40', 0.6); c.fillRect(x, y, 2, 3); }); }
+      for (let i = 0; i < 400; i++) { const x = rnd() * S, y = rnd() * S; wrap(() => { c.fillStyle = rgba(A.moss || '#5a8a40', 0.6); c.fillRect(x, y, 2, 3); }); }
     } else {
       // grass blades
       for (let i = 0; i < 2600; i++) {
@@ -60,6 +63,26 @@ const WorldArt = {
       for (const [x, y, r] of [[-20, -50, 22], [20, -52, 22], [0, -70, 26], [-10, -40, 20], [12, -38, 20]]) P.ell(c, x, y, r, r * 0.9, cols[1], { line: 1.8 });
       for (const [x, y, r] of [[-16, -56, 16], [16, -58, 16], [0, -76, 18]]) P.ell(c, x, y, r, r * 0.9, cols[0], { line: 0, amt: 0.4 });
       if (v === 1) for (let i = 0; i < 6; i++) { c.fillStyle = '#e04040'; c.beginPath(); c.arc(rand(-25, 25), rand(-80, -40), 2.2, 0, TAU); c.fill(); }
+    }, 1.5));
+    pr.deadtree = [0, 1].map((v) => Art.makeImg(100, 130, (c) => {
+      c.translate(0, 40);
+      P.shadow(c, 26, 9, 0.35, 4, 6);
+      const col = v ? '#3a2a22' : '#2a201c';
+      c.strokeStyle = col; c.lineCap = 'round';
+      const br = (x, y, a, len, w, d) => { const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len; c.lineWidth = w; c.beginPath(); c.moveTo(x, y); c.lineTo(x2, y2); c.stroke(); if (d > 0) { br(x2, y2, a - 0.5 + rand(-0.2, 0.2), len * 0.7, w * 0.65, d - 1); br(x2, y2, a + 0.45 + rand(-0.2, 0.2), len * 0.65, w * 0.65, d - 1); } };
+      br(0, 4, -Math.PI / 2 + (v ? 0.1 : -0.1), 34, 9, 3);
+      for (let i = 0; i < 5; i++) { c.fillStyle = '#ff6020'; c.globalAlpha = 0.7; c.beginPath(); c.arc(rand(-30, 30), rand(-90, -30), 1.6, 0, TAU); c.fill(); }
+      c.globalAlpha = 1;
+    }, 1.5));
+    pr.snowtree = [0, 1].map((v) => Art.makeImg(100, 140, (c) => {
+      c.translate(0, 44);
+      P.shadow(c, 28, 10, 0.3, 4, 6);
+      P.rr(c, -6, -22, 12, 26, 3, '#5a3e2a', { line: 1.6 });
+      const g = v ? '#2f5a4a' : '#345e44';
+      for (const [y, w] of [[-20, 34], [-44, 28], [-66, 21], [-84, 13]]) {
+        P.blob(c, [-w, y, 0, y - 30, w, y], g, { line: 1.8 });
+        P.blob(c, [-w * 0.8, y - 2, -w * 0.3, y - 9, 0, y - 4, w * 0.35, y - 10, w * 0.8, y - 2, w * 0.4, y - 13, 0, y - 22, -w * 0.4, y - 13], '#eef6fb', { line: 0, amt: 0.2 });
+      }
     }, 1.5));
     pr.rock = [0, 1, 2].map((v) => Art.makeImg(70, 56, (c) => {
       P.shadow(c, 26, 8, 0.35, 3, 12);
