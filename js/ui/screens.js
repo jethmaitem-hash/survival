@@ -112,6 +112,7 @@ const UI = {
     // classes
     lineage(id) { this.classTab = id; this.showClasses(); },
     classInfo(id) { this.showClassInfo(id); },
+    ascendFrom(id) { Save.data.currentClass = id; this.playAttack = 0; Save.save(); this.closeModals(); this.showPlay(); },
     selectClass(id) { Save.data.currentClass = id; Save.save(); this.closeModals(); this.toast(`${CLASSES[id].name} selected`); this.showClasses(); },
     evolve(arg) { const [child, parent] = arg.split('|'); this.confirmEvolve(child, parent); },
     doEvolve(arg) { const [child, parent] = arg.split('|'); this.closeModals(); if (Prog.evolve(child, parent)) { this.evolutionCinematic(parent, child); App.checkAchievements(); } else { AudioSys.play('deny'); } },
@@ -220,7 +221,8 @@ const UI = {
           <div><h4 style="color:${TIER_COLORS[C.tier]}">${esc(C.name)} <small>${TIER_NAMES[C.tier]}</small></h4><p>${esc(C.desc)}</p>
           ${atkOpts.length > 1 ? `<div class="seg">${atkOpts.map((a, i) => `<button class="${pa === i ? 'sel' : ''}" data-act="atkOpt" data-arg="${i}">${esc(a.name)}</button>`).join('')}</div>` : `<p><b>Attack:</b> ${esc(C.attack.name)}</p>`}
           <div class="mini-stats"><span>❤ ${Math.round(stats.maxHp)}</span><span>⚔ ${stats.atk.toFixed(0)}</span><span>✦ ${Math.round(stats.crit * 100)}%</span><span>🛡 ${Math.round(stats.armor)}</span></div>
-          <p class="abil"><b>E</b> ${esc(ABILITIES[C.active].name)} · <b>Q</b> ${esc(ABILITIES[C.ult].name)}</p></div>
+          <p class="abil"><b>E</b> ${esc(ABILITIES[C.active].name)} · <b>Q</b> ${esc(ABILITIES[C.ult].name)}</p>
+          ${C.children.length && ASCEND_LEVELS[C.tier] ? `<p class="asc-note">✦ Ascension at run level ${ASCEND_LEVELS[C.tier]} or wave ${ASCEND_WAVES[C.tier]}: ${C.children.map((c) => `<span style="color:${TIER_COLORS[CLASSES[c].tier]}">${esc(CLASSES[c].name)}${d.unlockedClasses.includes(c) ? '' : ' 🔒'}</span>`).join(' / ')}</p>` : ''}</div>
         </div></section>
       <button class="big play sticky" data-act="start">▶ START ${esc(GAME_MODES[d.lastMode].name.toUpperCase())}</button>`);
   },
@@ -276,7 +278,7 @@ const UI = {
       return `<button class="cnode ${un ? 'un' : 'locked'} ${cur ? 'cur' : ''} ${can ? 'can' : ''} ${reach ? 'reach' : ''}" data-cid="${id}" data-act="classInfo" data-arg="${id}" style="--tc:${TIER_COLORS[K.tier]}"><img src="${this.heroImg(id)}"><b>${esc(K.name)}</b>${can ? '<i class="badge">EVOLVE!</i>' : un ? (cur ? '<i class="badge cur">ACTIVE</i>' : '') : '<i class="lock">🔒</i>'}</button>`;
     }).join('')}</div></div>` : '').join('');
     this.screen('classes', 'Class Development', `<div class="seg tabs">${tabs}</div>
-      <p class="hint">Inspect any class to preview its abilities and evolution requirements. Evolution is never automatic — you choose your path.</p>
+      <p class="hint">Two ways to unlock the next class: <b>Ascend in a run</b> (free — pick a branch at the Ascension screen, then survive the trial) or <b>Evolve here</b> instantly by meeting the requirements and paying the cost. Tap a class to see both.</p>
       <div class="class-tree"><svg class="links"></svg>${rows}</div>`);
     requestAnimationFrame(() => this.drawClassLinks(set));
   },
@@ -310,9 +312,14 @@ const UI = {
     const d = Save.data, K = CLASSES[id], un = d.unlockedClasses.includes(id);
     let reqHtml = '';
     if (!un && K.parents.length) {
-      reqHtml = K.parents.map((p) => {
+      const P = K.parents.filter((p) => d.unlockedClasses.includes(p)), best = (d.ascBest && d.ascBest[id]) || 0, need = 3 + K.tier;
+      const lv = ASCEND_LEVELS[K.tier - 1], wv = ASCEND_WAVES[K.tier - 1];
+      reqHtml = `<div class="evo-path asc-path"><h4>Ascend in a run <small>free</small></h4>
+        <p>Start a run as ${K.parents.map((p) => esc(CLASSES[p].name)).join(' or ')}. At run level ${lv} or wave ${wv} the Ascension screen appears — choose <b>${esc(K.name)}</b>, then survive ${need} more waves to unlock it forever.${best ? ` <b>Best attempt: ${best}/${need} waves.</b>` : ''}</p>
+        ${P.length ? P.map((p) => `<button class="big gold" data-act="ascendFrom" data-arg="${p}">▶ Play as ${esc(CLASSES[p].name)}</button>`).join('') : `<p class="hint">Unlock ${K.parents.map((p) => esc(CLASSES[p].name)).join(' or ')} first.</p>`}</div>
+        <h4 class="or">— or evolve instantly —</h4>` + K.parents.map((p) => {
         const has = d.unlockedClasses.includes(p), reqs = Prog.evoRequirements(id, p), can = Prog.canEvolve(id, p);
-        return `<div class="evo-path"><h4>Path from ${esc(CLASSES[p].name)} ${has ? '' : '<small>(locked)</small>'}</h4><ul class="reqs">${reqs.map((r) => `<li class="${r.ok ? 'ok' : ''}"><span>${r.ok ? '✔' : '✖'} ${esc(r.label)}</span><b>${fmt(Math.min(r.cur, r.need))}/${fmt(r.need)}</b></li>`).join('')}</ul>
+        return `<div class="evo-path"><h4>Instant evolution from ${esc(CLASSES[p].name)} ${has ? '' : '<small>(locked)</small>'}</h4><ul class="reqs">${reqs.map((r) => `<li class="${r.ok ? 'ok' : ''}"><span>${r.ok ? '✔' : '✖'} ${esc(r.label)}</span><b>${fmt(Math.min(r.cur, r.need))}/${fmt(r.need)}</b></li>`).join('')}</ul>
           ${has ? `<button class="big ${can ? 'gold' : 'disabled'}" data-act="evolve" data-arg="${id}|${p}">${can ? '✦ EVOLVE ✦' : 'Requirements not met'}</button>` : ''}</div>`;
       }).join('');
     }
@@ -471,6 +478,7 @@ const UI = {
     const tot = {}; for (const s of SLOTS) { const it = d.equipment.slots[s]; if (!it) continue; if (it.slot === 'weapon' && it.arch && it.arch !== CLASSES[d.currentClass].arch) continue; for (const k in it.stats) tot[k] = (tot[k] || 0) + it.stats[k] * itemStatMult(it); }
     this.screen('equipment', 'Equipment', `<div class="eslots">${slots}</div>
       <p class="hint">${Object.keys(tot).length ? 'Total: ' + Object.entries(tot).map(([k, v]) => statText(k, v)).join(' · ') : 'Equip items found in runs (chests, elites, bosses). Weapons only work for their class archetype.'}</p>
+      ${Object.keys(EQ_SETS).filter((sid) => setPieces(d.equipment.slots, sid) > 0).map((sid) => this.setHtml(sid)).join('')}
       <section><h3>Inventory <small>${d.equipment.inv.length}/${INVENTORY_MAX}</small></h3><div class="seg tabs small">${filt}</div>
       <div class="inv">${inv.map((it) => this.itemCard(it)).join('') || '<p class="hint">No items yet.</p>'}</div>
       ${d.equipment.inv.some((it) => it.rarity === 'common' && !it.unique) ? '<button class="wide" data-act="salvageCommons">Salvage all Common items</button>' : ''}</section>`);
@@ -485,6 +493,7 @@ const UI = {
     this.modal(`<div class="ndetail">${this.icon('slot:' + it.slot, RARITY[it.rarity].color, 'ico lg')}<div><h3 style="color:${RARITY[it.rarity].color}">${esc(it.name)}${it.up ? ' +' + it.up : ''}</h3><p class="tier">${RARITY[it.rarity].name} ${SLOT_NAMES[it.slot]} · item level ${it.ilvl}${it.arch ? ' · ' + CLASSES[it.arch].name + ' line only' : ''}</p></div></div>
       <ul class="reqs">${stats}</ul>
       ${it.unique ? `<p class="unique"><b>${esc(UNIQUES[it.unique].name)}:</b> ${esc(UNIQUES[it.unique].desc)}</p>` : ''}
+      ${it.set ? this.setHtml(it.set) : ''}
       ${incompat ? `<p class="warn">Incompatible with ${esc(C.name)} — no effect while equipped.</p>` : ''}
       <div class="row">
         ${equipped ? `<button data-act="unequip" data-arg="${it.slot}">Unequip</button>` : `<button class="gold" data-act="equip" data-arg="${it.id}">Equip</button>`}
@@ -572,13 +581,17 @@ const UI = {
       <div class="row"><button data-act="ascend" data-arg="stay">Stay ${esc(C.name)} (take a legendary reward)</button></div></div>`;
     this.root.classList.add('on');
   },
+  setHtml(sid) {
+    const S = EQ_SETS[sid], n = setPieces(Save.data.equipment.slots, sid);
+    return `<p class="unique set" style="color:${S.color}"><b>${esc(S.name)} set (${n} equipped)</b><br>${n >= 2 ? '✔' : '·'} 2 pieces: ${esc(S.b2.desc)}<br>${n >= 4 ? '✔' : '·'} 4 pieces: ${esc(S.b4.desc)}</p>`;
+  },
   lootHtml(g) {
     const d = Save.data, inInv = new Set(d.equipment.inv.map((x) => x.id)), pend = new Set(g.itemsPending.map((x) => x.id));
     const list = g.itemsFound.filter((it) => inInv.has(it.id) || pend.has(it.id));
     if (!list.length) return '';
     return `<section class="loot"><h3>Loot found this run</h3>${list.slice(-8).reverse().map((it) => {
       const cur = d.equipment.slots[it.slot], ok = g.itemUsable(it), up = g.itemIsUpgrade(it);
-      const st = Object.entries(it.stats).map(([k, v]) => statText(k, v * itemStatMult(it))).join(' · ');
+      const st = Object.entries(it.stats).map(([k, v]) => statText(k, v * itemStatMult(it))).join(' · ') + (it.unique ? ` · ${UNIQUES[it.unique].desc}` : '') + (it.set ? ` · ${EQ_SETS[it.set].name} set piece` : '');
       return `<div class="loot-it" style="--rc:${RARITY[it.rarity].color}">${this.icon('slot:' + it.slot, RARITY[it.rarity].color, 'ico')}<span><b>${esc(it.name)}</b><small>${esc(st)}${cur ? ` · replaces ${esc(cur.name)}` : ''}</small></span>${ok ? `<button class="${up ? 'gold' : ''}" data-act="equipFound" data-arg="${it.id}">${up ? '▲ Equip' : 'Equip'}</button>` : '<small class="bad">Other class</small>'}</div>`;
     }).join('')}</section>`;
   },

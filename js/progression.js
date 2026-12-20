@@ -114,6 +114,12 @@ const Prog = {
       add(it.stats, itemStatMult(it));
       if (it.unique) { add(UNIQUES[it.unique].mods); addF(UNIQUES[it.unique].flags); }
     }
+    // set bonuses (2 and 4 pieces)
+    for (const sid in EQ_SETS) {
+      const n = setPieces(d.equipment.slots, sid), S = EQ_SETS[sid];
+      if (n >= 2) { add(S.b2.mods); addF(S.b2.flags); }
+      if (n >= 4) { add(S.b4.mods); addF(S.b4.flags); }
+    }
     return { mods, flags };
   },
   finalStats(classId, mods) {

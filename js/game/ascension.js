@@ -79,6 +79,7 @@ Object.assign(Game.prototype, {
   onAscensionWave() {
     const t = this.ascTrial; if (!t || this.over) return;
     t.waves++;
+    const d = Save.data; d.ascBest = d.ascBest || {}; d.ascBest[t.cls] = Math.max(d.ascBest[t.cls] || 0, t.waves);
     if (t.waves >= t.need) this.completeAscTrial();
     else this.notify(`Ascension Trial: ${t.waves} / ${t.need}`, '#ffd84a');
   },

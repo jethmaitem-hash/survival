@@ -149,11 +149,11 @@ Object.assign(Game.prototype, {
     if (e.elite || (e.mods && e.mods.length)) {
       if (e.elite) this.spawnPickup('shard', e.x + 10, e.y, 1 + (e.mods.length > 1 ? 1 : 0));
       if (chance((e.elite ? 0.3 : 0.08) * rd)) this.spawnPickup('goldchest', e.x, e.y);
-      if (chance((e.elite ? 0.09 : 0.02) * rd)) this.spawnPickup('item', e.x - 10, e.y, genItem(w, p.stats.rareDrop, null, null, this.lootArch()));
+      if (chance((e.elite ? 0.16 : 0.04) * rd)) this.spawnPickup('item', e.x - 10, e.y, genItem(w, p.stats.rareDrop, null, null, this.lootArch()));
       if (e.champion) { this.spawnPickup('legendchest', e.x, e.y); this.spawnPickup('shard', e.x, e.y + 12, 3); this.spawnPickup('ultorb', e.x - 14, e.y); }
       if (e.bounty) this.spawnPickup('item', e.x - 10, e.y + 10, genItem(w + 2, p.stats.rareDrop + 0.5, chance(0.3) ? 'epic' : 'rare', null, this.lootArch()));
     }
-    if (chance(0.0006 * rd)) this.spawnPickup('item', e.x, e.y, genItem(w, p.stats.rareDrop, null, null, this.lootArch()));
+    if (chance(0.0022 * rd)) this.spawnPickup('item', e.x, e.y, genItem(w, p.stats.rareDrop, null, null, this.lootArch()));
   },
   spawnXp(x, y, v) {
     let xpCount = 0, merge = null;
@@ -209,7 +209,8 @@ Object.assign(Game.prototype, {
       case 'legendchest': case 'bosschest': {
         this.coins += Math.round((80 + this.wave * 25) * s.goldMult * (k.type === 'bosschest' ? 3 : 1));
         const it = genItem(this.wave + 5, s.rareDrop + 1, k.type === 'bosschest' ? (chance(0.4) ? 'legendary' : 'epic') : rollRarity(2, 'rare'), null, this.lootArch());
-        this.addItem(it); this.chestQueue.push('legend'); AudioSys.play('chest');
+        this.addItem(it); this.chestQueue.push('legend');
+        if (k.type === 'bosschest') this.addItem(genItem(this.wave + 5, s.rareDrop + 1, rollRarity(2, 'rare'), null, this.lootArch())); AudioSys.play('chest');
         this.notify(k.type === 'bosschest' ? 'Boss Chest opened!' : 'Legendary Chest opened!', '#ff9a20', 'pickup:' + k.type); break;
       }
       case 'item': this.addItem(k.val); AudioSys.play('pickup'); break;

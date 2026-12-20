@@ -329,3 +329,7 @@ body.menu #touch-controls { display: none !important; }
   .card .asc-hero { grid-area: ic; width: 60px; height: 60px; }
   .card .asc-kit { grid-area: kit; text-align: left; }
 }
+.asc-path { border: 1px solid rgba(255, 216, 74, .45); border-radius: 10px; padding: 8px 10px; background: rgba(255, 216, 74, .06); }
+.asc-path p { font-size: 13px; line-height: 1.4; margin: 4px 0 8px; }
+h4.or { text-align: center; color: var(--muted); font-weight: 600; margin: 10px 0 4px; }
+.unique.set { line-height: 1.45; }
