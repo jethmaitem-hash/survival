@@ -21,7 +21,7 @@ const Prog = {
   },
   lineage(id) {
     const out = []; let cur = id, guard = 0;
-    while (cur && guard++ < 6) { out.unshift(cur); const rec = Save.data.classes[cur]; cur = rec && rec.from ? rec.from : (CLASSES[cur].parents.length === 1 ? CLASSES[cur].parents[0] : null); }
+    while (cur && guard++ < 6) { out.unshift(cur); const rec = Save.data.classes[cur]; cur = Prog.runFrom && Prog.runFrom[cur] ? Prog.runFrom[cur] : rec && rec.from ? rec.from : (CLASSES[cur].parents.length === 1 ? CLASSES[cur].parents[0] : null); }
     return out;
   },
   masteryLevel(key) { return masteryLevel(Save.data.mastery[key] || 0); },
@@ -104,7 +104,7 @@ const Prog = {
     if (C.passive) { add(C.passive.mods); addF(C.passive.flags); }
     // skill trees of the full lineage stack
     for (const cid of this.lineage(classId)) {
-      const t = getSkillTree(cid), rec = this.classRec(cid);
+      const t = getSkillTree(cid), rec = d.classes[cid] || { skills: {} }; // never create records for locked classes
       for (const [nid, lvl] of Object.entries(rec.skills)) { const n = t.byId[nid]; if (n && lvl > 0) mods[n.stat] = (mods[n.stat] || 0) + n.val * lvl; }
     }
     // equipment

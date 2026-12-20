@@ -241,6 +241,28 @@ function drawDragon(ctx, s, anim, t) {
   ctx.restore();
 }
 
+// ---------- totems & ward crystals (stationary objective targets) ----------
+function drawTotem(ctx, s, anim, t) {
+  const o = genPose(anim, t), c = s.color, g = s.glow;
+  ctx.save(); ctx.globalAlpha *= o.alpha;
+  P.shadow(ctx, 15, 4, 0.35);
+  const bob = Math.sin(t * TAU) * 1.5;
+  P.glow(ctx, 0, -26 + bob, 26, g, 0.35 + 0.15 * Math.sin(t * TAU));
+  if (s.crystal) {
+    P.poly(ctx, [0, -52 + bob, 11, -30 + bob, 6, -4, -6, -4, -11, -30 + bob], c, { line: 1.6, amt: 0.5 });
+    P.poly(ctx, [0, -52 + bob, 4, -30 + bob, 0, -8, -4, -30 + bob], shade(c, 0.45), { line: 0, flat: true });
+    P.poly(ctx, [-13, -2, -16, -16, -9, -10], c, { line: 1.1, amt: 0.4 }); P.poly(ctx, [13, -2, 16, -18, 9, -10], c, { line: 1.1, amt: 0.4 });
+  } else {
+    P.rr(ctx, -11, -44, 22, 42, 4, c, { line: 1.6 });
+    P.rr(ctx, -14, -8, 28, 8, 3, shade(c, -0.2), { line: 1.4 });
+    P.rr(ctx, -13, -50, 26, 10, 4, shade(c, 0.1), { line: 1.4 });
+    P.poly(ctx, [-13, -46, -21, -56, -9, -50], s.horn || '#e8dcc0', { line: 1.1 }); P.poly(ctx, [13, -46, 21, -56, 9, -50], s.horn || '#e8dcc0', { line: 1.1 });
+    P.eye(ctx, -4.5, -36, 2.2, null, g); P.eye(ctx, 4.5, -36, 2.2, null, g);
+    ctx.strokeStyle = g; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-6, -26); ctx.lineTo(0, -18); ctx.lineTo(6, -26); ctx.moveTo(0, -18); ctx.lineTo(0, -10); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // Data-driven enemy looks: humanoid specs reuse the hero rig
 const ENEMY_LOOKS = {
   slime: { p: drawSlime, w: 40, h: 40, s: { color: '#5ccf4a' }, e: { color: '#3aa8a0', core: '#c0fff0', crown: true } },
@@ -265,7 +287,11 @@ const ENEMY_LOOKS = {
   spirit: { p: drawSpirit, w: 36, h: 44, oy: 40, s: { color: '#80ffe0' }, e: { color: '#ff8080' } },
   imp: { p: drawHumanoid, w: 44, h: 50, s: { skin: '#e0502a', hairStyle: 'none', horns: '#2a1a10', torso: '#8a2a18', torsoStyle: 'rags', pants: '#3a1810', boots: '#2a1008', eyeGlow: '#ffe040', fangs: true, tail: '#c0402a', weapon: { type: 'spear', size: 0.6, color: '#ffb040' }, attackStyle: 'stab', body: 'slim', scale: 0.75, blush: false, wings: { style: 'bat', color: '#5a1a14', span: 12, up: 8 } }, e: { skin: '#5a3a8a', tail: '#5a3a8a', eyeGlow: '#40ffff' } },
   whelp: { p: drawDragon, w: 64, h: 50, s: { color: '#c0402a', wing: '#e0603a', belly: '#f0c080', scale: 0.45 }, e: { color: '#3a2a6a', wing: '#6a4aa0', belly: '#c0a0ff', scale: 0.5 } },
+  totem: { p: drawTotem, w: 50, h: 66, s: { color: '#6a5a50', glow: '#ff4060' }, e: { color: '#3a3040', glow: '#c060ff' } },
+  wardcrystal: { p: drawTotem, w: 44, h: 62, s: { color: '#70b8ff', glow: '#80e0ff', crystal: true }, e: { color: '#c080ff', glow: '#e0a0ff', crystal: true } },
+  treasuregob: { p: drawHumanoid, w: 50, h: 54, s: { skin: '#7cc04a', hairStyle: 'none', ears: true, helmet: 'hood', helmColor: '#c89a30', hoodTrim: '#ffe070', torso: '#c89a30', torsoStyle: 'leather', trim: '#ffe070', pants: '#5a4028', boots: '#3a2818', eyeColor: '#300', fangs: true, blush: false, weapon: { type: 'none' }, offhand: { type: 'none' }, cape: '#8a5a20', capeLen: 10, attackStyle: 'stab', body: 'slim', scale: 0.9, headR: 8.8, aura: '#ffd040' }, e: { torso: '#e0c040' } },
   // bosses
+  lich: { p: drawHumanoid, w: 130, h: 150, oy: 140, R: 1.6, s: { skin: '#d8e0e8', skull: true, hairStyle: 'none', helmet: 'spikecrown', helmColor: '#3a4a6a', crownGem: '#80e8ff', torso: '#1a2a4a', torsoStyle: 'robe', trim: '#80e8ff', robeRunes: '#80e8ff', shoulders: '#c8d0d8', shoulderSpikes: '#80e8ff', cape: '#0e1a34', capeTrim: '#80e8ff', noLegs: true, floating: true, wisp: true, eyeGlow: '#80e8ff', weapon: { type: 'staff', head: 'skull', gem: '#80e8ff', hilt: '#2a3040', size: 1.2 }, attackStyle: 'cast', aura: '#60c8ff', auraSize: 8, body: 'normal', scale: 2.0, neck: false, blush: false }, e: { helmColor: '#2a0a3a', torso: '#1a0a2a', trim: '#ff60ff', robeRunes: '#ff60ff', crownGem: '#ff60ff', shoulderSpikes: '#ff60ff', capeTrim: '#ff60ff', eyeGlow: '#ff60ff', aura: '#c040ff', weapon: { type: 'staff', head: 'skull', gem: '#ff60ff', size: 1.25 } } },
   demonlord: { p: drawHumanoid, w: 170, h: 140, oy: 130, R: 1.6, s: { skin: '#b02a20', hairStyle: 'none', helmet: 'spikecrown', helmColor: '#2a1418', crownGem: '#ffd040', horns: '#2a1418', torso: '#3a1418', torsoStyle: 'plate', trim: '#ff8030', shoulders: '#2a1418', shoulderSpikes: '#ff8030', pants: '#2a0e10', boots: '#1a0a0a', gloves: '#2a1418', cape: '#5a0a0a', capeTrim: '#ff8030', eyeGlow: '#ffd040', fangs: true, tail: '#9a2a20', wings: { style: 'bat', color: '#4a0e10', span: 30, up: 20 }, weapon: { type: 'greatsword', color: '#ff6030', glow: '#ff4010', hilt: '#2a1418' }, attackStyle: 'heavy', aura: '#ff4010', auraSize: 10, body: 'huge', scale: 2.2, blush: false }, e: { skin: '#3a1a5a', torso: '#14081e', cape: '#2a0a4a', trim: '#c040ff', capeTrim: '#c040ff', shoulderSpikes: '#c040ff', eyeGlow: '#40ffff', aura: '#a040ff', wings: { style: 'bat', color: '#1a0a2e', span: 34, up: 24 }, weapon: { type: 'greatsword', color: '#c080ff', glow: '#a040ff' } } },
   golem: { p: drawGolem, w: 120, h: 130, R: 1.5, s: { color: '#8a8478', rune: '#5ad0ff', eye: '#5ad0ff', moss: '#5a8a3a', scale: 1.8 }, e: { color: '#4a4048', rune: '#ff6030', eye: '#ff6030', crystals: '#ff8040', aura: '#ff6030', scale: 1.9 } },
   spiderqueen: { p: drawSpider, w: 180, h: 120, oy: 86, R: 1.5, s: { color: '#3a2438', abdomen: '#5a2a4a', mark: '#e04060', crown: true, eye: '#ff3040', legW: 2.6, scale: 2.6, glowSpots: '#ff60a0' }, e: { color: '#14203a', abdomen: '#1a3a4a', mark: '#40ffc0', crown: true, eye: '#40ffc0', glowSpots: '#40ffc0', aura: '#40ffc0', scale: 2.8, legW: 2.6 } },

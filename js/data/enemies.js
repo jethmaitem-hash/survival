@@ -27,6 +27,10 @@ const ENEMIES = {
   imp: { name: 'Imp', hp: 40, speed: 130, dmg: 10, xp: 1, r: 12, ai: 'chaser', wave: 99, w: 0, flying: true, el: 'fire' },
   spiderling: { name: 'Spiderling', hp: 20, speed: 150, dmg: 8, xp: 0.5, r: 10, ai: 'chaser', wave: 99, w: 0, el: 'poison' },
   whelp: { name: 'Dragon Whelp', hp: 90, speed: 140, dmg: 16, xp: 2, r: 14, ai: 'bat', wave: 99, w: 0, flying: true, el: 'fire' },
+  // objective entities (trials & boss wards)
+  totem: { name: 'Cursed Totem', hp: 240, speed: 0, dmg: 0, xp: 4, r: 20, ai: 'totem', wave: 99, w: 0, noContact: true, objective: true },
+  wardcrystal: { name: 'Ward Crystal', hp: 320, speed: 0, dmg: 0, xp: 3, r: 18, ai: 'totem', wave: 99, w: 0, noContact: true, objective: true, look: 'wardcrystal' },
+  treasuregob: { name: 'Treasure Goblin', hp: 150, speed: 128, dmg: 0, xp: 6, r: 13, ai: 'flee', wave: 99, w: 0, noContact: true, objective: true },
 };
 for (const id in ENEMIES) { ENEMIES[id].id = id; ENEMIES[id].look = ENEMIES[id].look || id; }
 const NORMAL_ENEMY_IDS = Object.keys(ENEMIES).filter((k) => ENEMIES[k].w > 0);
@@ -38,8 +42,23 @@ const MODIFIERS = {
   toxic: { name: 'Toxic', color: '#70e040', hp: 1.3, dmg: 1.1, minWave: 12, desc: 'Creates poison zones' },
   enlarged: { name: 'Enlarged', color: '#ffb040', hp: 2.6, dmg: 1.5, scale: 2, minWave: 10, desc: 'Double size, more HP/damage' },
   elite: { name: 'Elite', color: '#b050ff', hp: 3.2, dmg: 1.35, speed: 1.12, minWave: 5, desc: 'Purple aura, better rewards' },
+  shielded: { name: 'Shielded', color: '#60a0ff', hp: 1.2, dmg: 1, minWave: 13, desc: 'A barrier absorbs damage until broken' },
+  swift: { name: 'Swift', color: '#60ffc0', hp: 1.1, dmg: 1.1, speed: 1.45, minWave: 8, desc: 'Moves much faster' },
+  vampiric: { name: 'Vampiric', color: '#ff3050', hp: 1.4, dmg: 1.15, minWave: 16, desc: 'Heals when it hurts you' },
 };
 const MOD_IDS = Object.keys(MODIFIERS);
+
+// Wave themes (from wave 21): each wave leans heavily on one enemy family,
+// often with a signature modifier, so late waves keep changing identity.
+const WAVE_THEMES = [
+  { id: 'undead', name: 'Undead Legion', color: '#80ff90', ids: ['zombie', 'skeleton', 'necro', 'reaper'], mod: 'shielded' },
+  { id: 'beasts', name: 'Beast Stampede', color: '#ffb060', ids: ['goblin', 'orc', 'bat', 'venom'], mod: 'swift' },
+  { id: 'inferno', name: 'Inferno Tide', color: '#ff6030', ids: ['exploder', 'firedemon', 'darkmage'], mod: 'burning' },
+  { id: 'frost', name: 'Frozen March', color: '#80e0ff', ids: ['icebeast', 'skeleton', 'slime'], mod: 'frozen' },
+  { id: 'shadow', name: 'Shadow Court', color: '#c070ff', ids: ['stalker', 'voidm', 'darkmage', 'bat'], mod: 'vampiric' },
+  { id: 'iron', name: 'Iron Vanguard', color: '#c0c8d8', ids: ['darkknight', 'skeleton', 'orc'], mod: 'enlarged' },
+  { id: 'plague', name: 'Plague Swarm', color: '#90ff40', ids: ['slime', 'venom', 'zombie'], mod: 'toxic' },
+];
 
 // difficulty modifiers stacked every 10 waves
 const DIFFICULTY_MODS = [
@@ -59,9 +78,21 @@ const BOSSES = {
   demonlord: { name: 'Demon Lord', evoName: 'Archdemon Overlord', look: 'demonlord', hp: 3800, speed: 78, dmg: 30, r: 46, xp: 300, color: '#ff4010', el: 'fire', attacks: ['fireballs', 'slam', 'summon_imps', 'fire_explosion'], evoAttacks: ['fire_ring', 'meteor_rain'], deathColor: '#ff6020', intro: 'The ground cracks open... THE DEMON LORD rises!' },
   golem: { name: 'Stone Golem', evoName: 'Obsidian Colossus', look: 'golem', hp: 6500, speed: 52, dmg: 38, r: 50, xp: 420, color: '#5ad0ff', el: 'earth', attacks: ['slam', 'shockwave', 'rock_throw', 'stance'], evoAttacks: ['rock_storm', 'quake'], deathColor: '#a09888', intro: 'Ancient stone awakens... THE STONE GOLEM approaches!' },
   spiderqueen: { name: 'Spider Queen', evoName: 'Void Spider Empress', look: 'spiderqueen', hp: 5600, speed: 96, dmg: 28, r: 44, xp: 520, color: '#ff4070', el: 'poison', attacks: ['summon_spiders', 'poison_pools', 'web_trap', 'radial_spit'], evoAttacks: ['web_ring', 'leap'], deathColor: '#70e040', intro: 'Webs cover the arena... THE SPIDER QUEEN descends!' },
+  lich: { name: 'Lich King', evoName: 'Eternal Lich Sovereign', look: 'lich', hp: 5000, speed: 70, dmg: 30, r: 40, xp: 600, color: '#80e8ff', el: 'ice', attacks: ['soul_bolts', 'summon_skeletons', 'frost_nova', 'bone_ring'], evoAttacks: ['blink_nova', 'grave_field'], deathColor: '#80e8ff', intro: 'The air freezes... THE LICH KING returns from the grave!' },
   dragon: { name: 'Ancient Dragon', evoName: 'Elder Storm Dragon', look: 'dragon', hp: 9000, speed: 90, dmg: 40, r: 56, xp: 800, color: '#ff8020', el: 'fire', attacks: ['fire_breath', 'fireballs', 'wing_shock', 'summon_whelps'], evoAttacks: ['dive', 'meteor_rain'], deathColor: '#ffb040', intro: 'A shadow blots out the sun... THE ANCIENT DRAGON!' },
 };
-const BOSS_ORDER = ['demonlord', 'golem', 'spiderqueen', 'dragon'];
+const BOSS_ORDER = ['demonlord', 'golem', 'spiderqueen', 'lich', 'dragon'];
+
+// Boss affixes: from the second boss of a run, each boss rolls 1 (2 from wave 40)
+const BOSS_AFFIXES = {
+  warded: { name: 'Warded', color: '#80c0ff', desc: 'At each phase it shields itself — destroy the Ward Crystals!' },
+  summoner: { name: 'Summoner', color: '#80ff90', desc: 'Calls in reinforcements every few seconds' },
+  volcanic: { name: 'Volcanic', color: '#ff6020', desc: 'Leaves burning ground in its wake' },
+  frenzied: { name: 'Frenzied', color: '#ff4060', desc: 'Moves and attacks much faster' },
+  vengeful: { name: 'Vengeful', color: '#c060ff', desc: 'Enrages early and lashes out with shockwaves' },
+  frostbound: { name: 'Frostbound', color: '#a0e8ff', desc: 'Freezing novas slow you down' },
+};
+const BOSS_AFFIX_IDS = Object.keys(BOSS_AFFIXES);
 for (const id in BOSSES) BOSSES[id].id = id;
 
 const GAME_MODES = {

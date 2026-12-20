@@ -1,0 +1,91 @@
+'use strict';
+// =====================================================================
+// IN-RUN ASCENSION — at set run levels the hero may choose the next
+// branch of their class tree on the spot. The new class applies for the
+// rest of the run. If that class is still locked, an Ascension Trial
+// starts: survive a few more waves (or bosses in Boss Rush) to unlock it
+// permanently. The menu evolution path still works as an alternative.
+// =====================================================================
+const ASCEND_LEVELS = { 1: 10, 2: 20, 3: 32, 4: 45 };
+Object.assign(Game.prototype, {
+  initAscension() {
+    this.ascOffered = {}; this.ascTrial = null; this.ascUnlocked = []; this.ascPath = [];
+    this.creditClass = this.classId; // class that receives class XP / kill credit
+    Prog.runFrom = {};
+  },
+  ascendLevel() { return ASCEND_LEVELS[this.player.cls.tier] || 0; },
+  canAscend() {
+    const p = this.player, C = p.cls, lvl = ASCEND_LEVELS[C.tier];
+    return !!lvl && p.level >= lvl && C.children.length > 0 && !this.ascOffered[C.tier] && !this.ascTrial && !p.dead && !this.over;
+  },
+  ascendOptions() {
+    const d = Save.data, C = this.player.cls;
+    return C.children.map((id) => ({ id, unlocked: d.unlockedClasses.includes(id), need: this.ascTrialNeed(id) }));
+  },
+  ascTrialNeed(id) { return this.mode === 'bossrush' ? 2 : 3 + CLASSES[id].tier; },
+  declineAscension() {
+    this.ascOffered[this.player.cls.tier] = true;
+    this.chestQueue.push('legend');
+    this.notify(`You remain a ${this.player.cls.name} — a legendary reward instead`, '#ffd84a');
+  },
+  ascend(childId) {
+    const p = this.player, prev = this.classId, C = CLASSES[childId], d = Save.data;
+    this.ascOffered[p.cls.tier] = true;
+    Prog.runFrom[childId] = prev;
+    this.classId = childId; this.ascPath.push(childId);
+    p.cls = C; p.attack = C.attack; p.attackCount = 0; p.castCount = 0;
+    p.perm = Prog.permanentMods(childId);
+    p.flags = { ...p.perm.flags };
+    this.grantRevives();
+    // swap permanent companions for the new class's
+    for (const a of this.allies) if (a.companion) a.dead = true;
+    this.allies = this.allies.filter((a) => !a.dead);
+    this.spawnCompanions();
+    this.recomputeStats();
+    p.hp = p.stats.maxHp; p.abilityCd = 0; p.ult = Math.min(100, p.ult + 50); p.iframes = 2;
+    if (p.flags.startShield) p.shield = Math.max(p.shield, p.stats.maxHp * p.flags.startShield);
+    // cinematic
+    const col = TIER_COLORS[C.tier];
+    this.slowmo = 1.4; this.screenFlash(col, 0.8); this.addShake(12);
+    this.fx.explosion(p.x, p.y - 20, 220, col, true); this.fx.ring(p.x, p.y - 15, 260, col, 0.8, 10);
+    this.damageArea(p.x, p.y, 260, p.stats.atk * 6, { el: 'holy', raw: true, knock: 260 });
+    AudioSys.play('evolve');
+    this.banner('ASCENSION!', `${CLASSES[prev].name} → ${C.name}`, col, 3.2);
+    if (d.unlockedClasses.includes(childId)) this.creditClass = childId;
+    else {
+      this.ascTrial = { cls: childId, from: prev, waves: 0, need: this.ascTrialNeed(childId) };
+      this.after(3.4, () => this.banner('ASCENSION TRIAL', `Survive ${this.ascTrial ? this.ascTrial.need : 0} ${this.mode === 'bossrush' ? 'boss rounds' : 'waves'} to unlock ${C.name} forever`, '#ffd84a', 3));
+    }
+    if (typeof HUD !== 'undefined' && Input.st.touch) HUD.setupTouch(this);
+  },
+  spawnCompanions() {
+    const p = this.player;
+    const comp = (type, n) => { for (let i = 0; i < (n || 1); i++) { const a = this.spawnAlly(type, Infinity, 1, i); if (a) a.companion = true; } };
+    if (p.flags.companion) comp(p.flags.companion, p.flags.companionN);
+    if (p.flags.companion2) comp(p.flags.companion2, p.flags.companion2N);
+  },
+  // called on every new wave (and each boss-rush round)
+  onAscensionWave() {
+    const t = this.ascTrial; if (!t || this.over) return;
+    t.waves++;
+    if (t.waves >= t.need) this.completeAscTrial();
+    else this.notify(`Ascension Trial: ${t.waves} / ${t.need}`, '#ffd84a');
+  },
+  completeAscTrial() {
+    const t = this.ascTrial, d = Save.data; this.ascTrial = null;
+    if (!d.unlockedClasses.includes(t.cls)) {
+      d.unlockedClasses.push(t.cls);
+      d.classes[t.cls] = defaultClassRecord(); d.classes[t.cls].from = t.from;
+      d.currentClass = t.cls;
+      Save.save();
+    }
+    this.creditClass = t.cls; this.ascUnlocked.push(t.cls);
+    const C = CLASSES[t.cls];
+    this.banner('CLASS UNLOCKED!', `${C.name} is now permanently yours`, TIER_COLORS[C.tier], 3.4);
+    this.screenFlash(TIER_COLORS[C.tier], 0.5); AudioSys.play('evolve');
+  },
+  ascTrialHud() {
+    const t = this.ascTrial; if (!t) return null;
+    return { name: `Ascension Trial: ${CLASSES[t.cls].name}`, prog: `${t.waves} / ${t.need} ${this.mode === 'bossrush' ? 'rounds' : 'waves'}`, frac: t.waves / t.need };
+  },
+});

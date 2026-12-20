@@ -21,6 +21,9 @@ Object.assign(Game.prototype, {
       burn: { dps: 0, t: 0 }, poison: { dps: 0, t: 0 }, dotT: 0, markT: 0, markAmp: 0, contactCd: 0, modT: rand(0, 1),
       ai: { t: rand(0, 2), cd: rand(1, 3), cd2: rand(4, 8), state: 'move', st: 0 }, sheet: enemySheet(D.look, !!o.evo), flying: D.flying, alpha: 1, name: o.name,
     };
+    if (D.noContact) e.noContact = true;
+    if (mods.includes('shielded')) e.barrier = e.barrierMax = hp * 0.45;
+    if (D.objective) { e.objective = true; e.noKnock = true; }
     this.enemies.push(e);
     return e;
   },
@@ -59,7 +62,7 @@ Object.assign(Game.prototype, {
       // ---- behaviour ----
       const frozen = e.frozenT > 0 || e.stunT > 0;
       const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1, ang = Math.atan2(dy, dx);
-      let spd = e.speed * (e.slowT > 0 ? 1 - e.slowAmt : 1), mvx = 0, mvy = 0;
+      let spd = e.speed * (e.slowT > 0 ? 1 - e.slowAmt : 1) * (this.totemEmpower && !e.objective ? 1.3 : 1), mvx = 0, mvy = 0;
       if (!frozen) {
         const r = this.enemyAI(e, dt, d, ang, spd);
         mvx = r[0]; mvy = r[1];
@@ -102,6 +105,13 @@ Object.assign(Game.prototype, {
           if (d < 95 && A.cd <= 0) { A.state = 'lunge'; A.st = 0.32; A.la = ang; e.atkT = 0.3; }
         }
         return toward;
+      }
+      case 'totem': return [0, 0];
+      case 'flee': { // treasure goblin: runs from the player, zig-zagging
+        if (d > 900) return [0, 0];
+        const wob = Math.sin(A.t * 3 + e.id) * 0.9, a = ang + Math.PI + wob;
+        if (Math.random() < 0.2) this.fx.p(e.x + rand(-6, 6), e.y - 10, rand(-20, 20), -30, 0.5, 3, '#ffd040', { drag: 2 });
+        return [Math.cos(a) * spd * (d < 260 ? 1.25 : 0.8), Math.sin(a) * spd * (d < 260 ? 1.25 : 0.8)];
       }
       case 'bat': { const wob = Math.sin(A.t * 5 + e.id) * spd * 0.7; return [toward[0] - Math.sin(ang) * wob, toward[1] + Math.cos(ang) * wob]; }
       case 'charger': {
@@ -217,6 +227,8 @@ Object.assign(Game.prototype, {
     const sp = { walk: 1.6, run: 2.6, idle: 1, attack: 3, hurt: 6 }[e.anim] || 1;
     const t = e.anim === 'attack' ? clamp(e.animT * 3, 0, 0.99) : e.animT * sp;
     e.sheet.draw(ctx, e.anim, t, e.x, e.y, e.scale, e.facing < 0, e.alpha);
+    if (e.barrier > 0) { const k = e.barrier / e.barrierMax; ctx.strokeStyle = `rgba(110,170,255,${0.35 + 0.45 * k})`; ctx.lineWidth = 2 + k * 2; ctx.beginPath(); ctx.arc(e.x, e.y - e.r * 0.9, e.r * 1.35, 0, TAU); ctx.stroke(); }
+    if (e.objective && !e.dead) { ctx.strokeStyle = `rgba(255,216,74,${0.5 + 0.4 * Math.sin(this.time * 6)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(e.x, e.y, e.r + 8, (e.r + 8) * 0.45, 0, 0, TAU); ctx.stroke(); }
     if (e.frozenT > 0) { ctx.globalCompositeOperation = 'lighter'; Art.drawImg(ctx, FxArt.glow('#80d8ff', 24), e.x, e.y - e.r, 0, e.r / 12, 0.6); ctx.globalCompositeOperation = 'source-over'; }
     // health bar
     if (e.hp < e.maxHp && !e.boss) {
@@ -224,11 +236,11 @@ Object.assign(Game.prototype, {
       ctx.fillStyle = 'rgba(10,6,16,0.75)'; ctx.fillRect(e.x - w / 2 - 1, y - 1, w + 2, 5);
       ctx.fillStyle = e.elite ? '#c060ff' : e.mods.length ? '#ff9a30' : '#e83a3a'; ctx.fillRect(e.x - w / 2, y, w * clamp(e.hp / e.maxHp, 0, 1), 3);
     }
-    if (e.champion || (e.elite && e.mods.length > 1)) {
+    if (e.champion || e.bounty || e.objective || (e.elite && e.mods.length > 1)) {
       ctx.font = '700 10px "Trebuchet MS",sans-serif'; ctx.textAlign = 'center';
-      const label = e.name || e.mods.map((m) => MODIFIERS[m].name).join(' ');
+      const label = e.name || e.def.name && e.objective && e.def.name || e.mods.map((m) => MODIFIERS[m].name).join(' ');
       const y = e.y - e.r * 2.4 - 20 * e.scale;
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeText(label, e.x, y); ctx.fillStyle = e.champion ? '#ffd040' : '#e0b0ff'; ctx.fillText(label, e.x, y);
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeText(label, e.x, y); ctx.fillStyle = e.champion || e.objective || e.bounty ? '#ffd040' : '#e0b0ff'; ctx.fillText(label, e.x, y);
     }
   },
 });

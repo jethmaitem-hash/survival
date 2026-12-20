@@ -17,7 +17,7 @@ const UI = {
       if (this.acts[act]) { AudioSys.play('click'); this.acts[act].call(this, arg, el); }
     });
     window.addEventListener('keydown', (e) => {
-      if (this.cur === 'levelup' && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { const i = +e.code.slice(-1) - 1; const c = this.root.querySelectorAll('.card')[i]; if (c) c.click(); }
+      if ((this.cur === 'levelup' || this.cur === 'ascend') && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { const i = +e.code.slice(-1) - 1; const c = this.root.querySelectorAll('.card')[i]; if (c) c.click(); }
     });
   },
   // ---------- helpers ----------
@@ -179,6 +179,8 @@ const UI = {
     doReset() { Save.reset(); this.applySettings(); this.showMenu(); this.toast('Progress reset'); },
     // in-run
     choose(i) { this.pickChoice(+i); },
+    ascend(id) { const g = App.game; if (!g) return; this.hide(); g.paused = false; if (id === 'stay') g.declineAscension(); else g.ascend(id); Input.st.lmb = false; },
+    equipFound(id) { const g = App.game; if (!g) return; if (g.equipFound(id)) AudioSys.play('buy'); this.showPause(g); },
     reroll() { const g = App.game; if (!g || g.rerolls <= 0) return; g.rerolls--; this.lvChoices = g.rollChoices(this.lvKind); this.renderLevelUp(); },
     resume() { this.resumeGame(); },
     pauseSettings() { this.showPauseSettings(); },
@@ -554,16 +556,45 @@ const UI = {
     return ups || ws ? `<div class="build">${ws}${ups}</div>` : '';
   },
   // ===================================================================
+  // IN-RUN: ASCENSION (choose the next branch of the class tree)
+  // ===================================================================
+  showAscension(g) {
+    g.paused = true; this.cur = 'ascend';
+    const C = g.player.cls, opts = g.ascendOptions();
+    AudioSys.play('evolve');
+    this.root.innerHTML = `<div class="overlay levelup ascend"><h2>ASCENSION</h2><p>Level ${g.player.level} — choose the path your ${esc(C.name)} will take</p>
+      <div class="cards asc-cards">${opts.map((o) => {
+        const K = CLASSES[o.id], Ab = ABILITIES[K.active], Ul = ABILITIES[K.ult], col = TIER_COLORS[K.tier];
+        return `<button class="card asc" data-act="ascend" data-arg="${o.id}" style="--rc:${col}"><small class="tag">${TIER_NAMES[K.tier]} · Tier ${K.tier}</small><img class="asc-hero" src="${this.heroImg(o.id)}"><b>${esc(K.name)}</b><span>${esc(K.desc)}</span>
+          <span class="asc-kit"><i>Passive</i> ${esc(K.passive.name)}<br><i>Ability</i> ${esc(Ab.name)}<br><i>Ultimate</i> ${esc(Ul.name)}</span>
+          <em>${o.unlocked ? 'Already unlocked' : `Trial: survive ${o.need} ${g.mode === 'bossrush' ? 'rounds' : 'waves'} to unlock forever`}</em></button>`;
+      }).join('')}</div>
+      <div class="row"><button data-act="ascend" data-arg="stay">Stay ${esc(C.name)} (take a legendary reward)</button></div></div>`;
+    this.root.classList.add('on');
+  },
+  lootHtml(g) {
+    const d = Save.data, inInv = new Set(d.equipment.inv.map((x) => x.id)), pend = new Set(g.itemsPending.map((x) => x.id));
+    const list = g.itemsFound.filter((it) => inInv.has(it.id) || pend.has(it.id));
+    if (!list.length) return '';
+    return `<section class="loot"><h3>Loot found this run</h3>${list.slice(-8).reverse().map((it) => {
+      const cur = d.equipment.slots[it.slot], ok = g.itemUsable(it), up = g.itemIsUpgrade(it);
+      const st = Object.entries(it.stats).map(([k, v]) => statText(k, v * itemStatMult(it))).join(' · ');
+      return `<div class="loot-it" style="--rc:${RARITY[it.rarity].color}">${this.icon('slot:' + it.slot, RARITY[it.rarity].color, 'ico')}<span><b>${esc(it.name)}</b><small>${esc(st)}${cur ? ` · replaces ${esc(cur.name)}` : ''}</small></span>${ok ? `<button class="${up ? 'gold' : ''}" data-act="equipFound" data-arg="${it.id}">${up ? '▲ Equip' : 'Equip'}</button>` : '<small class="bad">Other class</small>'}</div>`;
+    }).join('')}</section>`;
+  },
+  // ===================================================================
   // PAUSE
   // ===================================================================
   showPause(g) {
-    if (this.cur === 'levelup' || g.over) return;
+    if (this.cur === 'levelup' || this.cur === 'ascend' || g.over) return;
     g.paused = true; this.cur = 'pause';
     const p = g.player, s = p.stats;
     this.root.innerHTML = `<div class="overlay pause"><h2>PAUSED</h2>
       <div class="pause-info"><p>${esc(p.cls.name)} · Level ${p.level} · ${g.waveInfo().label} · ${fmtTime(g.time)}</p>
       <div class="mini-stats"><span>❤ ${Math.round(p.hp)}/${Math.round(s.maxHp)}</span><span>⚔ ${s.atk.toFixed(0)} ×${s.dmgMult.toFixed(2)}</span><span>✦ ${Math.round(s.crit * 100)}%</span><span>🛡 ${Math.round(s.armor)}</span><span>⚡ ×${s.atkSpd.toFixed(2)}</span></div></div>
       ${this.buildSummary(g)}
+      ${g.ascTrial ? `<p class="asc-note">✦ ${esc(g.ascTrialHud().name)} — ${esc(g.ascTrialHud().prog)}</p>` : ''}
+      ${this.lootHtml(g)}
       <div class="col"><button class="big" data-act="resume">▶ Resume</button><button data-act="pauseSettings">Settings</button><button data-act="help">Controls</button><button class="danger" data-act="abandon">Abandon run</button></div></div>`;
     this.root.classList.add('on');
   },
@@ -583,11 +614,11 @@ const UI = {
     document.body.classList.add('menu');
     const lines = [
       ['Final wave', g.wave], ['Time survived', fmtTime(g.time)], ['Enemies defeated', fmt(g.kills)], ['Bosses defeated', g.bossKills],
-      ['Level reached', g.player.level], ['Max combo', g.maxCombo], ['Score', fmt(g.score) + (R.newBest ? ' <i class="new">NEW BEST</i>' : '')],
+      ['Level reached', g.player.level], ['Trials completed', R.trials], ['Max combo', g.maxCombo], ['Score', fmt(g.score) + (R.newBest ? ' <i class="new">NEW BEST</i>' : '')],
     ];
     const rew = [
       ['Coins', '+' + fmt(R.coins)], ['Character XP', '+' + fmt(R.accXp) + (R.levels ? ` <i class="new">+${R.levels} LEVEL${R.levels > 1 ? 'S' : ''}</i>` : '')],
-      [esc(g.player.cls.name) + ' class XP', '+' + fmt(R.classXp) + (R.ranks ? ` <i class="new">RANK ${R.rank}</i>` : '')],
+      [esc(CLASSES[R.creditClass].name) + ' class XP', '+' + fmt(R.classXp) + (R.ranks ? ` <i class="new">RANK ${R.rank}</i>` : '')],
       ...Object.entries(R.mats).filter(([, v]) => v > 0).map(([m, v]) => [MAT_NAMES[m], '+' + v]),
       ...(R.items.length ? [['Equipment found', R.items.map((it) => `<span style="color:${RARITY[it.rarity].color}">${esc(it.name)}</span>`).join(', ')]] : []),
       ...(R.salvaged ? [['Auto-salvaged (inventory full)', '+' + R.salvaged + 'c']] : []),
@@ -598,6 +629,8 @@ const UI = {
       <div class="go-grid"><section><h3>Run</h3><ul class="reqs">${lines.map((l) => `<li><span>${l[0]}</span><b>${l[1]}</b></li>`).join('')}</ul></section>
       <section><h3>Rewards</h3><ul class="reqs">${rew.map((l) => `<li><span>${l[0]}</span><b>${l[1]}</b></li>`).join('')}</ul></section></div>
       ${R.achievements.length ? `<section class="ach-new"><h3>Achievements unlocked</h3>${R.achievements.map((a) => `<div class="ach got">${this.icon(a.icon, '#ffd84a')}<span><b>${esc(a.name)}</b><small>${esc(a.desc)}</small></span></div>`).join('')}</section>` : ''}
+      ${R.ascUnlocked.length ? `<p class="evo-note">✦ Ascension complete! Unlocked: ${R.ascUnlocked.map((c) => esc(CLASSES[c].name)).join(', ')}</p>` : ''}
+      ${R.ascFailed ? `<p class="evo-note fail">Ascension Trial for ${esc(CLASSES[R.ascFailed].name)} was not finished. Ascend again next run, or evolve from Class Development.</p>` : ''}
       ${R.evolution ? `<p class="evo-note">✦ A class evolution is available! Visit Class Development.</p>` : ''}
       <div class="row"><button class="big gold" data-act="retry">↻ Retry</button><button class="big" data-act="menu">Main Menu</button></div></div>`;
     this.root.classList.add('on');

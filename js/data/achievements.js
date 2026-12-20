@@ -14,7 +14,7 @@ const ACHIEVEMENTS = [
   { id: 'wave50', name: 'Legend', desc: 'Reach wave 50.', icon: 'crown', test: (s) => s.bestWave >= 50, reward: { coins: 10000, sp: 3 } },
   { id: 'boss1', name: 'Boss Breaker', desc: 'Defeat a major boss.', icon: 'crown', test: (s) => s.totalBosses >= 1, reward: { coins: 500, sp: 1 } },
   { id: 'boss10', name: 'Kingslayer', desc: 'Defeat 10 major bosses.', icon: 'crown', test: (s) => s.totalBosses >= 10, reward: { coins: 4000, sp: 2 } },
-  { id: 'allbosses', name: 'Conqueror', desc: 'Defeat all four bosses.', icon: 'crown', test: (s) => BOSS_ORDER.every((b) => (s.kills[b] || 0) > 0), reward: { coins: 5000, sp: 2 } },
+  { id: 'allbosses', name: 'Conqueror', desc: 'Defeat all five bosses.', icon: 'crown', test: (s) => BOSS_ORDER.every((b) => (s.kills[b] || 0) > 0), reward: { coins: 5000, sp: 2 } },
   { id: 'dragonEvo', name: 'Dragonbane', desc: 'Defeat the evolved Elder Storm Dragon.', icon: 'scale', test: (s) => s.flags.dragonEvo, reward: { coins: 15000, sp: 3 } },
   { id: 'evolve1', name: 'Awakening', desc: 'Evolve to a Tier 2 class.', icon: 'skillpt', test: (s, d) => maxTier(d) >= 2, reward: { coins: 500 } },
   { id: 'evolve3', name: 'Ascendant', desc: 'Evolve to a Tier 3 class.', icon: 'skillpt', test: (s, d) => maxTier(d) >= 3, reward: { coins: 2000, sp: 1 } },

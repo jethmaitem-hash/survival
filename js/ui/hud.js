@@ -97,6 +97,21 @@ const HUD = {
     this.text(ctx, info.time, cx, pad + 24 * k, 12 * k, info.time === 'BOSS' ? '#ff6060' : '#ffffff', 'center');
     let ty = pad + 44 * k;
     if (g.activeDiffMods.length) { this.text(ctx, g.activeDiffMods.map((id) => DIFFICULTY_MODS.find((m) => m.id === id).name).join(' · '), cx, ty, 8.5 * k, '#ff9070', 'center'); ty += 12; }
+    if (info.theme || info.goal) { this.text(ctx, [info.theme && info.theme.name, info.goal].filter(Boolean).join(' · '), cx, ty, 9 * k, info.theme ? info.theme.color : '#ffc0a0', 'center'); ty += 13; }
+    const at = g.ascTrialHud();
+    if (at) { this.text(ctx, `✦ ${at.name} · ${at.prog}`, cx, ty, 9 * k, '#ffd84a', 'center'); ty += 13; }
+    const th = g.trialHud();
+    if (th) {
+      const tw = Math.min(W - 30, 250), tx = cx - tw / 2, h = 34 * k;
+      this.panel(ctx, tx, ty - 2, tw, h, 8, 0.7);
+      ctx.strokeStyle = th.color; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(tx, ty - 2, tw, h, 8); ctx.stroke();
+      this.text(ctx, 'TRIAL · ' + th.name, tx + 8, ty + 8 * k, 10.5 * k, th.color);
+      this.text(ctx, Math.ceil(th.time) + 's', tx + tw - 8, ty + 8 * k, 10 * k, th.time < 6 ? '#ff6060' : '#ffffff', 'right');
+      this.bar(ctx, tx + 8, ty + 18 * k, tw - 16, 7 * k, th.frac, th.color, shade(th.color, -0.5));
+      this.text(ctx, th.prog, cx, ty + 21.5 * k, 8 * k, '#fff', 'center');
+      ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(tx + 8, ty + h - 6, (tw - 16) * clamp(th.tfrac, 0, 1), 2);
+      ty += h + 6;
+    }
     if (g.bossWarn) {
       const a = 0.6 + 0.4 * Math.sin(g.time * 14);
       ctx.globalAlpha = a;
@@ -159,6 +174,8 @@ const HUD = {
     if (g.settings.showFps) this.text(ctx, `${Math.round(App.fps || 0)} FPS · ${g.enemies.length} foes`, W / 2, H - 28 - xpH, 9, '#80ff80', 'center');
     // off-screen boss arrow
     if (g.boss && !g.inView(g.boss.x, g.boss.y, -20)) this.offArrow(ctx, g, g.boss, W, H, '#ff3030');
+    const tt = g.trialTarget();
+    if (tt && !g.inView(tt.x, tt.y, -20)) this.offArrow(ctx, g, tt, W, H, g.trial ? TRIALS[g.trial.type].color : '#ffd84a');
     ctx.restore();
     if (touch) this.syncTouch(g);
   },
@@ -193,6 +210,7 @@ const HUD = {
     // phase markers
     ctx.fillStyle = 'rgba(255,255,255,0.7)'; for (const f of [0.6, 0.25]) ctx.fillRect(x + w * f - 1, y + 10, 2, 13);
     if (b.stance > 0) this.text(ctx, 'STONE STANCE — damage reduced', cx, y + 32, 9, '#a0d8ff', 'center');
+    else if (b.warded) this.text(ctx, `WARDED — destroy ${b.wardCrystals.length} crystal${b.wardCrystals.length > 1 ? 's' : ''}`, cx, y + 32, 10, '#80c0ff', 'center', 900);
   },
   minimap(ctx, g, x, y, size) {
     const sc = size / g.W;
@@ -203,6 +221,7 @@ const HUD = {
     let n = 0;
     for (const e of g.enemies) { if (e.boss || n++ > 160) continue; ctx.fillRect(x + e.x * sc - 0.75, y + e.y * sc - 0.75, e.elite ? 2.5 : 1.5, e.elite ? 2.5 : 1.5); }
     for (const k of g.pickups) if (k.type.endsWith('chest') || k.type === 'item') { ctx.fillStyle = '#ffd84a'; ctx.fillRect(x + k.x * sc - 1.5, y + k.y * sc - 1.5, 3, 3); }
+    const tt = g.trialTarget(); if (tt) { ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.arc(x + tt.x * sc, y + tt.y * sc, 3, 0, TAU); ctx.fill(); }
     if (g.boss) { ctx.fillStyle = '#ff2020'; ctx.beginPath(); ctx.arc(x + g.boss.x * sc, y + g.boss.y * sc, 3.5, 0, TAU); ctx.fill(); }
     ctx.fillStyle = '#60ff90'; ctx.beginPath(); ctx.arc(x + g.player.x * sc, y + g.player.y * sc, 2.5, 0, TAU); ctx.fill();
   },

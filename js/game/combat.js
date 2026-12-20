@@ -31,7 +31,13 @@ Object.assign(Game.prototype, {
     if (e.def.armor) d *= 1 - e.def.armor * (crit ? 0.5 : 1);
     if (e.stance > 0) d *= 0.2;
     if (e.modArmor) d *= e.modArmor;
+    if (e.warded) { if (!o.silent && this.inView(e.x, e.y, 20) && Math.random() < 0.2) this.fx.text(e.x, e.y - e.r - 30, 'WARDED', '#80c0ff', 12); return 0; }
     d = Math.max(1, d);
+    if (e.barrier > 0) {
+      const ab = Math.min(e.barrier, d); e.barrier -= ab; d -= ab;
+      if (e.barrier <= 0) { this.fx.ring(e.x, e.y - e.r, e.r * 2.5, '#80b0ff', 0.4, 4); AudioSys.play('block'); }
+      if (d <= 0) { if (!o.silent && !o.dot && this.inView(e.x, e.y, 20)) this.fx.text(e.x, e.y - e.r * 1.6 - 10, fmt(ab), '#80b0ff', 11); return ab; }
+    }
     e.hp -= d; e.hurtT = 0.12;
     this.totalDamage = (this.totalDamage || 0) + d;
     // feedback
@@ -41,7 +47,7 @@ Object.assign(Game.prototype, {
       this.fx.text(e.x, e.y - e.r * 1.6 - 10, fmt(d) + (crit ? '!' : ''), col, crit ? 18 : o.dot ? 10 : 13, crit);
       if (!o.dot) AudioSys.play(crit ? 'crit' : 'hit');
     }
-    if (o.knock && !e.boss) { const a = o.kAng !== undefined ? o.kAng : Math.atan2(e.y - p.y, e.x - p.x), k = o.knock * (e.mods && e.mods.includes('enlarged') ? 0.4 : 1); e.kx += Math.cos(a) * k * 3; e.ky += Math.sin(a) * k * 3; }
+    if (o.knock && !e.boss && !e.noKnock) { const a = o.kAng !== undefined ? o.kAng : Math.atan2(e.y - p.y, e.x - p.x), k = o.knock * (e.mods && e.mods.includes('enlarged') ? 0.4 : 1); e.kx += Math.cos(a) * k * 3; e.ky += Math.sin(a) * k * 3; }
     // elements & on-hit procs
     let el = o.el;
     if (el === 'cycle') el = CYCLE_ELS[(this._cycle = ((this._cycle || 0) + 1) % 3)];
@@ -135,14 +141,17 @@ Object.assign(Game.prototype, {
     if (xpv > 0) this.spawnXp(e.x, e.y, xpv);
     if (chance(0.22 + (e.elite ? 1 : 0))) this.spawnPickup('coin', e.x + rand(-8, 8), e.y + rand(-8, 8), Math.ceil((1 + w * 0.15) * (e.elite ? 6 : 1) * p.stats.goldMult));
     const rd = 1 + p.stats.rareDrop;
-    if (chance(0.006 * rd)) this.spawnPickup('potion', e.x, e.y);
-    if (chance(0.0025 * rd)) this.spawnPickup(pick(['shieldorb', 'dmgboost', 'speedboost', 'magnet']), e.x, e.y);
-    if (chance(0.0008 * rd)) this.spawnPickup(pick(['bomb', 'invuln']), e.x, e.y);
+    if (e.objective) return; // trial targets have their own rewards
+    if (chance(0.008 * rd)) this.spawnPickup('potion', e.x, e.y);
+    if (chance(0.004 * rd)) this.spawnPickup(pick(['shieldorb', 'dmgboost', 'speedboost', 'magnet']), e.x, e.y);
+    if (chance(0.0012 * rd)) this.spawnPickup(pick(['bomb', 'invuln']), e.x, e.y);
+    if (chance((e.elite ? 0.3 : e.mods && e.mods.length ? 0.08 : 0.003) * rd)) this.spawnPickup('ultorb', e.x + rand(-10, 10), e.y);
     if (e.elite || (e.mods && e.mods.length)) {
       if (e.elite) this.spawnPickup('shard', e.x + 10, e.y, 1 + (e.mods.length > 1 ? 1 : 0));
       if (chance((e.elite ? 0.3 : 0.08) * rd)) this.spawnPickup('goldchest', e.x, e.y);
       if (chance((e.elite ? 0.09 : 0.02) * rd)) this.spawnPickup('item', e.x - 10, e.y, genItem(w, p.stats.rareDrop, null, null, this.lootArch()));
-      if (e.champion) { this.spawnPickup('legendchest', e.x, e.y); this.spawnPickup('shard', e.x, e.y + 12, 3); }
+      if (e.champion) { this.spawnPickup('legendchest', e.x, e.y); this.spawnPickup('shard', e.x, e.y + 12, 3); this.spawnPickup('ultorb', e.x - 14, e.y); }
+      if (e.bounty) this.spawnPickup('item', e.x - 10, e.y + 10, genItem(w + 2, p.stats.rareDrop + 0.5, chance(0.3) ? 'epic' : 'rare', null, this.lootArch()));
     }
     if (chance(0.0006 * rd)) this.spawnPickup('item', e.x, e.y, genItem(w, p.stats.rareDrop, null, null, this.lootArch()));
   },
@@ -204,16 +213,36 @@ Object.assign(Game.prototype, {
         this.notify(k.type === 'bosschest' ? 'Boss Chest opened!' : 'Legendary Chest opened!', '#ff9a20', 'pickup:' + k.type); break;
       }
       case 'item': this.addItem(k.val); AudioSys.play('pickup'); break;
+      case 'ultorb': p.ult = Math.min(100, p.ult + 25); p.abilityCd = 0; this.notify('Ability Crystal: ability ready, +25% ultimate', '#c080ff', 'pickup:ultorb'); AudioSys.play('pickup'); this.fx.ring(p.x, p.y - 15, 70, '#c080ff', 0.4, 4); break;
       case 'shard': this.mats.shard += k.val || 1; this.notify(`+${k.val || 1} Soul Shard`, '#c080ff', 'shard'); AudioSys.play('pickup'); break;
       case 'core': this.mats.core += k.val || 1; this.notify(`+${k.val || 1} Boss Core`, '#ff6040', 'core'); AudioSys.play('pickup'); break;
     }
   },
+  itemPower(it) { return it ? RARITY_ORDER.indexOf(it.rarity) * 12 + it.ilvl + it.up * 3 + (it.unique ? 10 : 0) : -1; },
+  itemUsable(it) { return !(it.slot === 'weapon' && it.arch && it.arch !== this.player.cls.arch); },
+  itemIsUpgrade(it) { const cur = Save.data.equipment.slots[it.slot]; return this.itemUsable(it) && (!cur || (cur.slot === 'weapon' && cur.arch && cur.arch !== this.player.cls.arch) || this.itemPower(it) > this.itemPower(cur)); },
+  // equip gear found during the run without leaving it
+  equipFound(itemId) {
+    const d = Save.data, inv = d.equipment.inv;
+    let it = null, i = this.itemsPending.findIndex((x) => x.id === itemId);
+    if (i >= 0) it = this.itemsPending.splice(i, 1)[0];
+    else { i = inv.findIndex((x) => x.id === itemId); if (i >= 0) it = inv.splice(i, 1)[0]; }
+    if (!it || !this.itemUsable(it)) { if (it) inv.push(it); return false; }
+    const old = d.equipment.slots[it.slot];
+    d.equipment.slots[it.slot] = it;
+    if (old) { if (inv.length < INVENTORY_MAX) inv.push(old); else { d.coins += itemSalvage(old); } }
+    this.refreshPermanent();
+    Save.save();
+    this.notify(`Equipped ${it.name}`, RARITY[it.rarity].color, 'slot:' + it.slot);
+    return true;
+  },
   // weapon-slot drops are for your own archetype 85% of the time
   lootArch() { return chance(0.85) ? this.player.cls.arch : pick(BASE_CLASSES); },
   addItem(it) {
-    this.itemsFound.push(it);
+    this.itemsFound.push(it); this.itemsPending.push(it);
     if (it.rarity === 'legendary') Save.data.stats.flags.legendary = true;
     this.notify(`Loot: ${it.name}`, RARITY[it.rarity].color, 'slot:' + it.slot);
+    if (this.itemIsUpgrade(it)) this.after(0.6, () => this.notify('Better gear! Equip it now from the pause menu (Loot)', '#60ff90', 'slot:' + it.slot));
   },
   drawPickups(ctx) {
     const v = this._view;

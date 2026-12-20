@@ -19,7 +19,12 @@ const App = {
     const unlock = () => { AudioSys.init(); AudioSys.setMusic(this.game ? 'battle' : 'menu'); };
     window.addEventListener('pointerdown', unlock, { once: true });
     window.addEventListener('keydown', unlock, { once: true });
-    document.addEventListener('visibilitychange', () => { if (document.hidden && this.game && !this.game.over && !this.game.paused) UI.showPause(this.game); });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden || !this.game || this.game.over) return;
+      this.bankProgress(this.game); // the page may be closed while hidden (mobile)
+      if (!this.game.paused) UI.showPause(this.game);
+    });
+    window.addEventListener('pagehide', () => { if (this.game && !this.game.over) this.bankProgress(this.game); });
     window.addEventListener('beforeunload', () => Save.save());
     this.load();
   },
@@ -119,7 +124,7 @@ const App = {
     AudioSys.init();
     UI.lastRunOpts = opts;
     this.menuHeroCanvas = null;
-    try { this.game = new Game(opts); } catch (e) { console.error(e); UI.toast('Failed to start run: ' + e.message, '#ff6060'); UI.showMenu(); return; }
+    try { this.game = new Game(opts); this.game.spStart = Save.data.sp; } catch (e) { console.error(e); UI.toast('Failed to start run: ' + e.message, '#ff6060'); UI.showMenu(); return; }
     document.body.classList.add('ingame'); document.body.classList.remove('menu');
     HUD.setupTouch(this.game);
     AudioSys.setMusic('battle');
@@ -140,41 +145,65 @@ const App = {
     if (got.length) Save.save();
     return got;
   },
-  // apply all permanent rewards from a finished run
-  onRunEnd(g) {
-    const d = Save.data, cid = g.classId, rec = Prog.classRec(cid), st = d.stats;
-    const R = { coins: 0, accXp: 0, classXp: 0, levels: 0, ranks: 0, rank: 0, mats: { ...g.mats }, items: [], salvaged: 0, sp: 0, achievements: [], evolution: null, newBest: false };
-    const spBefore = d.sp;
+  // Permanent rewards are banked every wave (and at the end of the run), so
+  // closing the page mid-run never loses more than the current wave, and the
+  // character visibly levels up during play.
+  runXp(g) { return Math.round(g.kills * 1.2 + (g.wave - 1) * 45 + g.bossKills * 350 + g.time * 0.6 + (g.trialsDone || 0) * 120); },
+  bankProgress(g, final) {
+    if (!g) return;
+    const d = Save.data, st = d.stats;
+    const B = g.bank || (g.bank = { coins: 0, xp: 0, kills: 0, bosses: 0, time: 0, mats: {}, weaponKills: {}, killsBy: {} });
+    const R = g.R || (g.R = { coins: 0, accXp: 0, classXp: 0, levels: 0, ranks: 0, items: [], salvaged: 0 });
+    const cid = g.creditClass || g.classId, rec = Prog.classRec(cid);
     // coins
-    R.coins = Math.round(g.coins + (g.victory ? 1500 + g.wave * 40 : 0));
-    d.coins += R.coins; st.totalCoins += R.coins;
+    const dc = g.coins - B.coins; B.coins = g.coins;
+    if (dc > 0) { d.coins += dc; st.totalCoins += dc; R.coins += dc; }
     // experience
-    R.accXp = Math.round(g.kills * 1.2 + (g.wave - 1) * 45 + g.bossKills * 350 + g.time * 0.6);
-    R.classXp = Math.round(R.accXp * 0.85);
-    R.levels = Prog.addAccountXp(R.accXp);
-    R.ranks = Prog.addClassXp(cid, R.classXp); R.rank = rec.rank;
-    // weapon mastery (class weapon + armory weapons)
-    for (const [k, n] of Object.entries(g.weaponKills)) Prog.addMastery(k, n);
-    // materials
-    for (const m in g.mats) d.mats[m] = (d.mats[m] || 0) + g.mats[m];
-    // equipment found
-    for (const it of g.itemsFound) {
+    const xp = this.runXp(g), dx = xp - B.xp; B.xp = xp;
+    let levels = 0, ranks = 0;
+    if (dx > 0) {
+      const cx = Math.round(dx * 0.85);
+      levels = Prog.addAccountXp(dx); ranks = Prog.addClassXp(cid, cx);
+      R.accXp += dx; R.classXp += cx; R.levels += levels; R.ranks += ranks;
+    }
+    // materials, weapon mastery, kills
+    for (const m in g.mats) { const v = g.mats[m] - (B.mats[m] || 0); if (v > 0) d.mats[m] = (d.mats[m] || 0) + v; B.mats[m] = g.mats[m]; }
+    for (const [k, n] of Object.entries(g.weaponKills)) { const v = n - (B.weaponKills[k] || 0); if (v > 0) Prog.addMastery(k, v); B.weaponKills[k] = n; }
+    for (const [k, n] of Object.entries(g.killsBy)) { const v = n - (B.killsBy[k] || 0); if (v > 0) { rec.killsBy[k] = (rec.killsBy[k] || 0) + v; st.kills[k] = (st.kills[k] || 0) + v; } B.killsBy[k] = n; }
+    const dk = g.kills - B.kills; B.kills = g.kills; rec.kills += dk; st.totalKills += dk;
+    const db = g.bossKills - B.bosses; B.bosses = g.bossKills; rec.bosses += db; st.totalBosses += db;
+    st.playTime += g.time - B.time; B.time = g.time;
+    rec.bestWave = Math.max(rec.bestWave, g.wave);
+    if (g.mode !== 'bossrush') st.bestWave = Math.max(st.bestWave, g.wave);
+    st.bestTime = Math.max(st.bestTime, g.time);
+    // equipment found since the last bank
+    for (const it of g.itemsPending.splice(0)) {
       if (d.equipment.inv.length < INVENTORY_MAX) { d.equipment.inv.push(it); R.items.push(it); }
       else { const v = itemSalvage(it); d.coins += v; R.salvaged += v; }
     }
-    // class record
-    rec.bestWave = Math.max(rec.bestWave, g.wave); rec.kills += g.kills; rec.bosses += g.bossKills; rec.runs++;
-    for (const [k, n] of Object.entries(g.killsBy)) rec.killsBy[k] = (rec.killsBy[k] || 0) + n;
-    // global stats
-    st.totalKills += g.kills; st.totalBosses += g.bossKills; st.playTime += g.time;
-    if (g.mode !== 'bossrush') st.bestWave = Math.max(st.bestWave, g.wave);
-    for (const [k, n] of Object.entries(g.killsBy)) st.kills[k] = (st.kills[k] || 0) + n;
+    Save.save();
+    if (!final) {
+      if (levels) { g.banner(`CHARACTER LEVEL ${d.level}!`, `+${levels} skill point${levels > 1 ? 's' : ''} · you grow stronger`, '#60e0ff', 2.6); g.recomputeStats(); AudioSys.play('evolve'); }
+      if (ranks) g.notify(`${CLASSES[cid].name} rank ${rec.rank}!`, '#ffd84a', 'trophy');
+      if (!levels && dx > 0) g.notify(`Progress saved · +${fmt(dx)} character XP`, '#80c8ff');
+    }
+  },
+  // finish a run: bank the remainder and show the results
+  onRunEnd(g) {
+    const d = Save.data, st = d.stats;
+    const spBefore = g.spStart !== undefined ? g.spStart : d.sp;
+    if (g.victory) g.coins += 1500 + g.wave * 40;
+    this.bankProgress(g, true);
+    const cid = g.creditClass || g.classId, rec = Prog.classRec(cid);
+    const R = Object.assign({ rank: rec.rank, mats: { ...g.mats }, sp: 0, achievements: [], evolution: null, newBest: false, creditClass: cid }, g.R);
+    rec.runs++;
     if (g.mode === 'bossrush') st.bestBossRush = Math.max(st.bestBossRush, g.bossKills);
     if (g.mode === 'challenge' && g.victory) st.flags.challengeWin = true;
-    st.bestTime = Math.max(st.bestTime, g.time);
     if (g.score > st.bestScore) { st.bestScore = g.score; R.newBest = true; }
     R.achievements = this.checkAchievements();
     R.sp = d.sp - spBefore;
+    R.ascUnlocked = g.ascUnlocked.slice(); R.ascFailed = g.ascTrial ? g.ascTrial.cls : null; R.ascPath = g.ascPath.slice();
+    R.trials = g.trialsDone || 0;
     R.evolution = Prog.anyEvolutionAvailable();
     Save.save();
     AudioSys.setMusic('menu');

@@ -87,4 +87,4 @@ function itemUpgradeCost(item) {
 }
 function itemSalvage(item) { return Math.round((20 + item.ilvl * 3) * RARITY[item.rarity].mult * (1 + item.up * 0.3)); }
 const MAX_ITEM_UP = 10;
-const INVENTORY_MAX = 60;
+const INVENTORY_MAX = 100;

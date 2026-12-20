@@ -306,3 +306,26 @@ body.menu #touch-controls { display: none !important; }
 @media (hover: hover) and (pointer: fine) {
   .screen button:hover, .modal button:hover, .overlay button:hover { filter: brightness(1.15); }
 }
+
+/* ---- in-run ascension, loot and trials ---- */
+.levelup.ascend h2 { color: #ffd84a; text-shadow: 0 0 24px rgba(255, 216, 74, .6); }
+.card.asc { box-shadow: 0 0 18px color-mix(in srgb, var(--rc) 55%, transparent); }
+.card .asc-hero { width: 84px; height: 84px; object-fit: contain; image-rendering: auto; }
+.card .asc-kit { font-size: 12px; color: #e8dcc8; flex: 0; }
+.card .asc-kit i { color: var(--rc); font-style: normal; font-weight: 700; }
+.asc-note { color: #ffd84a; font-weight: 700; margin: 4px 0; }
+.evo-note.fail { color: #ff9090; animation: none; }
+.loot { width: min(520px, 100%); margin: 6px 0; }
+.loot h3 { font-size: 13px; margin: 4px 0; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+.loot-it { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin: 4px 0; border-left: 3px solid var(--rc); background: rgba(20, 14, 34, .85); border-radius: 8px; }
+.loot-it > span { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.loot-it b { color: var(--rc); font-size: 13px; }
+.loot-it small { font-size: 11px; color: var(--muted); }
+.loot-it .bad { color: #ff9090; }
+.loot-it button { padding: 6px 12px; font-size: 12px; }
+.overlay.pause { overflow-y: auto; }
+@media (max-width: 560px) {
+  .card.asc { grid-template-columns: 64px 1fr; grid-template-areas: 'ic tag' 'ic b' 'ic span' 'ic kit' 'ic em'; }
+  .card .asc-hero { grid-area: ic; width: 60px; height: 60px; }
+  .card .asc-kit { grid-area: kit; text-align: left; }
+}

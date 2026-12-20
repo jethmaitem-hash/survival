@@ -60,6 +60,7 @@ const PICKUPS = {
   magnet: { name: 'Magnet', desc: 'Pulls in all XP orbs' },
   bomb: { name: 'Bomb', desc: 'Damages all enemies on screen' },
   invuln: { name: 'Invincibility', desc: 'Invulnerable for 6s' },
+  ultorb: { name: 'Ability Crystal', desc: 'Resets your ability cooldown and charges your ultimate by 25%' },
   goldchest: { name: 'Gold Chest', desc: 'Coins and a free upgrade' },
   legendchest: { name: 'Legendary Chest', desc: 'Equipment, coins and a legendary upgrade' },
   bosschest: { name: 'Boss Chest', desc: 'Boss rewards' },

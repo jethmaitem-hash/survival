@@ -6,22 +6,31 @@ Object.assign(Game.prototype, {
   initPlayer() {
     const C = CLASSES[this.classId];
     const perm = Prog.permanentMods(this.classId);
-    const opts = [C.attack]; if (C.parents.length) { const par = Save.data.classes[this.classId].from || C.parents[0]; if (CLASSES[par]) opts.push(CLASSES[par].attack); }
+    const opts = [C.attack]; if (C.parents.length) { const rec0 = Save.data.classes[this.classId], par = (rec0 && rec0.from) || C.parents[0]; if (CLASSES[par]) opts.push(CLASSES[par].attack); }
     const p = this.player = {
       x: this.W / 2, y: this.H / 2, r: 13, vx: 0, vy: 0, cls: C, perm, flags: { ...perm.flags },
       attack: opts[clamp(this.attackOpt, 0, opts.length - 1)], runMods: {}, upgrades: {}, buffs: [], armory: [],
       level: 1, xp: 0, xpNext: this.xpForLevel(1), aim: 0, facing: 1, moving: false, anim: 'idle', animT: 0,
       atkT: 0, hurtT: 0, iframes: 1.5, dashT: 0, dashCd: 0, abilityCd: 0, ult: 35, atkCd: 0.3, attackCount: 0, castCount: 0,
       dashCritN: 0, dead: false, deathT: 0, shield: 0, shieldDelay: 0, warmonger: 0, flow: 0, flowT: 0, slowT: 0, slowAmt: 0,
-      dots: { burn: { dps: 0, t: 0 }, poison: { dps: 0, t: 0 } }, trail: [], spinT: 0, spin: null, auraBuff: null, revives: perm.flags.revive || 0, combo: 0, comboT: 0,
+      dots: { burn: { dps: 0, t: 0 }, poison: { dps: 0, t: 0 } }, trail: [], spinT: 0, spin: null, auraBuff: null, revives: perm.flags.revive || 0, reviveCap: perm.flags.revive || 0, combo: 0, comboT: 0,
     };
     this.recomputeStats(true);
     p.hp = p.stats.maxHp;
     if (p.flags.startShield) p.shield = p.stats.maxHp * p.flags.startShield;
-    // permanent companions
-    const comp = (type, n) => { for (let i = 0; i < (n || 1); i++) this.spawnAlly(type, Infinity, 1, i); };
-    if (p.flags.companion) comp(p.flags.companion, p.flags.companionN);
-    if (p.flags.companion2) comp(p.flags.companion2, p.flags.companion2N);
+    this.spawnCompanions(); // permanent companions
+  },
+  // re-read permanent bonuses (equipment changed mid-run)
+  refreshPermanent() {
+    const p = this.player;
+    p.perm = Prog.permanentMods(this.classId); p.flags = { ...p.perm.flags };
+    this.grantRevives();
+    this.recomputeStats();
+  },
+  // extra revives from new sources are granted once per run, never re-farmed by swapping
+  grantRevives() {
+    const p = this.player, n = p.flags.revive || 0;
+    if (n > p.reviveCap) { p.revives += n - p.reviveCap; p.reviveCap = n; }
   },
   xpForLevel(l) { return Math.floor(7 + l * 7 + Math.pow(l, 1.75) * 1.4); },
   recomputeStats(first) {
@@ -160,6 +169,7 @@ Object.assign(Game.prototype, {
     p.shieldDelay = 4;
     if (d <= 0) { if (!dot) p.iframes = 0.3; return; }
     p.hp -= d;
+    if (src && !dot && src.mods && src.mods.includes('vampiric') && !src.dead) { const h = Math.min(src.maxHp - src.hp, src.maxHp * 0.12 + d * 2); if (h > 0) { src.hp += h; this.fx.text(src.x, src.y - src.r * 2 - 10, '+' + fmt(h), '#ff4060', 11); } }
     if (!dot) {
       p.hurtT = 0.25; p.iframes = 0.45; this.addShake(4); AudioSys.play('hurt');
       this.fx.text(p.x, p.y - 38, '-' + Math.round(d), '#ff5050', 14);

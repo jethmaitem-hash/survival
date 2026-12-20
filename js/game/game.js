@@ -15,7 +15,7 @@ class Game {
     this.W = WORLD_SIZE; this.H = WORLD_SIZE;
     this.time = 0; this.kills = 0; this.score = 0; this.coins = 0; this.bossKills = 0; this.maxCombo = 0;
     this.killsBy = {}; this.weaponKills = {}; this.mats = { shard: 0, core: 0, scale: 0, essence: 0 };
-    this.itemsFound = []; this.notifications = []; this.banners = [];
+    this.itemsFound = []; this.itemsPending = []; this.notifications = []; this.banners = [];
     this.enemies = []; this.corpses = []; this.projectiles = []; this.eprojectiles = []; this.pickups = []; this.allies = [];
     this.zones = []; this.telegraphs = []; this.timers = []; this.beams = []; this.slashes = []; this.arcs = [];
     this.grid = new Grid(this.W, this.H, 80);
@@ -30,6 +30,7 @@ class Game {
     this.maxEnemies = st.maxEnemies || (this.quality === 'low' ? 140 : this.quality === 'med' ? 220 : 320);
     this.fx = new Effects(this);
     this.buildWorld();
+    this.initAscension();
     this.initPlayer();
     this.initWaves();
     this.cam = { x: this.player.x, y: this.player.y, zoom: 1 };
@@ -66,7 +67,8 @@ class Game {
     this.updateVisuals(dt);
     this.updateCamera(dt);
     this.score = Math.floor(this.kills * 10 + (this.wave - 1) * 500 + this.bossKills * 5000 + this.time * 2);
-    if (this.levelUpQueue > 0 && !this.over) { this.levelUpQueue--; UI.showLevelUp(this, 'level'); }
+    if (this.canAscend()) UI.showAscension(this);
+    else if (this.levelUpQueue > 0 && !this.over) { this.levelUpQueue--; UI.showLevelUp(this, 'level'); }
     else if (this.chestQueue.length && !this.over) UI.showLevelUp(this, this.chestQueue.shift());
   }
   after(t, fn) { this.timers.push({ t, fn }); }
@@ -118,6 +120,7 @@ class Game {
     ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - this.cam.x * z + sx), dpr * (H / 2 - this.cam.y * z + sy));
     this.drawWorld(ctx);
     this.drawZonesAndTelegraphs(ctx);
+    this.drawObjectivesWorld(ctx);
     this.drawPickups(ctx);
     this.drawCorpses(ctx);
     this.drawActors(ctx);
