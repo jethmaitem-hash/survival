@@ -8,7 +8,7 @@ const { chromium, devices } = require('playwright');
   const errs = [];
   pg.on('pageerror', e => errs.push('PAGEERR ' + e.message + ' @ ' + (e.stack||'').split('\n').slice(1,3).join(' | ')));
   pg.on('console', m => { if (m.type() === 'error' || m.type()==='warning') errs.push(m.type()+': ' + m.text()); });
-  await pg.goto('(process.env.GAME_URL || 'http://localhost:8765/index.html')' + (spec.query || ''));
+  await pg.goto((process.env.GAME_URL || 'http://localhost:8765/index.html') + (spec.query || ''));
   if (spec.clear) { await pg.evaluate(() => localStorage.clear()); await pg.reload(); }
   await pg.waitForFunction(() => typeof UI !== 'undefined' && UI.cur === 'menu', null, { timeout: 15000 });
   const dir = require('path').join(__dirname, 'shots') + '/'; require('fs').mkdirSync(dir, { recursive: true });

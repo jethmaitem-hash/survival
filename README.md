@@ -37,13 +37,18 @@ Any static host works. Upload the repository as it is.
 - **Endless Survival** (main mode), **Boss Rush** (unlocks at wave 10) and **Survival Challenge** (10 minutes, unlocks at wave 5).
 - **40 classes in 5 tiers:** 4 basic, 8 advanced, 16 elite, 8 legendary, 4 mythical. Each has its own look, attack, passive, active ability (E) and ultimate (Q). Evolution is always the player's choice, never automatic. Every evolution has requirements (level, class rank, wave reached, kills of a specific enemy, a skill level, materials, coins). Any class can be inspected before it is unlocked. Evolving plays a short animated cutscene.
 - **Skill trees:** each class has 5 branches (Offensive, Defensive, Combat, Active, Ultimate) with 20 multi-level skills. Prerequisites are drawn as connecting lines, skills have level unlocks, and the trees of every class in your evolution line add together. Trees can be reset for coins.
-- **Separate progression systems:** character level, class rank, skill points, weapon mastery, equipment (7 slots, 4 rarities, unique bonuses, +10 upgrades, salvage, class-restricted weapons), armory weapon unlocks and refinement, and materials (Soul Shard, Boss Core, Dragon Scale, Mythic Essence).
+- **Separate progression systems:** character level, class rank, skill points, weapon mastery, equipment (7 slots, 4 rarities, unique bonuses, +10 upgrades, salvage, class-restricted weapons; 85% of weapon drops match your class), armory weapon unlocks and refinement, and materials (Soul Shard, Boss Core, Dragon Scale, Mythic Essence).
 - **16 enemy types** with distinct AI (splitting, lunging, dodging, blocking, charging, swarming, ranged and teleporting casters, exploders, ambushers, poison trails, homing souls, revivers, void bursts), plus minions.
 - **Enemy modifiers:** Burning, Frozen, Toxic, Enlarged and Elite, which combine at higher waves. Evolved enemy variants appear from wave 20.
 - **4 bosses** (Demon Lord, Stone Golem, Spider Queen, Ancient Dragon), each with 3 phases, telegraphed attacks, a warning, boss music, a cinematic death and special rewards. Evolved versions with extra attacks appear from wave 30.
 - **Wave system:** follows the requested schedule. Champion mini-bosses appear on waves 5/15/25…, bosses every 10 waves, and a new difficulty modifier every 10 waves. Surround "horde" events occur, enemies spawn outside the camera, and the enemy cap adapts to device quality.
-- **8 armory weapons** (Assault Rifle, Shotgun, Sniper, Machine Gun, Rocket Launcher, Flamethrower, Laser, Grenade Launcher). They auto-fire alongside your class attack, have rarities and 8 levels, and each evolves into a stronger form (for example Rapid Storm Rifle, Dragon Breath Shotgun, Phantom Piercer, Meteor Launcher, Inferno Cannon).
-- **Level-up choices:** 3 options per level drawn from 29 upgrades with rarities and stack limits, new weapons, weapon levels and evolutions, with 2 rerolls per run. Gold and legendary chests give better choices.
+- **16 class-specific armory weapons, 4 per class line.** They auto-fire alongside your class attack, have rarities and 8 levels, and each one evolves:
+  - **Warrior:** Throwing Axes, Orbiting Blades, Earthshaker (ground slam), Wind Slash
+  - **Archer:** Assault Rifle, Shotgun, Sniper Rifle, Machine Gun
+  - **Mage:** Laser Gun, Flamethrower, Rocket Launcher, Grenade Launcher
+  - **Assassin:** Shuriken Fan, Throwing Kunai, Venom Flask, Shadow Ring
+  A class is only offered its own line's weapons.
+- **Level-up choices:** 3 options per level drawn from 29 upgrades with rarities and stack limits, new weapons, weapon levels and evolutions, with 2 rerolls per run. Offers fit your class: each archetype favours its own stats (Warrior: HP, armor, regen; Archer: attack speed, multishot, range; Mage: cooldowns, ultimate, elements; Assassin: crit, dodge, dash). Upgrades that would do nothing for your build (for example Multishot with only a sword) are never offered. Gold and legendary chests give better choices.
 - **Pickups:** Health Potion, Shield Orb, Damage Boost, Speed Boost, Magnet, Bomb, Invincibility, Gold Chest, Legendary Chest, Boss Chest, equipment and materials.
 - **3 arenas** (Grassland, Forest at wave 12, Ruins at wave 25) with trees, rocks, ruins, statues, torches, walls and crystals that block movement. Day/night lighting follows the waves.
 - **HUD:** portrait, HP, shield and level (top left); wave, timer and boss warning (top center); kills, coins and score (top right); XP bar, weapons and cooldowns (bottom). Also a minimap, boss bar with phase marks, enemy HP bars, damage numbers, combo counter and notifications.
@@ -93,6 +98,7 @@ Screenshots are written to `tests/shots/`. Results from the latest run in headle
 | `mobile_touch.js` (iPhone 13 emulation) | Floating joystick moves the hero, touch buttons, level-up and pause layout | Pass |
 | `all_classes_bosses.js` | Starts a run with all 40 classes and fires each ability and ultimate; forces bosses at waves 10/20/30/40 (evolved from 30) | Pass: all bosses reach phase 3 |
 | `menus_evolution_save.js` (phone) | Every menu screen, class inspection, Tier 2 evolution and cutscene, skill learning, game over, save persists after reload | Pass |
+| `class_rewards.js` | 3,200 rolled offers per class (8 classes): no off-class weapons, class-weighted upgrades; every new weapon fires, kills and evolves | Pass |
 | `stress_modes.js` | 350 enemies at wave 45 with 4 weapons; Boss Rush and Challenge smoke test | Pass: game logic about 1.2 ms/frame |
 
 ## Known limitations

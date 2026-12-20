@@ -157,6 +157,7 @@ const FxArt = {
       case 'arrow': img = Art.makeImg(34, 12, (c) => { P.line(c, -14, 0, 9, 0, '#c8a060', 1.8); P.poly(c, [8, -3, 15, 0, 8, 3], color || '#d0d6e0', { line: 1 }); P.poly(c, [-15, -3.5, -10, 0, -15, 3.5, -12, 0], color === '#d0d6e0' ? '#e04040' : color, { line: 0.8 }); }, 2); break;
       case 'dagger': img = Art.makeImg(24, 12, (c) => { c.rotate(Math.PI / 2); WeaponArt.dagger(c, { color: color || '#d8dde8' }); }, 2); break;
       case 'shuriken': img = Art.makeImg(18, 18, (c) => { c.translate(0, 4); WeaponArt.shuriken(c, { color: color || '#c0c8d4' }); }, 2); break;
+      case 'sword': img = Art.makeImg(40, 16, (c) => { c.rotate(Math.PI / 2); c.translate(0, 10); WeaponArt.sword(c, { color: color || '#d8e0f0' }); }, 2); break;
       case 'axe': img = Art.makeImg(30, 30, (c) => { c.translate(-6, 10); WeaponArt.axe(c, { color, size: 0.8 }); }, 2); break;
       case 'bullet': img = Art.makeImg(16, 8, (c) => { P.glow(c, 0, 0, 6, color || '#ffd060', 0.6); P.rr(c, -5, -2, 10, 4, 2, color || '#ffd060', { line: 0.8 }); }, 2); break;
       case 'rocket': img = Art.makeImg(30, 14, (c) => { P.rr(c, -9, -3.5, 16, 7, 3, '#8a8f9a', { line: 1.1 }); P.poly(c, [7, -3.5, 13, 0, 7, 3.5], color || '#e04030', { line: 1 }); P.poly(c, [-9, -3.5, -13, -6, -11, 0, -13, 6, -9, 3.5], '#5a5f6a', { line: 1 }); }, 2); break;
@@ -221,6 +222,7 @@ const Icons = {
   paint(c, key, color) {
     const col = color || '#6a5aa0';
     const [base, sub] = key.split(':');
+    if (base === 'w' && WEAPONS[sub] && WEAPONS[sub].wart) { this.frame(c, col); c.save(); c.translate(-2, 10); c.rotate(0.7); c.scale(0.95, 0.95); WeaponArt.draw(c, WEAPONS[sub].wart, { pull: 0 }); c.restore(); return; }
     if (base === 'w') { // weapon id
       this.frame(c, col); c.save(); c.scale(0.9, 0.9); c.rotate(-0.6); GunArt.draw(c, sub, true); c.restore(); return;
     }

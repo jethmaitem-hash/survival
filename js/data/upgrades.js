@@ -11,9 +11,9 @@ const UPGRADES = {
   critdmg: { cat: 'Offensive', name: 'Brutality', icon: 'critDmg', stat: 'critDmg', val: 0.3, max: 8, fmt: 'pct', label: 'Critical damage' },
   proj: { cat: 'Offensive', name: 'Multishot', icon: 'proj', stat: 'projCount', val: 1, max: 4, fmt: 'flat', label: 'Projectile count', flat: true },
   pierce: { cat: 'Offensive', name: 'Penetration', icon: 'pierce', stat: 'pierce', val: 1, max: 4, fmt: 'flat', label: 'Projectile penetration', flat: true },
-  expldmg: { cat: 'Offensive', name: 'Demolition', icon: 'expl', stat: 'explDmg', val: 0.25, max: 6, fmt: 'pct', label: 'Explosion damage' },
+  expldmg: { cat: 'Offensive', name: 'Demolition', icon: 'expl', stat: 'explDmg', val: 0.25, max: 6, fmt: 'pct', label: 'Explosion & slam damage' },
   range: { cat: 'Offensive', name: 'Long Reach', icon: 'range', stat: 'range', val: 0.2, max: 5, fmt: 'pct', label: 'Weapon range' },
-  explrad: { cat: 'Offensive', name: 'Shockwave', icon: 'explRad', stat: 'explRad', val: 0.2, max: 5, fmt: 'pct', label: 'Explosion range' },
+  explrad: { cat: 'Offensive', name: 'Shockwave', icon: 'explRad', stat: 'explRad', val: 0.2, max: 5, fmt: 'pct', label: 'Explosion & slam radius' },
   // DEFENSIVE
   maxhp: { cat: 'Defensive', name: 'Vitality', icon: 'hp', stat: 'hpPct', val: 0.25, max: 8, fmt: 'pct', label: 'Maximum HP', heal: true },
   armor: { cat: 'Defensive', name: 'Plating', icon: 'armor', stat: 'armorPct', val: 0.1, max: 6, fmt: 'pct', label: 'Armor', extra: { armor: 6 } },

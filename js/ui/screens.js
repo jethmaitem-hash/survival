@@ -427,7 +427,7 @@ const UI = {
   // ===================================================================
   showArmory() {
     const d = Save.data;
-    const guns = ARMORY_IDS.map((id) => {
+    const card = (id) => {
       const W = WEAPONS[id], un = d.unlockedWeapons.includes(id), ml = Prog.masteryLevel(id), xp = d.mastery[id] || 0;
       const next = ml < MAX_MASTERY ? MASTERY_XP[ml + 1] : 0, prev = MASTERY_XP[ml] || 0;
       const ref = d.refine[id] || 'common', nr = RARITY_ORDER[RARITY_ORDER.indexOf(ref) + 1], rc = REFINE_COST[nr];
@@ -441,12 +441,15 @@ const UI = {
           ${rc ? `<button class="${Object.entries(rc).every(([k, v]) => (k === 'coins' ? d.coins : d.mats[k] || 0) >= v) ? 'gold' : 'disabled'}" data-act="refine" data-arg="${id}">Refine to ${RARITY[nr].name}: ${Object.entries(rc).map(([k, v]) => k === 'coins' ? fmt(v) + ' coins' : v + ' ' + MAT_NAMES[k]).join(', ')}</button>` : '<p class="ok-note">Fully refined</p>'}`
         : `<button class="${d.coins >= W.unlock ? 'gold' : 'disabled'}" data-act="unlockWeapon" data-arg="${id}">Unlock — ${fmt(W.unlock)} coins</button>`}
       </div>`;
-    }).join('');
+    };
+    const myArch = CLASSES[d.currentClass].arch;
+    const order = [myArch].concat(BASE_CLASSES.filter((a) => a !== myArch));
+    const guns = order.map((a) => `<section><h3>${ARCH_NAMES[a]} weapons${a === myArch ? ' <small>(your class)</small>' : ''}</h3><div class="wgrid">${weaponsForArch(a).map(card).join('')}</div></section>`).join('');
     // class weapon masteries
     const keys = Array.from(new Set(d.unlockedClasses.map((c) => CLASSES[c].attack.mastery)));
     const cm = keys.map((k) => { const ml = Prog.masteryLevel(k); return `<div><span>${esc(k)}</span><b>Mastery ${ml}</b></div>`; }).join('');
-    this.screen('armory', 'Armory', `<p class="hint">Unlocked weapons can appear as level-up choices during a run. They auto-fire alongside your class attack (up to 4 at once). Kills grant mastery.</p>
-      <div class="wgrid">${guns}</div>
+    this.screen('armory', 'Armory', `<p class="hint">Each class line has its own weapons. Unlocked weapons of <b>your class's line</b> can appear as level-up choices and auto-fire alongside your class attack (up to 4 at once). Kills grant mastery.</p>
+      ${guns}
       <section><h3>Class Weapon Mastery</h3><div class="stat-grid">${cm}</div><p class="hint">Class attacks gain +5% damage per mastery level.</p></section>`);
   },
   // ===================================================================

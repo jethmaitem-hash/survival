@@ -7,7 +7,7 @@ function projImg(sprite, color, A) {
   switch (sprite) {
     case 'orb': return FxArt.orb(color, (A && A.r) || 6);
     case 'bolt': return FxArt.bolt(color, (A && A.len) || 24, 5);
-    case 'arrow': case 'dagger': case 'shuriken': case 'skull': case 'feather': case 'star': case 'bullet': case 'rocket': case 'grenade': case 'meteor': case 'axe': return FxArt.shape(sprite, color);
+    case 'arrow': case 'dagger': case 'shuriken': case 'skull': case 'feather': case 'star': case 'bullet': case 'rocket': case 'grenade': case 'meteor': case 'axe': case 'slash': case 'sword': return FxArt.shape(sprite, color);
     default: return FxArt.orb(color || '#fff', 5);
   }
 }
@@ -73,13 +73,13 @@ Object.assign(Game.prototype, {
     const masteryKey = D.base || D.id;
     const mastery = 1 + 0.05 * (Prog.masteryLevel(masteryKey) - 1);
     const rarityMult = RARITY[w.rarity].mult;
-    const multiProj = D.kind === 'bullet' || D.kind === 'shotgun' || D.kind === 'rocket' || D.kind === 'grenade' || D.kind === 'meteor' || D.kind === 'laser';
+    const multiProj = D.kind === 'bullet' || D.kind === 'shotgun' || D.kind === 'rocket' || D.kind === 'grenade' || D.kind === 'meteor' || D.kind === 'laser' || D.kind === 'orbit';
     return {
       dmg: s.atk * D.dmg * (1 + dmgB) * rarityMult * mastery * (D.explode ? s.explDmg : 1),
       cd: D.cd * cdB / Math.sqrt(s.atkSpd) * (1 - 0.15 * (Prog.masteryLevel(masteryKey) >= 6 ? 1 : 0)),
       count: D.count + cnt + (multiProj ? s.projCount : 0) + (w.rarity === 'legendary' && multiProj ? 1 : 0),
       pierce: D.pierce + prc + s.pierce,
-      range: D.range * s.range,
+      range: D.kind === 'pulse' ? D.explode * s.explRad : D.range * s.range,
       explode: D.explode ? D.explode * s.explRad : 0,
       crit: D.crit + (w.rarity === 'epic' ? 0.03 : w.rarity === 'legendary' ? 0.06 : 0),
       key: masteryKey,
@@ -97,6 +97,7 @@ Object.assign(Game.prototype, {
   updateWeapons(dt) {
     const p = this.player; if (p.dead) return;
     for (const w of p.armory) {
+      if (WEAPONS[w.id].kind === 'orbit') { this.updateOrbit(w, dt); continue; }
       w.cdT -= dt;
       if (w.cdT > 0) continue;
       const D = WEAPONS[w.id], S = this.weaponStats(w);
@@ -117,7 +118,7 @@ Object.assign(Game.prototype, {
         for (let i = 0; i < n; i++) {
           const a = ang + (n > 1 ? (i - (n - 1) / 2) * (D.spread / Math.max(1, n - 1)) * (D.kind === 'shotgun' ? 1 : 0.6) : 0) + rand(-D.spread, D.spread) * (D.kind === 'shotgun' ? 0.25 : 0.5);
           const sp = D.speed * (D.kind === 'shotgun' ? rand(0.85, 1.1) : 1);
-          this.spawnProj({ x: ox + Math.cos(a) * 18, y: oy + Math.sin(a) * 18, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: D.proj.r || 5, dmg: S.dmg, pierce: S.pierce, life: S.range / sp, img, glowImg: D.evolved ? FxArt.glow(color, 14) : null, src: S.key, critBonus: S.crit, chain: D.chain, homing: D.homing, critExplode: D.critExplode, knock: D.knock, burnMul: D.burn, el: D.burn ? 'fire' : D.chain ? 'lightning' : undefined, ox, oy, color, light: D.evolved ? 50 : 0 });
+          this.spawnProj({ x: ox + Math.cos(a) * 18, y: oy + Math.sin(a) * 18, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: D.proj.r || 5, dmg: S.dmg, pierce: S.pierce, life: S.range / sp, img, glowImg: D.evolved ? FxArt.glow(color, 14) : null, src: S.key, critBonus: S.crit, chain: D.chain, homing: D.homing, critExplode: D.critExplode, knock: D.knock, spinV: D.spin ? 14 : 0, size: D.proj.sprite === 'slash' ? 0.8 : 1, burnMul: D.burn, el: D.burn ? 'fire' : D.chain ? 'lightning' : undefined, ox, oy, color, light: D.evolved ? 50 : 0 });
         }
         this.fx.spark(ox + Math.cos(ang) * 20, oy + Math.sin(ang) * 20, ang, '#ffe080', 2);
         break;
@@ -168,13 +169,24 @@ Object.assign(Game.prototype, {
         this.fx.light(ox, oy, 120, 0.15);
         break;
       }
+      case 'pulse': {
+        const slam = (r, dmg) => {
+          this.damageArea(p.x, p.y, r, dmg, { src: S.key, critBonus: S.crit, knock: D.knock, stun: D.stun });
+          this.fx.ring(p.x, p.y, r, color, 0.35, 6); this.fx.burst(p.x, p.y, '#a08a60', 14, 220, 3.5, 0.5, { add: false, grav: 300 });
+          this.addShake(3); AudioSys.play('slam');
+        };
+        slam(S.explode, S.dmg);
+        if (D.aftershock) this.after(0.35, () => slam(S.explode * 1.35, S.dmg * 0.6));
+        break;
+      }
       case 'grenade': {
         for (let i = 0; i < S.count; i++) {
           const t = i === 0 ? tgt : this.pickTarget('random', S.range) || tgt;
           const tx = t.x + rand(-30, 30), ty = t.y + rand(-30, 30);
           const dur = 0.45 + dist(ox, oy, tx, ty) / 900;
           this.lob('p', ox, oy, tx, ty, dur, 90, projImg('grenade', color), () => {
-            this.explode(tx, ty, S.explode, S.dmg, D.cluster ? '#c060ff' : '#ff9030', { src: S.key });
+            this.explode(tx, ty, S.explode, S.dmg, D.poisonZone ? '#70e040' : D.cluster ? '#c060ff' : '#ff9030', { src: S.key, el: D.poisonZone ? 'poison' : undefined });
+            if (D.poisonZone) this.addZone({ x: tx, y: ty, r: S.explode * 0.9, dur: 4, dmg: S.dmg * 0.22, el: 'poison', owner: 'p', kind: 'poison', color: '#70e040' });
             if (D.cluster) for (let k = 0; k < D.cluster; k++) { const a2 = k / D.cluster * TAU, cx = tx + Math.cos(a2) * S.explode, cy = ty + Math.sin(a2) * S.explode; this.after(0.15 + k * 0.06, () => this.explode(cx, cy, S.explode * 0.55, S.dmg * 0.45, '#ff60a0', { src: S.key })); }
           });
         }
@@ -182,6 +194,35 @@ Object.assign(Game.prototype, {
       }
     }
     if (D.kind !== 'flame' || Math.random() < 0.1) AudioSys.play(D.sfx);
+  },
+  // orbiting blades: continuous contact damage with a per-enemy hit cooldown
+  updateOrbit(w, dt) {
+    const D = WEAPONS[w.id], S = this.weaponStats(w), p = this.player;
+    w.ang = (w.ang || 0) + D.speed * dt * Math.sqrt(p.stats.atkSpd);
+    w.hits = w.hits || {}; w.hitT = (w.hitT || 0) + dt;
+    const R = D.range * p.stats.range, n = S.count, list = w._q || (w._q = []);
+    for (let i = 0; i < n; i++) {
+      const a = w.ang + i / n * TAU, bx = p.x + Math.cos(a) * R, by = p.y - 12 + Math.sin(a) * R * 0.75;
+      for (const e of this.enemiesNear(bx, by + 12, 24, list)) {
+        const last = w.hits[e.id] || -9;
+        if (w.hitT - last < S.cd) continue;
+        w.hits[e.id] = w.hitT;
+        this.dealDamage(e, S.dmg, { src: S.key, critBonus: S.crit, knock: D.knock, kAng: a + Math.PI / 2 });
+      }
+    }
+    if (Math.random() < 0.02) { for (const k in w.hits) if (w.hitT - w.hits[k] > 3) delete w.hits[k]; }
+  },
+  drawOrbits(ctx) {
+    const p = this.player; if (p.dead) return;
+    for (const w of p.armory) {
+      const D = WEAPONS[w.id]; if (D.kind !== 'orbit') continue;
+      const S = this.weaponStats(w), R = D.range * p.stats.range, n = S.count, img = projImg(D.proj.sprite, D.proj.color);
+      for (let i = 0; i < n; i++) {
+        const a = (w.ang || 0) + i / n * TAU, bx = p.x + Math.cos(a) * R, by = p.y - 12 + Math.sin(a) * R * 0.75;
+        if (D.proj.glow) { ctx.globalCompositeOperation = 'lighter'; Art.drawImg(ctx, FxArt.glow(D.proj.color, 16), bx, by, 0, 1.2, 0.7); ctx.globalCompositeOperation = 'source-over'; }
+        Art.drawImg(ctx, img, bx, by, a + Math.PI / 2 + Math.PI / 2, 1.1);
+      }
+    }
   },
   // acquisition / leveling
   addArmoryWeapon(id, rarity) {

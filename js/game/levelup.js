@@ -3,7 +3,26 @@
 // LEVEL-UP CHOICES — rolls 3 options (stat upgrades with rarity, new
 // armory weapons, weapon levels, weapon evolutions) and applies them.
 // =====================================================================
+// How strongly each archetype is drawn to an upgrade (1 = neutral)
+const ARCH_UPGRADE_BIAS = {
+  warrior: { maxhp: 1.8, armor: 1.8, regen: 1.5, lifesteal: 1.5, dmg: 1.4, critdmg: 1.2, resist: 1.3, shield: 1.2, crit: 0.7, cdr: 0.8 },
+  archer: { atkspd: 1.8, crit: 1.5, critdmg: 1.2, proj: 1.6, pierce: 1.6, range: 1.5, speed: 1.3, armor: 0.7, regen: 0.8 },
+  mage: { cdr: 1.8, ultcharge: 1.6, dmg: 1.3, explrad: 1.4, expldmg: 1.4, burn: 1.4, freeze: 1.4, shield: 1.3, armor: 0.7, lifesteal: 0.7 },
+  assassin: { crit: 1.8, critdmg: 1.8, dodge: 1.6, speed: 1.4, dashcd: 1.6, dashdist: 1.3, poison: 1.5, lifesteal: 1.2, armor: 0.6, regen: 0.8 },
+};
+const PROJ_KINDS = new Set(['bullet', 'shotgun', 'rocket', 'grenade', 'meteor', 'laser']);
 Object.assign(Game.prototype, {
+  // can this upgrade do anything for the current build?
+  upgradeUseful(id) {
+    const p = this.player, atkProj = p.attack.kind === 'proj', ws = p.armory.map((w) => WEAPONS[w.id]);
+    const pool = ws; // only weapons you actually hold count
+    switch (id) {
+      case 'proj': return atkProj || pool.some((D) => PROJ_KINDS.has(D.kind) || D.kind === 'orbit');
+      case 'pierce': return atkProj || pool.some((D) => D.kind === 'bullet' || D.kind === 'shotgun');
+      case 'expldmg': case 'explrad': return pool.some((D) => D.explode);
+      default: return true;
+    }
+  },
   rollUpRarity(minR) {
     const luck = this.player.stats.rareDrop;
     const w = { common: 62, rare: 26 + luck * 20, epic: 9 + luck * 10, legendary: 2.5 + luck * 4 };
@@ -18,7 +37,8 @@ Object.assign(Game.prototype, {
     const pool = [];
     // new armory weapons (max 4)
     if (p.armory.length < 4 && kind !== 'legend') {
-      for (const id of Save.data.unlockedWeapons) {
+      for (const id of weaponsForArch(p.cls.arch)) {
+        if (!Save.data.unlockedWeapons.includes(id)) continue;
         if (p.armory.some((w) => w.id === id || WEAPONS[w.id].base === id)) continue;
         const ref = Save.data.refine[id] || 'common';
         let r = this.rollUpRarity(minR);
@@ -31,10 +51,11 @@ Object.assign(Game.prototype, {
     // stat upgrades
     for (const id in UPGRADES) {
       const U = UPGRADES[id], have = p.upgrades[id] || 0;
-      if (have >= U.max) continue;
+      if (have >= U.max || !this.upgradeUseful(id)) continue;
+      const bias = (ARCH_UPGRADE_BIAS[p.cls.arch] || {})[id] || 1;
       // bias toward evolution recipes of owned weapons
       const recipe = p.armory.some((w) => WEAPONS[w.id].evo && WEAPONS[w.id].evo.need === id && w.level >= 5);
-      pool.push({ w: recipe ? 14 : 6, c: { type: 'up', id, rarity: this.rollUpRarity(minR) } });
+      pool.push({ w: (recipe ? 14 : 6) * bias, c: { type: 'up', id, rarity: this.rollUpRarity(minR) } });
     }
     while (out.length < 3 && pool.length) {
       const i = weightedPick(pool.map((_, j) => j), (j) => pool[j].w);

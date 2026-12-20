@@ -141,10 +141,10 @@ Object.assign(Game.prototype, {
     if (e.elite || (e.mods && e.mods.length)) {
       if (e.elite) this.spawnPickup('shard', e.x + 10, e.y, 1 + (e.mods.length > 1 ? 1 : 0));
       if (chance((e.elite ? 0.3 : 0.08) * rd)) this.spawnPickup('goldchest', e.x, e.y);
-      if (chance((e.elite ? 0.09 : 0.02) * rd)) this.spawnPickup('item', e.x - 10, e.y, genItem(w, p.stats.rareDrop));
+      if (chance((e.elite ? 0.09 : 0.02) * rd)) this.spawnPickup('item', e.x - 10, e.y, genItem(w, p.stats.rareDrop, null, null, this.lootArch()));
       if (e.champion) { this.spawnPickup('legendchest', e.x, e.y); this.spawnPickup('shard', e.x, e.y + 12, 3); }
     }
-    if (chance(0.0006 * rd)) this.spawnPickup('item', e.x, e.y, genItem(w, p.stats.rareDrop));
+    if (chance(0.0006 * rd)) this.spawnPickup('item', e.x, e.y, genItem(w, p.stats.rareDrop, null, null, this.lootArch()));
   },
   spawnXp(x, y, v) {
     let xpCount = 0, merge = null;
@@ -199,7 +199,7 @@ Object.assign(Game.prototype, {
       case 'goldchest': this.coins += Math.round((20 + this.wave * 8) * s.goldMult); this.chestQueue.push('chest'); AudioSys.play('chest'); this.notify('Gold Chest opened!', '#ffd040', 'pickup:goldchest'); break;
       case 'legendchest': case 'bosschest': {
         this.coins += Math.round((80 + this.wave * 25) * s.goldMult * (k.type === 'bosschest' ? 3 : 1));
-        const it = genItem(this.wave + 5, s.rareDrop + 1, k.type === 'bosschest' ? (chance(0.4) ? 'legendary' : 'epic') : rollRarity(2, 'rare'));
+        const it = genItem(this.wave + 5, s.rareDrop + 1, k.type === 'bosschest' ? (chance(0.4) ? 'legendary' : 'epic') : rollRarity(2, 'rare'), null, this.lootArch());
         this.addItem(it); this.chestQueue.push('legend'); AudioSys.play('chest');
         this.notify(k.type === 'bosschest' ? 'Boss Chest opened!' : 'Legendary Chest opened!', '#ff9a20', 'pickup:' + k.type); break;
       }
@@ -208,6 +208,8 @@ Object.assign(Game.prototype, {
       case 'core': this.mats.core += k.val || 1; this.notify(`+${k.val || 1} Boss Core`, '#ff6040', 'core'); AudioSys.play('pickup'); break;
     }
   },
+  // weapon-slot drops are for your own archetype 85% of the time
+  lootArch() { return chance(0.85) ? this.player.cls.arch : pick(BASE_CLASSES); },
   addItem(it) {
     this.itemsFound.push(it);
     if (it.rarity === 'legendary') Save.data.stats.flags.legendary = true;
@@ -298,6 +300,7 @@ Object.assign(Game.prototype, {
     return pr;
   },
   drawProjectiles(ctx) {
+    this.drawOrbits(ctx);
     ctx.globalCompositeOperation = 'lighter';
     for (const pr of this.projectiles) if (pr.glowImg && pr.kind !== 'lob' && this.inView(pr.x, pr.y, 40)) Art.drawImg(ctx, pr.glowImg, pr.x, pr.y, 0, pr.size);
     ctx.globalCompositeOperation = 'source-over';
