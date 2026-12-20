@@ -6,17 +6,28 @@
 // starts: survive a few more waves (or bosses in Boss Rush) to unlock it
 // permanently. The menu evolution path still works as an alternative.
 // =====================================================================
-const ASCEND_LEVELS = { 1: 10, 2: 20, 3: 32, 4: 45 };
+const ASCEND_LEVELS = { 1: 6, 2: 14, 3: 24, 4: 36 };
+// ...or on reaching this wave, whichever comes first (Boss Rush: round = wave / 10)
+const ASCEND_WAVES = { 1: 4, 2: 12, 3: 22, 4: 34 };
 Object.assign(Game.prototype, {
   initAscension() {
     this.ascOffered = {}; this.ascTrial = null; this.ascUnlocked = []; this.ascPath = [];
     this.creditClass = this.classId; // class that receives class XP / kill credit
     Prog.runFrom = {};
+    this.after(3.2, () => { const h = this.player && this.ascendHint(); if (h) this.notify(h.slice(2), '#ffd84a', 'skillpt'); });
   },
   ascendLevel() { return ASCEND_LEVELS[this.player.cls.tier] || 0; },
+  // HUD hint: when the next branch choice comes, and between which classes
+  ascendHint() {
+    const p = this.player, C = p.cls, lvl = ASCEND_LEVELS[C.tier];
+    if (!lvl || !C.children.length || this.ascOffered[C.tier] || this.ascTrial) return null;
+    const wv = this.mode === 'bossrush' ? `round ${Math.ceil(ASCEND_WAVES[C.tier] / 10) + 1}` : `wave ${ASCEND_WAVES[C.tier]}`;
+    return `✦ Next class at LV ${lvl} or ${wv}: ${C.children.map((c) => CLASSES[c].name).join(' / ')}`;
+  },
   canAscend() {
     const p = this.player, C = p.cls, lvl = ASCEND_LEVELS[C.tier];
-    return !!lvl && p.level >= lvl && C.children.length > 0 && !this.ascOffered[C.tier] && !this.ascTrial && !p.dead && !this.over;
+    const waveOk = this.mode === 'bossrush' ? this.bossRushIdx >= Math.ceil(ASCEND_WAVES[C.tier] / 10) : this.wave >= ASCEND_WAVES[C.tier];
+    return !!lvl && (p.level >= lvl || waveOk) && C.children.length > 0 && !this.ascOffered[C.tier] && !this.ascTrial && !p.dead && !this.over;
   },
   ascendOptions() {
     const d = Save.data, C = this.player.cls;

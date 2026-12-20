@@ -156,6 +156,8 @@ const HUD = {
     const xpH = 8 * k, xpY = H - xpH - 4 - (window.__safeBottom || 0);
     this.bar(ctx, 6, xpY, W - 12, xpH, p.xp / p.xpNext, '#8af0ff', '#2a7ad8');
     this.text(ctx, `LV ${p.level}`, 12, xpY - 8, 10 * k, '#a0e8ff');
+    const ah = g.ascendHint();
+    if (ah) { ctx.globalAlpha = 0.75 + 0.25 * Math.sin(g.time * 3); this.text(ctx, ah, 52 * k, xpY - 8, 9.5 * k, '#ffd84a'); ctx.globalAlpha = 1; }
     // weapons row (class attack + armory guns)
     const ws = 30 * k, wy = xpY - 14 - ws;
     const list = [{ key: 'cw:' + g.classId, color: TIER_COLORS[p.cls.tier], lvl: '', name: p.attack.name }].concat(p.armory.map((w) => ({ key: 'w:' + w.id, color: RARITY[w.rarity].color, lvl: w.level >= MAX_WEAPON_LEVEL ? 'MAX' : 'L' + w.level, evo: w.evolved })));

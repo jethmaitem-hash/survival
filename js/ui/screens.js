@@ -84,7 +84,7 @@ const UI = {
         </div>
         <button class="wide" data-act="go" data-arg="settings">${this.icon('cdr', '#a0a0b0')}Settings</button>
       </div>
-      <div class="menu-foot">${this.currency()}<small>Best wave ${d.stats.bestWave} · ${fmt(d.stats.totalKills)} kills · v${SAVE_VERSION}</small></div>
+      <div class="menu-foot">${this.currency()}<small>Best wave ${d.stats.bestWave} · ${fmt(d.stats.totalKills)} kills · build ${GAME_BUILD}</small></div>
     </div>`;
     this.root.classList.add('on'); document.body.classList.add('menu');
     App.menuHeroCanvas = document.getElementById('menu-hero');
