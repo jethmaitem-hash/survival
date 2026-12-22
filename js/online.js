@@ -14,7 +14,7 @@ const Online = {
     if (!cfg || !cfg.apiKey) { this.state = 'off'; this.reason = 'setup'; return; }
     this.state = 'loading';
     const to = setTimeout(() => { if (this.state === 'loading') this.fail('unreachable'); }, 15000);
-    import('./online-firebase.js?v=19').then((m) => m.start(cfg, this)).catch((e) => { console.warn('Online features unavailable', e); clearTimeout(to); this.fail('unreachable'); });
+    import('./online-firebase.js?v=20').then((m) => m.start(cfg, this)).catch((e) => { console.warn('Online features unavailable', e); clearTimeout(to); this.fail('unreachable'); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && this._t) { clearTimeout(this._t); this._t = 0; this.push(); } });
   },
   fail(reason) { this.state = 'off'; this.reason = reason; this.refresh(); },
@@ -30,7 +30,7 @@ const Online = {
   signInFailed(e) {
     const code = String((e && e.code) || 'error').replace('auth/', '');
     if (code === 'popup-closed-by-user' || code === 'cancelled-popup-request') return;
-    const why = { 'unauthorized-domain': 'this website is not allowed in Firebase yet', 'operation-not-allowed': 'Google sign-in is not turned on in Firebase', 'network-request-failed': 'no connection', 'web-storage-unsupported': 'this browser blocks sign-in storage', 'popup-blocked': 'the browser blocked the sign-in window' }[code];
+    const why = { 'unauthorized-domain': 'this address (' + location.hostname + ') is not allowed in Firebase. Open https://jethmaitem-hash.github.io/survival/ directly', 'operation-not-allowed': 'Google sign-in is not turned on in Firebase', 'network-request-failed': 'no connection', 'web-storage-unsupported': 'this browser blocks sign-in storage', 'popup-blocked': 'the browser blocked the sign-in window' }[code];
     if (typeof UI !== 'undefined' && UI.showSignInHelp && (code === 'popup-blocked' || code === 'web-storage-unsupported' || this.inAppBrowser())) return UI.showSignInHelp(why || code);
     UI.toast('Sign-in failed: ' + (why || code), '#ff6060');
   },
