@@ -3,8 +3,9 @@ module.exports = { device: 'iPhone 13', async run(pg, shot, log) {
   await pg.evaluate(() => { UI.closeModals(); Save.data.seenIntro = true; const D = Daily.state(); D.last = Daily.dayKey(); });
   const r = await pg.evaluate(async () => {
     const out = { fail: [] }, F = (m) => out.fail.push(m), wait = (ms) => new Promise((res) => setTimeout(res, ms));
-    // without a config the game is offline and shows no account UI
-    out.offline = Online.state + '/' + Online.reason; if (Online.state !== 'off' || Online.reason !== 'setup') F('offline state');
+    // Firebase can't be reached from the test browser: the game falls back to offline and shows no account UI
+    for (let i = 0; i < 80 && Online.state === 'loading'; i++) await wait(200);
+    out.offline = Online.state + '/' + Online.reason; if (Online.state !== 'off') F('offline fallback');
     UI.showMenu(); if (document.querySelector('.lb-acct')) F('account chip while not set up');
     // stand-in backend
     const db = { lb: {}, saves: {} }, writes = [];

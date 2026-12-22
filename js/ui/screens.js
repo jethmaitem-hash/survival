@@ -161,7 +161,7 @@ const UI = {
       <header class="lb-top">
         <button class="lb-prof" data-act="go" data-arg="character"><img src="${this.heroImg(d.currentClass)}"><span class="lv">${d.level}</span><div><b>${esc(d.hero.name)}</b><small>Lv ${d.level} · CP ${fmt(Prog.power(d.currentClass))}</small></div></button>
         ${this.currency()}
-        ${Online.state === 'off' && Online.reason === 'setup' ? '' : `<button class="lb-acct ${Online.state === 'in' ? 'on' : ''}" data-act="account" aria-label="Account">👤${Online.state === 'out' ? '<i class="dot">!</i>' : ''}</button>`}
+        ${Online.state === 'off' ? '' : `<button class="lb-acct ${Online.state === 'in' ? 'on' : ''}" data-act="account" aria-label="Account">👤${Online.state === 'out' ? '<i class="dot">!</i>' : ''}</button>`}
         <button class="lb-gear" data-act="go" data-arg="settings" aria-label="Settings">⚙</button>
       </header>
       <div class="lb-stage">

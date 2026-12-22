@@ -9,4 +9,11 @@
 //   storageBucket: 'your-project.appspot.com', messagingSenderId: '1234567890', appId: '1:1234567890:web:abc123',
 // };
 // =====================================================================
-const FIREBASE_CONFIG = null;
+const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyAJpak0HA53TWnondxRNeFhcwbPXhTNpEo',
+  authDomain: 'survival-9aa85.firebaseapp.com',
+  projectId: 'survival-9aa85',
+  storageBucket: 'survival-9aa85.firebasestorage.app',
+  messagingSenderId: '278622152020',
+  appId: '1:278622152020:web:6dc30e471d3b96bd6294c1',
+};
