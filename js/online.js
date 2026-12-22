@@ -14,7 +14,7 @@ const Online = {
     if (!cfg || !cfg.apiKey) { this.state = 'off'; this.reason = 'setup'; return; }
     this.state = 'loading';
     const to = setTimeout(() => { if (this.state === 'loading') this.fail('unreachable'); }, 15000);
-    import('./online-firebase.js?v=26').then((m) => m.start(cfg, this)).catch((e) => { console.warn('Online features unavailable', e); clearTimeout(to); this.fail('unreachable'); });
+    import('./online-firebase.js?v=27').then((m) => m.start(cfg, this)).catch((e) => { console.warn('Online features unavailable', e); clearTimeout(to); this.fail('unreachable'); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && this._t) { clearTimeout(this._t); this._t = 0; this.push(); } });
   },
   fail(reason) { this.state = 'off'; this.reason = reason; this.refresh(); },

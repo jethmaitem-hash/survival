@@ -132,12 +132,18 @@ Object.assign(Game.prototype, {
         break;
       }
       case 'snipe': {
-        const targets = this.enemies.filter((e) => !e.dead && this.inView(e.x, e.y, 0)).sort((a, b) => b.hp - a.hp).slice(0, part.n);
+        const pool = this.enemies.filter((e) => !e.dead && this.inView(e.x, e.y, e.boss ? 80 : 0)).sort((a, b) => (b.boss ? 1 : 0) - (a.boss ? 1 : 0) || b.hp - a.hp);
+        const targets = pool.slice(0, part.n);
+        // an ultimate never wastes shots: with fewer foes than shots, the rest strike the toughest again
+        // (bosses first) at 60%, so Deadeye works against a lone guardian
+        const repeat = c.ult && targets.length ? part.n - targets.length : 0;
+        const again = targets.filter((e) => e.boss).length ? targets.filter((e) => e.boss) : targets.slice(0, 3);
+        for (let i = 0; i < repeat; i++) targets.push(again[i % again.length]);
         targets.forEach((e, i) => this.after(i * part.interval, () => {
-          if (e.dead) return;
+          if (e.dead) { const alt = this.boss && !this.boss.dead ? this.boss : null; if (!alt || !c.ult) return; e = alt; }
           if (part.blinkFx) { this.fx.burst(e.x, e.y - 15, c.color, 12, 160, 3, 0.4); this.slashes.push({ x: e.x, y: e.y - 15, ang: rand(0, TAU), arc: 1, r: 40, color: c.color, t: 0, dur: 0.2 }); }
           else this.beams.push({ x1: p.x, y1: p.y - 16, x2: e.x, y2: e.y - e.r, color: c.color, w: 4, t: 0.2, dur: 0.2 });
-          this.dealDamage(e, dmg, Object.assign({}, opt, { critBonus: 0.5 }));
+          this.dealDamage(e, dmg * (i >= part.n - repeat && repeat ? 0.6 : 1), Object.assign({}, opt, { critBonus: 0.5 }));
           AudioSys.play('sniper');
         }));
         break;

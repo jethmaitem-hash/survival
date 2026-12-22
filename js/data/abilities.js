@@ -41,7 +41,7 @@ const ABILITIES = {
   crimson_cleave: A('Crimson Cleave', 7, '#ff3050', 'A crimson cone that heals 25% of damage dealt.', [{ k: 'cone', r: 200, arc: 1.6, dmg: 6, drain: 0.25, el: 'blood' }]),
   blood_moon: A('Blood Moon', 0, '#ff2040', 'An 8s blood moon follows you, draining nearby enemies.', [{ k: 'zone', at: 'self', follow: true, r: 220, dur: 8, dmg: 1.5, drain: 0.2, el: 'blood' }], 'ultimate'),
   headshot: A('Headshot', 6, '#a0e0ff', 'A perfect shot: +100% crit chance, pierces all.', [{ k: 'barrage', n: 1, dmg: 18, pierce: 999, sprite: 'bolt', color: '#a0e0ff', speed: 2000, size: 2, critBonus: 1 }]),
-  deadeye: A('Deadeye', 0, '#60c0ff', 'Lock on to 12 enemies and strike each with a lethal shot.', [{ k: 'snipe', n: 12, dmg: 14, interval: 0.12 }], 'ultimate'),
+  deadeye: A('Deadeye', 0, '#60c0ff', 'Lock on to 12 enemies and strike each with a lethal shot. Fewer foes? The spare shots hit the toughest again (bosses first) at 60%.', [{ k: 'snipe', n: 12, dmg: 14, interval: 0.12 }], 'ultimate'),
   gale_volley: A('Gale Volley', 6, '#a0fff0', 'A fan of 11 wind feathers that blasts enemies away.', [{ k: 'barrage', n: 11, dmg: 2.5, spread: 0.9, pierce: 3, sprite: 'feather', color: '#a0fff0', speed: 900, knock: 120 }]),
   tempest: A('Tempest', 0, '#c0fff8', 'A 7s tempest pulls enemies in and shreds them.', [{ k: 'zone', at: 'aim', r: 220, dur: 7, dmg: 1.5, pull: 140, color: '#c0fff8' }], 'ultimate'),
   spirit_link: A('Spirit Link', 12, '#80e0ff', 'Summon 3 guardian spirits for 20 seconds.', [{ k: 'summon', type: 'guardian', n: 3, dur: 20 }]),
