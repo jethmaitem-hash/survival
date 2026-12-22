@@ -299,9 +299,11 @@ const App = {
     R.ascUnlocked = g.ascUnlocked.slice(); R.ascFailed = g.ascTrial ? g.ascTrial.cls : null; R.ascPath = g.ascPath.slice();
     R.trials = g.trialsDone || 0;
     R.evolution = Prog.anyEvolutionAvailable();
+    R.quests = Daily.record(g);
     Save.save();
     AudioSys.setMusic('menu');
     UI.showGameOver(g, R);
+    R.quests.forEach((Q, i) => setTimeout(() => UI.toast(`📜 Quest complete: ${Q.name}! Claim it in the lobby`, '#ffd84a'), 700 + i * 900));
   },
 };
 window.addEventListener('load', () => App.boot());

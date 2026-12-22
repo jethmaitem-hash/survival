@@ -35,6 +35,7 @@ function defaultSave() {
     arena: 'grassland',
     lastMode: 'endless',
     seenIntro: false,
+    daily: { last: '', streak: 0, qDate: '', quests: [], bonus: false },
     settings: { master: 0.8, sfx: 0.7, music: 0.45, shake: true, dmgNumbers: true, autoFire: true, autoAim: true, targetPri: 'smart', aimV: 1, quality: 'auto', showFps: false, maxEnemies: 0, btnSize: 1, leftHanded: false, haptics: true, aimDrag: true },
   };
 }

@@ -84,6 +84,7 @@ const UI = {
           <div class="th-info"><b>${esc(h.name)}</b><small style="color:${TIER_COLORS[K.tier]}">${esc(K.name)} · Tier ${K.tier}</small><small>Lv ${Save.data.level} · CP ${fmt(Prog.power(Save.data.currentClass))}</small>
             <div class="tw-bar"><i style="width:${pct.toFixed(1)}%"></i></div><small class="tw-txt">Tower: best floor <b>${best}</b> / ${TOWER_FLOORS}</small></div>
         </div>
+        ${(() => { const dr = Daily.canClaim(), qr = Daily.questsReady(); return dr || qr ? `<div class="title-ribbon">${dr ? `🎁 Daily reward ready · day ${Daily.nextDay()}` : ''}${dr && qr ? ' &nbsp;·&nbsp; ' : ''}${qr ? `📜 ${qr} quest reward${qr > 1 ? 's' : ''}` : ''}</div>` : ''; })()}
         <button class="big play glow" data-act="titlePlay">▶ CONTINUE</button>
         <button class="wide ghost" data-act="titleHeroes">Switch or create hero <small>${n} hero${n === 1 ? '' : 'es'}</small></button>
         ${feats}`
@@ -134,43 +135,84 @@ const UI = {
       ${list.length < MAX_HEROES ? `<button class="big" data-act="newHero">+ Create a new hero <small>${list.length}/${MAX_HEROES}</small></button>` : `<p class="hint">Hero slots full (${MAX_HEROES}).</p>`}
       ${launch ? '<button class="wide" data-act="go" data-arg="heroes">Manage heroes (delete)</button>' : ''}`, launch ? { backAct: 'title' } : {});
   },
+  // ===================================================================
+  // LOBBY (build 16): the hero's home. Top bar, hero on stage, side buttons with badges,
+  // the next-form teaser, Play, and a bottom nav. Daily reward and quests bring players back.
+  // ===================================================================
   showMenu() {
     setTimeout(() => this.talentNotice(), 400);
     if (!Save.data.hero) return this.showCreate(true);
-    const d = Save.data, C = CLASSES[d.currentClass];
-    const evoReady = Prog.anyEvolutionAvailable();
-    const ach = ACHIEVEMENTS.filter((a) => d.achievements[a.id]).length;
+    const d = Save.data, C = CLASSES[d.currentClass], rec = Prog.classRec(d.currentClass), t = towerData();
+    const evoReady = Prog.anyEvolutionAvailable(), ach = ACHIEVEMENTS.filter((a) => d.achievements[a.id]).length;
+    const D = Daily.state(), dailyReady = Daily.canClaim(), qReady = Daily.questsReady(), qDone = D.quests.filter((q) => q.prog >= q.goal).length;
     AudioSys.setMusic('menu');
     this.cur = 'menu';
-    const rec = Prog.classRec(d.currentClass), t = towerData();
-    this.root.innerHTML = `<div class="screen mainmenu">
-      <div class="title"><h1>LAST STAND</h1><p>ENDLESS FANTASY SURVIVAL</p></div>
-      ${(() => { const nb = Math.floor((t.best || 0) / 10) * 10 + 10, msg = evoReady ? ['✦', 'A class evolution is ready!', 'classes'] : d.sp > 0 ? ['◆', `${d.sp} talent point${d.sp > 1 ? 's' : ''} to spend`, 'skills'] : ['👑', `Next guardian: floor ${Math.min(TOWER_FLOORS, nb)}`, 'play']; return `<button class="menu-goal" data-act="go" data-arg="${msg[2]}"><i>${msg[0]}</i>${msg[1]}</button>`; })()}
-      <div class="menu-hero" data-act="go" data-arg="character">
-        <canvas id="menu-hero" width="360" height="360"></canvas>
-        <div class="hero-tag"><b>${esc(d.hero.name)}</b><small style="color:${TIER_COLORS[C.tier]}">${esc(C.name)} · Tier ${C.tier} · Rank ${rec.rank} ${rankTitle(rec.rank)}</small><small>Lv ${d.level} · CP ${fmt(Prog.power(d.currentClass))} · Best floor ${t.best || 0}</small></div>
+    const best = t.best || 0, nextG = Math.min(TOWER_FLOORS, Math.floor(best / 10) * 10 + 10);
+    const side = (act, ic, label, badge, hot) => `<button class="lb-sbtn ${hot ? 'hot' : ''}" data-act="${act}"><span class="sic">${ic}</span><small>${label}</small>${badge ? `<i class="dot ${hot ? '' : 'muted'}">${badge}</i>` : ''}</button>`;
+    const nav = (arg, ic, label, dot) => `<button data-act="go" data-arg="${arg}" class="${dot ? 'notify' : ''}">${ic}<small>${label}</small>${dot ? `<i class="dot">${dot === true ? '!' : dot}</i>` : ''}</button>`;
+    // mystery silhouette of the next form in this class line
+    const kids = (C.children || []).filter((k) => CLASSES[k].arch === C.arch), lvl = ASCEND_LEVELS[C.tier];
+    const teaser = kids.length ? `<button class="lb-next" data-act="go" data-arg="classes" style="--tc:${TIER_COLORS[C.tier + 1] || '#ffd84a'}">
+        <div class="sil"><img src="${this.heroImg(kids[0], true)}"><b>?</b></div>
+        <div class="nx"><small>NEXT FORM · TIER ${C.tier + 1}</small><b>${kids.map((k) => esc(CLASSES[k].name)).join(' / ')}</b><small>${lvl ? `Reach <b>level ${lvl}</b> in a run to ascend` : 'Evolve it in Class Development'}</small></div><span class="chev">›</span></button>`
+      : `<div class="lb-next done" style="--tc:${TIER_COLORS[5]}"><div class="nx"><small>MYTHIC FORM REACHED</small><b>♛ ${esc(C.name)}</b><small>Now conquer floor ${TOWER_FLOORS}</small></div></div>`;
+    this.root.innerHTML = `<div class="screen lobby">
+      <header class="lb-top">
+        <button class="lb-prof" data-act="go" data-arg="character"><img src="${this.heroImg(d.currentClass)}"><span class="lv">${d.level}</span><div><b>${esc(d.hero.name)}</b><small>Lv ${d.level} · CP ${fmt(Prog.power(d.currentClass))}</small></div></button>
+        ${this.currency()}
+        <button class="lb-gear" data-act="go" data-arg="settings" aria-label="Settings">⚙</button>
+      </header>
+      <div class="lb-stage">
+        <div class="lb-side l">${side('daily', '🎁', 'Daily', dailyReady ? '!' : '', dailyReady)}${side('quests', '📜', 'Quests', qReady || `${qDone}/${D.quests.length}`, qReady > 0)}${side('storyGo', '👑', 'Story', '')}</div>
+        <div class="lb-hero" data-act="go" data-arg="character"><canvas id="menu-hero" width="360" height="360"></canvas>
+          <div class="lb-plaque"><b style="color:${TIER_COLORS[C.tier]}">${esc(C.name)}</b><small>Tier ${C.tier} · Rank ${rec.rank} ${rankTitle(rec.rank)}</small></div></div>
+        <div class="lb-side r">${side('achGo', '🏆', 'Trophies', '')}${side('heroesGo', '👥', 'Heroes', '')}${side('help', '❔', 'Help', '')}</div>
       </div>
-      <div class="menu-buttons">
-        <div class="tw-bar wide-bar" title="Tower progress"><i style="width:${Math.min(100, (t.best || 0) / TOWER_FLOORS * 100).toFixed(1)}%"></i><span>Floor ${t.best || 0} / ${TOWER_FLOORS}</span></div>
-        <button class="big play glow" data-act="go" data-arg="play">▶ PLAY ${t.best > 1 ? `<small>continue from floor ${t.best}</small>` : ''}</button>
-        <div class="hero-panel"><h3>${esc(d.hero.name)}'s development</h3>
-        <div class="grid2">
-          <button data-act="go" data-arg="classes" class="${evoReady ? 'notify' : ''}">${this.icon('skillpt', '#c060ff')}Class Development${evoReady ? '<i class="dot"></i>' : ''}</button>
-          <button data-act="go" data-arg="skills" class="${d.sp > 0 ? 'notify' : ''}">${this.icon('ability', '#60d0ff')}Talent Tree${d.sp > 0 ? `<i class="dot">${d.sp}</i>` : ''}</button>
-          <button data-act="go" data-arg="equipment">${this.icon('slot:chest', '#8a9ab0')}Equipment <small>${d.equipment.inv.length} in bag</small></button>
-          <button data-act="go" data-arg="armory">${this.icon('w:rifle', '#d4a63a')}Armory</button>
-          <button data-act="go" data-arg="character">${this.icon('hp', '#ff7070')}Stats &amp; Records</button>
-          <button data-act="go" data-arg="story">${this.icon('crown', '#ffd860')}Story <small>${shardCount()}/5 shards</small></button>
-          <button data-act="go" data-arg="achievements">${this.icon('trophy', '#ffd84a')}Achievements <small>${ach}/${ACHIEVEMENTS.length}</small></button>
-          <button data-act="go" data-arg="heroes">${this.icon('star', '#ffd84a')}Change Hero</button>
-        </div></div>
-        <button class="wide" data-act="go" data-arg="settings">${this.icon('cdr', '#a0a0b0')}Settings</button>
+      ${teaser}
+      <div class="lb-play">
+        <div class="tw-bar wide-bar"><i style="width:${Math.min(100, best / TOWER_FLOORS * 100).toFixed(1)}%"></i><span>🏰 Best floor ${best} / ${TOWER_FLOORS} · 👑 next guardian: floor ${nextG}</span></div>
+        <button class="big play glow" data-act="go" data-arg="play">▶ PLAY${best > 1 ? `<small>continue from floor ${best}</small>` : '<small>enter the Hollow Tower</small>'}</button>
       </div>
-      <div class="menu-foot">${this.currency()}<small>${esc(d.hero.name)} · ${fmt(d.stats.totalKills)} kills · ${Save.heroes().length} hero${Save.heroes().length > 1 ? 'es' : ''} · build ${GAME_BUILD}</small></div>
+      <nav class="lb-nav hero-panel"><h3 class="sr">${esc(d.hero.name)}'s development</h3>
+        ${nav('classes', this.icon('skillpt', '#c060ff'), 'Classes', evoReady)}${nav('skills', this.icon('ability', '#60d0ff'), 'Talents', d.sp > 0 ? d.sp : 0)}${nav('equipment', this.icon('slot:chest', '#8a9ab0'), 'Gear', 0)}${nav('armory', this.icon('w:rifle', '#d4a63a'), 'Armory', 0)}${nav('character', this.icon('hp', '#ff7070'), 'Hero', 0)}
+      </nav>
     </div>`;
     this.root.classList.add('on'); document.body.classList.add('menu');
     App.menuHeroCanvas = document.getElementById('menu-hero');
     if (!d.seenIntro) { d.seenIntro = true; Save.save(); this.showHelp(); }
+    else if (dailyReady && this._dailyPopped !== Daily.dayKey() + d.hero.name) { this._dailyPopped = Daily.dayKey() + d.hero.name; setTimeout(() => { if (this.cur === 'menu' && !this.root.querySelector('.modal')) this.showDaily(); }, 450); }
+  },
+  showDaily() {
+    const D = Daily.state(), ready = Daily.canClaim(), cur = ready ? Daily.nextDay() : D.streak;
+    const icons = (r) => Object.keys(r).filter((k) => k !== 'big').map((k) => k === 'coins' ? this.icon('gold', '#ffd84a', 'ico') : k === 'sp' ? this.icon('skillpt', '#60d0ff', 'ico') : this.icon(MAT_ICONS[k], null, 'ico')).join('');
+    const days = DAILY_REWARDS.map((r, i) => {
+      const n = i + 1, got = ready ? n < cur : n <= cur, today = ready && n === cur;
+      return `<div class="dday ${got ? 'got' : ''} ${today ? 'today' : ''} ${r.big ? 'big' : ''}"><small>Day ${n}</small><span>${icons(r)}</span><em>${Daily.rewardText(r).replace(/ · /g, '<br>')}</em>${got ? '<i>✔</i>' : ''}</div>`;
+    }).join('');
+    this.closeModals();
+    this.modal(`<h3>🎁 Daily Reward</h3><p class="hint">Come back every day. Day 7 is a big chest. Miss a day and the week starts over.</p>
+      <div class="dgrid">${days}</div>
+      ${ready ? `<button class="big play glow" data-act="claimDaily">Claim day ${cur}</button>` : `<p class="hint">✔ Claimed today (day ${cur}). Day ${(cur % 7) + 1} unlocks in <b>${Daily.timeLeft()}</b>.</p>`}
+      <button data-act="noop" data-close>Close</button>`, 'daily-modal');
+  },
+  showQuests() {
+    const D = Daily.state();
+    const rows = D.quests.map((q, i) => {
+      const Q = Daily.def(q.id), done = q.prog >= q.goal, pct = Math.min(100, q.prog / q.goal * 100);
+      return `<div class="quest ${done ? 'done' : ''} ${q.claimed ? 'claimed' : ''}"><span class="qi">${Q.icon}</span><div class="qb"><b>${esc(Q.name)}</b><small>${Q.text(q.goal)}</small>
+        <div class="tw-bar"><i style="width:${pct.toFixed(0)}%"></i></div><small class="qp">${fmt(Math.floor(q.prog))} / ${fmt(q.goal)} · ${Daily.rewardText(Q.reward)}</small></div>
+        ${q.claimed ? '<span class="qok">✔</span>' : done ? `<button class="gold" data-act="claimQuest" data-arg="${i}">Claim</button>` : ''}</div>`;
+    }).join('');
+    const allClaimed = D.quests.every((q) => q.claimed);
+    this.closeModals();
+    this.modal(`<h3>📜 Daily Quests</h3><p class="hint">Progress counts when a run ends. New quests in <b>${Daily.timeLeft()}</b>.</p>${rows}
+      <div class="quest bonus ${D.bonus ? 'claimed' : ''}"><span class="qi">🧰</span><div class="qb"><b>Daily Chest</b><small>Finish all three quests · ${Daily.rewardText(QUEST_BONUS)}</small></div>${D.bonus ? '<span class="qok">✔</span>' : allClaimed ? '<button class="gold" data-act="claimQuestBonus">Open</button>' : '<span class="qlock">🔒</span>'}</div>
+      <div class="row"><button data-act="noop" data-close>Close</button><button class="gold" data-act="go" data-arg="play">▶ Play now</button></div>`, 'quest-modal');
+  },
+  rewardPop(title, r) {
+    AudioSys.play('chest');
+    this.closeModals();
+    this.modal(`<div class="reward-pop"><div class="rp-burst"></div><h3>${title}</h3><p>${Daily.rewardText(r).split(' · ').map((x) => `<span>${x}</span>`).join('')}</p></div><button class="big play" data-act="noop" data-close>Awesome!</button>`, 'reward-modal');
   },
   showHelp() {
     this.modal(`<h3>How to play</h3>
@@ -185,6 +227,14 @@ const UI = {
     back() { this.closeModals(); this.showMenu(); },
     go(id) { this.closeModals(); ({ play: () => this.showPlay(), character: () => this.showCharacter(), classes: () => this.showClasses(), skills: () => this.showSkills(), armory: () => this.showArmory(), equipment: () => this.showEquipment(), achievements: () => this.showAchievements(), story: () => this.showStoryScreen(), heroes: () => this.showHeroes(), settings: () => this.showSettings() })[id](); },
     help() { this.showHelp(); },
+    daily() { this.showDaily(); },
+    quests() { this.showQuests(); },
+    storyGo() { this.showStoryScreen(); },
+    achGo() { this.showAchievements(); },
+    heroesGo() { this.showHeroes(); },
+    claimDaily() { const c = Daily.claim(); if (!c) return; this.showMenu(); this.rewardPop(`Day ${c.day} reward!`, c.reward); },
+    claimQuest(i) { const r = Daily.claimQuest(+i); if (!r) return; this.showMenu(); this.rewardPop('Quest complete!', r); },
+    claimQuestBonus() { const r = Daily.claimBonus(); if (!r) return; this.showMenu(); this.rewardPop('Daily Chest opened!', r); },
     title() { this.closeModals(); this.showTitle(); },
     // title PLAY: continue the current hero, otherwise start creating the first one
     titlePlay() { AudioSys.play('buy'); if (Save.data.hero) { this.heroLaunch = false; this.showMenu(); } else this.showCreate(true); },
