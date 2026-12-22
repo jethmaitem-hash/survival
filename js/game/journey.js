@@ -120,7 +120,7 @@ Object.assign(Game.prototype, {
     if (!e) return;
     // undo the champion x3 and the extra affixes' HP: a captain is an elite with ~3-6x its HP, not a wall
     const affHp = mods.reduce((m, id) => m * (id === 'elite' ? 1 : MODIFIERS[id].hp || 1), 1);
-    e.maxHp = e.hp = e.hp / 3 / affHp * (1 + Math.min(0.6, w * 0.012)); e.dmg *= 1.2; e.captain = true;
+    e.maxHp = e.hp = e.hp / 3 / affHp * (1 + Math.min(0.6, w * 0.012)); e.dmg *= 1.2; e.captain = true; e.closeIn = true; // build 29: the Captain comes for you (reinforcements never stop)
     if (e.barrierMax) e.barrier = e.barrierMax = e.hp * 0.3;
     this.captain = e;
     this.banner('FLOOR CAPTAIN', `${D.name} guards the stairway. Slay it!`, '#ffb040', 2.2);

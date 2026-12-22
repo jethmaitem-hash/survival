@@ -86,7 +86,7 @@ function floorPlan(w) {
 function floorPlanKind(w) { if (w % REGION_WAVES === 0 || w <= 3) return w % REGION_WAVES === 0 ? 'guardian' : 'battle'; const k = (floorHash(w) >>> 8) % 100; return k < 25 ? 'elite' : k < 45 ? 'horde' : 'battle'; }
 // kills needed to clear a regular floor: grows quickly early, then levels off (26 on floor 1, ~40 on 10,
 // ~60 on 50, capped at 80) so high floors stay brisk; the floor type scales it. Elites count 3, champions 5.
-function floorBaseNeed(w) { return Math.min(80, Math.round(22 + 9 * Math.log2(1 + w / 3))); }
+function floorBaseNeed(w) { return Math.min(110, Math.round(34 + 12 * Math.log2(1 + w / 3))); } // build 29: bigger armies
 function floorNeed(w) { const K = FLOOR_KINDS[floorPlan(w).kind]; return Math.max(8, Math.round(floorBaseNeed(w) * K.need)); }
 // guardian of a 10th floor: the land's guardian; the Throne sections (until the top) send
 // a past guardian back, and floor 300 is the Hollow King himself

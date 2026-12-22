@@ -5,29 +5,56 @@
 Object.assign(Game.prototype, {
   // base curves (polynomial so the 300-floor tower stays finite), multiplied by the adaptive threat
   // floors 1-14 ease in (a base class climbs them before its first ascension at floor 11)
-  earlyEase(w) { return 0.72 + 0.28 * Math.min(1, (w - 1) / 14); },
+  earlyEase(w) { return 0.86 + 0.14 * Math.min(1, (w - 1) / 10); },
   hpScale(w) { return (1 + 0.2 * (w - 1)) * Math.pow(1 + 0.03 * (w - 1), 1.5) * this.earlyEase(w); },
   dmgScale(w) { return (1 + 0.09 * (w - 1)) * Math.pow(1 + 0.012 * (w - 1), 1.4) * this.earlyEase(w); },
   // The horde adapts: enemies get extra HP when your damage outgrows the floor, and extra damage
   // when your toughness does. Exponents < 1 keep your growth meaningful.
-  initThreat() { this.threat = { hp: 1, dmg: 1, dps: 0, t: 0, last: 0 }; },
+  initThreat() { this.threat = { hp: 1, dmg: 1, dps: 0, t: 0, last: 0, n: 0, mercy: 0 }; },
+  // TOWER'S MERCY (build 29): the floor's expected hero. A typical soldier's hit is ~6% of this EHP,
+  // and this DPS kills a floor's foes at the pace the tower was tuned for.
+  floorRefEhp(w) { return 300 * this.dmgScale(w); },
+  floorRefDps(w) { return 260 * this.hpScale(w); },
+  // Tower's Mercy only from floor 21 (the first two lands stay at full strength) and only for a hero
+  // below half the floor's expected toughness or damage
+  mercyOn(w) { return this.journey && w >= 21; },
+  // damage threat from the hero's toughness, fresh at every spawn (the first squads of a floor too)
+  threatDmg() {
+    const s = this.player.stats, w = this.wave || 1, ehp = s.maxHp * (1 + s.armor / 100) / Math.max(0.2, 1 - s.dr) + (s.maxShield || 0), er = ehp / this.floorRefEhp(w);
+    // tougher than the old reference: foes hit harder (as before build 29) ...
+    const up = Math.pow(clamp(ehp / Math.max(120 * (1 + 0.1 * (w - 1)), this.floorRefEhp(w) * 0.5), 1, 1e5), 0.55);
+    // ... frailer than the floor expects: Tower's Mercy softens their blows (the product stays rising with toughness)
+    this.mercyCap = er < 0.5 && this.mercyOn(w); // also: no soldier's blow takes more than 20% of max HP (player.js)
+    return up * (er < 0.5 && this.mercyOn(w) ? Math.max(0.01, Math.pow(er / 0.5, 0.95)) : 1);
+  },
   updateThreat(dt) {
     const T = this.threat, p = this.player; T.t += dt;
+    T.dmg = this.threatDmg();
     if (T.t < 1) return;
     const tot = this.totalDamage || 0, sample = (tot - T.last) / T.t; T.last = tot; T.t = 0;
-    if (this.enemies.length > 3 && !this.traveling) T.dps += (sample - T.dps) * (sample > T.dps ? 0.15 : 0.05);
+    if (this.enemies.length > 3 && !this.traveling) { T.dps += (sample - T.dps) * (sample > T.dps ? 0.15 : 0.05); T.n++; }
     const w = this.wave, s = p.stats;
     // light safety net only (build 12): getting stronger must be felt, so the horde catches up slowly
-    const hpT = Math.pow(clamp(T.dps / (260 * this.hpScale(w)), 1, 1e8), 0.6);
-    T.hp = Math.max(hpT, T.hp * 0.99);
-    const ehp = s.maxHp * (1 + s.armor / 100) / Math.max(0.2, 1 - s.dr) + (s.maxShield || 0);
-    T.dmg = Math.pow(clamp(ehp / (120 * (1 + 0.1 * (w - 1))), 1, 1e5), 0.55);
+    const dr = T.dps / this.floorRefDps(w);
+    // Tower's Mercy: a hero whose damage is far behind the floor (under half) faces foes with less HP
+    // (exponent < 1: catching up still pays off, but the floor stays beatable)
+    if (dr < 0.5 && T.n >= 6 && this.mercyOn(w)) T.hp = Math.max(0.12, Math.pow(dr / 0.5, 0.75));
+    else T.hp = Math.max(Math.pow(Math.max(1, dr), 0.6), T.hp >= 1 ? T.hp * 0.99 : 1);
+    this.mercyNotice();
+  },
+  // say so (once per floor) when the tower is holding back for an under-powered hero
+  mercyNotice() {
+    const T = this.threat; if (!this.journey || this.wave % REGION_WAVES === 0) return;
+    const cut = Math.max(1 - T.dmg, 1 - T.hp);
+    if (cut < 0.35 || T.mercy === this.wave) return;
+    T.mercy = this.wave;
+    this.notify(`Tower's Mercy: your hero is under-powered for floor ${this.wave}. Foes deal ${Math.round((1 - Math.min(1, T.dmg)) * 100)}% less damage and have ${Math.round((1 - Math.min(1, T.hp)) * 100)}% less HP. Upgrade gear, talents and class to climb at full power.`, '#80e0ff', 'shield');
   },
   speedScale(w) { return 1 + Math.min(0.35, 0.008 * (w - 1)); },
   spawnEnemy(type, x, y, o = {}) {
     if (this.enemies.length >= this.maxEnemies + 40 && !o.force) return null;
     const D = ENEMIES[type], w = this.wave, dm = this.diff;
-    const th = this.threat || { hp: 1, dmg: 1 };
+    const th = this.threat || { hp: 1, dmg: 1 }; if (this.threat) th.dmg = this.threatDmg();
     let hp = D.hp * this.hpScale(w) * (1 + dm.hp) * th.hp, dmg = D.dmg * this.dmgScale(w) * (1 + dm.dmg) * th.dmg, speed = D.speed * this.speedScale(w) * (1 + dm.speed), scale = 1;
     const mods = o.mods || [];
     if (o.evo) { hp *= 1.7; dmg *= 1.3; speed *= 1.08; }
@@ -143,7 +170,7 @@ Object.assign(Game.prototype, {
         return toward;
       }
       case 'caster': case 'reaper': {
-        const keep = D.keep || 280;
+        const keep = (D.keep || 280) * (e.closeIn ? 0.45 : 1); // army soldiers engaged too long close in (army.js)
         let v;
         if (d > keep + 40) v = toward; else if (d < keep - 70) v = [-toward[0], -toward[1]];
         else { const s = (e.id % 2 ? 1 : -1) * spd * 0.6; v = [-Math.sin(ang) * s, Math.cos(ang) * s]; }

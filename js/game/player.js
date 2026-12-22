@@ -175,6 +175,8 @@ Object.assign(Game.prototype, {
     if (!dot && p.flags.block && chance(p.flags.block)) { this.fx.text(p.x, p.y - 40, 'BLOCK', '#a0c0ff', 13); AudioSys.play('block'); p.iframes = 0.25; return; }
     let d = dmg * (100 / (100 + s.armor)) * (1 - s.dr);
     if (el && el !== 'physical') d *= 1 - s.resist;
+    // Tower's Mercy: an under-powered hero can't be one-shot by soldiers (blows ≤ 20% max HP, burns ≤ 6%/s)
+    if (this.mercyCap && !(src && src.boss) && !(this.boss && !this.boss.dead && !src)) d = Math.min(d, s.maxHp * (dot ? 0.06 * (this.frameDt || 1 / 60) : 0.2));
     if (s.lastStand && p.hp < s.maxHp * 0.35) d *= 1 - s.lastStand;
     // reflect
     if (src && !dot) {

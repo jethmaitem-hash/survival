@@ -51,6 +51,7 @@ class Game {
     if (this.paused || this.over) return;
     let dt = Math.min(dtRaw, 1 / 30);
     if (this.hitstop > 0) { this.hitstop -= dtRaw; dt *= 0.15; }
+    this.frameDt = dt;
     if (this.slowmo > 0) { this.slowmo -= dtRaw; dt *= 0.35; }
     this.time += dt;
     this.updatePlayer(dt);

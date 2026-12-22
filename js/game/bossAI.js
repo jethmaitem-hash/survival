@@ -9,7 +9,7 @@ Object.assign(Game.prototype, {
     const a = rand(0, TAU), x = clamp(p.x + Math.cos(a) * 420, 120, this.W - 120), y = clamp(p.y + Math.sin(a) * 420, 120, this.H - 120);
     // HP comes from the boss's slot in the run (order is shuffled) so the first boss is never the toughest
     const baseHp = slot === undefined ? B.hp : BOSS_SLOT_HP[Math.min(slot, BOSS_SLOT_HP.length - 1)];
-    const th = this.threat || { hp: 1, dmg: 1, dps: 0 };
+    const th = this.threat || { hp: 1, dmg: 1, dps: 0 }; if (this.threat) th.dmg = this.threatDmg();
     // a guardian is a wall: it always takes a real fight, however strong you are
     // (measured DPS counts area damage on every enemy, so a guardian only "receives" a share of it)
     const minFight = (25 + (slot || 0) * 7 + Math.min(cycle, 10) * 4 + affixes.length * 6) * (B.final ? 2 : 1) * 0.8;

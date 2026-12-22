@@ -16,14 +16,15 @@ const ARMY_FLANK_AI = new Set(['bat', 'stalker', 'chaser']);
 Object.assign(Game.prototype, {
   // the army of the current floor (null on guardian floors and outside the tower)
   armyActive() { return this.journey && this.wave % REGION_WAVES !== 0; },
-  buildArmy(w) {
-    const need = floorNeed(w), pool = this.wavePool(w), ids = Object.keys(pool).filter((k) => !ENEMIES[k].objective);
+  // build 29: needOverride = one squad's worth (the endless reinforcements)
+  buildArmy(w, needOverride) {
+    const need = needOverride || floorNeed(w), pool = this.wavePool(w), ids = Object.keys(pool).filter((k) => !ENEMIES[k].objective);
     const K = this.floorKind || FLOOR_KINDS.battle, squads = [], docs = this.landDoctrines(w);
     let pts = 0;
     while (pts < need && ids.length) {
-      const size = clamp(4 + Math.floor(w / 12), 4, 10), units = [];
+      const size = clamp(5 + Math.floor(w / 10), 5, 12), units = [];
       // the squad's doctrine brings its special soldiers first (js/game/army.js, DOCTRINES)
-      const doc = docs.length ? docs[squads.length % docs.length] : null;
+      const doc = docs.length ? docs[(squads.length + (needOverride ? (this.army ? this.army.reinf || 0 : 0) : 0)) % docs.length] : null;
       units.doc = doc;
       if (doc) for (const [type, role] of DOCTRINES[doc].units(w)) { if (units.length >= size - 1 || pts >= need) break; const mods = this.rollMods(w); units.push({ type, mods, role, evo: chance(this.evoChance(w)) }); pts += mods.includes('elite') ? 3 : 1; }
       for (let i = units.length; i < size && pts < need; i++) {
@@ -55,10 +56,17 @@ Object.assign(Game.prototype, {
     if (A.queue.length && A.t >= A.nextT && (fighting.length < room || alive < 14 || A.t - (A.lastT || 0) > 12) && alive < 30 && !this.floorCleared) {
       if (this.deploySquad(A.queue[0])) { A.queue.shift(); A.sent++; A.lastT = A.t; A.nextT = A.t + (fighting.length ? 3 : 1); }
     }
-    // safety: the army is spent but the quota is not met (foes lost to the arena): one last squad
-    if (!A.queue.length && !alive && !A.reinforced && !this.floorCleared && this.floorKills < A.need && A.t > 3) {
-      A.reinforced = true; const left = A.need - this.floorKills, w = this.wave, pool = this.wavePool(w), ids = Object.keys(pool).filter((k) => !ENEMIES[k].objective);
-      if (ids.length) A.queue.push(Array.from({ length: Math.min(12, left) }, () => ({ type: weightedPick(ids, (k) => pool[k]), mods: [], role: 'front', evo: false })));
+    // build 29: the army never runs out. Once its main host is on the field, reinforcement squads keep
+    // marching in (faster the longer the floor takes) until the Captain falls and the floor is cleared
+    if (!A.queue.length && !this.floorCleared) {
+      if (A.mainDone == null) { A.mainDone = A.t; A.nextT = Math.max(A.nextT, A.t + 4); this.after(1, () => this.notify('Reinforcements! The army keeps coming until its Captain falls. Hunt the Captain!', '#ff9040', 'skull')); }
+      // while the Captain lives, reinforcements slow so it can be fought
+      const surge = A.t - A.mainDone, gap = this.captain && !this.captain.dead ? 6 : Math.max(2.2, 8 - surge / 12);
+      if (A.t >= A.nextT && alive < 30 + Math.min(10, Math.floor(surge / 30) * 2)) {
+        const w = this.wave, sq = this.buildArmy(w, clamp(5 + Math.floor(w / 10), 5, 12)).queue[0];
+        if (sq && this.deploySquad(sq)) { A.reinf = (A.reinf || 0) + 1; A.sent++; A.lastT = A.t; }
+        A.nextT = A.t + gap;
+      }
     }
     for (const s of fighting) this.updateSquad(s, dt);
   },
@@ -127,6 +135,7 @@ Object.assign(Game.prototype, {
       e.rallyT = (e.rallyT || 0) - dt;
       if (e.cloakT > 0) { e.cloakT -= dt; e.alpha = e.cloakT > 0 ? 0.2 : 1; }
       if (e.def.unit) this.unitActs(s, e, dt);
+      e.closeIn = s.state === 'engage' && s.t > 28; // no standoffs: a squad that has fought long closes in
     }
   },
   squadRally(s) {
@@ -158,7 +167,7 @@ Object.assign(Game.prototype, {
       if (d > keep + 60) return [Math.cos(ang) * spd, Math.sin(ang) * spd];
       const t = (e.id % 2 ? 1 : -1) * spd * 0.5; return [-Math.sin(ang) * t, Math.cos(ang) * t];
     }
-    if (e.role === 'catch' || (e.role === 'hook' && (e.uCd || 0) < 2)) { // net throwers and hookers keep to their range
+    if ((e.role === 'catch' || (e.role === 'hook' && (e.uCd || 0) < 2)) && !e.closeIn) { // net throwers and hookers keep to their range
       const keep = e.role === 'catch' ? 240 : 230;
       if (d < keep - 50) return [-Math.cos(ang) * spd, -Math.sin(ang) * spd];
       if (d > keep + 70) return [Math.cos(ang) * spd, Math.sin(ang) * spd];

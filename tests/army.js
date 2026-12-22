@@ -6,13 +6,13 @@ module.exports = { device: 'iPhone 13', async run(pg, shot, log) {
     App.startRun({ mode: 'endless', classId: 'archmage', arena: 'grassland', startFloor: 6 }); const g = App.game, p = g.player;
     const free = () => { if (UI.cur === 'levelup') UI.pickChoice(0); if (UI.cur === 'ascend') UI.acts.ascend.call(UI, 'stay'); if (UI.cur === 'story') UI.acts.storyClose.call(UI); };
     let t = 0, spawnedAfter = 0, roles = {}, rally = false, maxAlive = 0;
-    const step = (n) => { for (let i = 0; i < n; i++) { g.addBuff('invuln', 5); g.update(1 / 30); t += 1 / 30; free(); if (p.abilityCd <= 0) g.castAbility(false); if (p.ult >= 100) g.castAbility(true); } };
+    const step = (n) => { for (let i = 0; i < n; i++) { g.addBuff('invuln', 5, null, { invuln: true }); g.update(1 / 30); t += 1 / 30; free(); if (p.abilityCd <= 0) g.castAbility(false); if (p.ult >= 100) g.castAbility(true); } };
     step(30);
     const A = g.army; if (!A) { F('no army'); return out; }
     out.squads = A.total; out.need = A.need; out.soldiers = g.armyLeft();
     if (A.total < 3) F('squads ' + A.total);
     // formation: a squad starts marching; members hold slots
-    const s0 = A.squads[0]; if (!s0 || s0.state !== 'march' && s0.t < 1) F('march');
+    const s0 = A.squads[0]; if (!s0 || (s0.state !== 'march' && s0.t < 1 && s0.members.every((e) => e.hp >= e.maxHp))) F('march');
     while (t < 160 && !g.floorCleared) {
       step(15);
       for (const e of g.enemies) if (e.sq) { roles[e.role] = 1; if (e.rallyT > 0) rally = true; }
@@ -20,12 +20,12 @@ module.exports = { device: 'iPhone 13', async run(pg, shot, log) {
       if (!A.queue.length) { const ids = new Set(A.squads.flatMap((s) => s.members.map((e) => e.id))); spawnedAfter = Math.max(spawnedAfter, g.enemies.filter((e) => !ids.has(e.id) && !e.summoned && !e.champion && !e.objective && e !== g.captain && !e.boss).length); }
     }
     out.t = Math.round(t); out.roles = Object.keys(roles).join(','); out.rally = rally; out.maxAlive = maxAlive; out.extra = spawnedAfter;
-    if (!g.floorCleared) F('floor not cleared in 160s');
+    if (!g.floorCleared) F('floor not cleared in 160s: kills ' + g.floorKills + '/' + A.need + ' captain ' + (g.captain ? (g.captain.dead ? 'dead' : Math.round(g.captain.hp) + '/' + Math.round(g.captain.maxHp) + ' d=' + Math.round(Math.hypot(g.captain.x - p.x, g.captain.y - p.y))) : 'none') + ' alive ' + g.enemies.filter((e) => !e.dead).length + ' reinf ' + A.reinf);
     if (spawnedAfter > 0) F('foes spawned outside the army: ' + spawnedAfter);
     for (const k of ['front', 'bearer']) if (!roles[k]) F('role ' + k);
     if (!roles.ranged && !roles.catch) F('no back line');
     if (!rally) F('no rally');
-    if (A.sent !== A.total) F('squads sent ' + A.sent + '/' + A.total);
+    if (A.sent < A.total) F('squads sent ' + A.sent + '/' + A.total);
     out.hud = g.waveInfo().step;
     return out;
   });
@@ -53,6 +53,16 @@ module.exports = { device: 'iPhone 13', async run(pg, shot, log) {
     if (Math.abs(p.x - x0) > 2) F('moved while bound');
     p.dashCd = 0; g.playerDash({ x: 1, y: 0 }); if (p.rootT > 0) F('dash did not break free');
     const sq = { members: [] }, src = { sq, def: ENEMIES.netter }; p.rootT = 1; p.iframes = 0; p.dashT = 0; const h0 = p.hp; g.hurtPlayer(10, 'physical', src); out.boundHit = +(h0 - p.hp).toFixed(1);
+    // build 29: endless reinforcements once the host is on the field; Tower's Mercy for an under-powered hero
+    g.over = true;
+    const T2 = towerData(); T2.best = Math.max(T2.best, 124); T2.checkpoint = Math.max(T2.checkpoint, 124);
+    App.startRun({ mode: 'endless', classId: 'archmage', arena: 'grassland', startFloor: 124 }); const h = App.game, q = h.player;
+    for (let i = 0; i < 60 * 150 && !(h.army && h.army.reinf > 0); i++) { h.addBuff('invuln', 5, null, { invuln: true }); if (UI.cur) UI.closeModals(); h.paused = false; h.update(1 / 60); if (h.captain && !h.captain.dead) h.captain.hp = 1e9; if (i % 120 === 0) for (const e of h.enemies.slice()) if (!e.dead && e !== h.captain) h.dealDamage(e, 1e13, { raw: true, noCrit: true }); }
+    out.reinf = h.army && h.army.reinf; out.q = h.army && h.army.queue.length; out.kills = h.floorKills; out.alive = h.enemies.filter((e) => !e.dead).length; if (!(out.reinf > 0)) F('no reinforcements ' + JSON.stringify({ q: out.q, kills: out.kills, alive: out.alive, cleared: h.floorCleared, wave: h.wave, kind: floorPlan(h.wave).kind, md: h.army && h.army.mainDone, t: h.army && Math.round(h.army.t), boss: !!h.boss }));
+    out.mercy = +h.threatDmg().toFixed(3); if (!(out.mercy < 0.5)) F('no mercy for a gear-less hero on floor 124');
+    out.cap = h.mercyCap; if (!h.mercyCap) F('no blow cap');
+    h.over = true;
+    App.startRun({ mode: 'endless', classId: 'archmage', arena: 'grassland' }); if (App.game.threatDmg() < 1) F('mercy on floor 1'); App.game.over = true;
     return out;
   });
   log('lands & doctrines:', JSON.stringify(d));

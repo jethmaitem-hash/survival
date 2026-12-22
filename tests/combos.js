@@ -5,7 +5,7 @@ module.exports = { device: 'iPhone 13', async run(pg, shot, log) {
     App.startRun({ mode: 'endless', classId: 'warrior', arena: 'grassland' }); const g = App.game, p = g.player;
     g.updateWaves = () => {}; g.enemies = [];
     const fired = []; const cf = g.comboFire.bind(g); g.comboFire = (a) => { fired.push(a); cf(a); };
-    const tick = (n) => { for (let i = 0; i < n; i++) { g.addBuff('invuln', 5); if (UI.cur) UI.closeModals(); g.paused = false; g.update(1 / 60); } };
+    const tick = (n) => { for (let i = 0; i < n; i++) { g.addBuff('invuln', 5, null, { invuln: true }); if (UI.cur) UI.closeModals(); g.paused = false; g.update(1 / 60); } };
     const foe = (x, y) => { const e = g.spawnEnemy('orc', x, y, { force: true }); e.hp = e.maxHp = 1e7; return e; };
     tick(30); foe(p.x + 60, p.y);
     const art = (name, fn) => { const n = fired.length; fn(); if (!fired.slice(n).includes(name)) F(name); tick(130); };
