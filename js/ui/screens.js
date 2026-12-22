@@ -345,7 +345,7 @@ const UI = {
       <div class="char-top"><img src="${this.heroImg(id, true)}"><div>
         <h3>Survivor · Level ${d.level}</h3><div class="xpbar"><i style="width:${d.level >= MAX_LEVEL ? 100 : d.xp / need * 100}%"></i><span>${d.level >= MAX_LEVEL ? 'MAX' : fmt(d.xp) + ' / ' + fmt(need) + ' XP'}</span></div>
         <h4 style="color:${TIER_COLORS[C.tier]}">${esc(C.name)} — Rank ${rec.rank}/${MAX_RANK} <small>${rankTitle(rec.rank)} · +${(rec.rank - 1) * 3}% HP &amp; ATK</small></h4><div class="xpbar rank"><i style="width:${rankNeed ? rec.rxp / rankNeed * 100 : 100}%"></i><span>${rankNeed ? fmt(rec.rxp) + ' / ' + fmt(rankNeed) + ' class XP' : 'MAX RANK'}</span></div>
-        <p class="pass"><b>${esc(C.passive.name)}:</b> ${esc(C.passive.desc)}</p>
+        <p class="pass"><b>${esc(C.passive.name)}:</b> ${esc(C.passive.desc)}</p>${(() => { const SP = specialtyOf(id); return SP ? `<p class="pass"><b>Specialty · ${esc(SP.name)}:</b> ${esc(SP.desc)}</p>` : ''; })()}
       </div></div>
       <section><h3>Attributes <small>(permanent, before run upgrades)</small></h3><div class="stat-grid">${rows.map((r) => `<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')}</div></section>
       <section><h3>Records</h3><div class="stat-grid">
@@ -406,7 +406,7 @@ const UI = {
       <p>${esc(K.desc)}</p><p class="stats">${statLine}${K.tier > 1 ? ` · ×${TIER_MULT[K.tier]} base HP & Attack` : ''}</p></div></div>
       <div class="abil-list">
         <div>${this.icon('cw:' + id, TIER_COLORS[K.tier])}<div><b>Attack — ${esc(K.attack.name)}</b><small>${K.attack.kind === 'melee' ? 'Melee arc' : 'Projectile'} · mastery: ${esc(K.attack.mastery)}</small></div></div>
-        <div>${this.icon('trophy', '#ffd84a')}<div><b>Passive — ${esc(K.passive.name)}</b><small>${esc(K.passive.desc)}</small></div></div>
+        <div>${this.icon('trophy', '#ffd84a')}<div><b>Passive — ${esc(K.passive.name)}</b><small>${esc(K.passive.desc)}</small></div></div>${(() => { const SP = specialtyOf(id); return SP ? `<div>${this.icon('crown', '#ffd84a')}<div><b>Specialty — ${esc(SP.name)}</b><small>${esc(SP.desc)}</small></div></div>` : ''; })()}
         <div>${this.icon('ability', Ab.color)}<div><b>[E] ${esc(Ab.name)}</b> <i>${Ab.cd}s</i><small>${esc(Ab.desc)}</small></div></div>
         <div>${this.icon('ult', Ul.color)}<div><b>[Q] ${esc(Ul.name)}</b> <i>Ultimate</i><small>${esc(Ul.desc)}</small></div></div>
       </div>`;
@@ -705,7 +705,8 @@ const UI = {
       const spec = BRANCH_CARDS.filter((c) => c.arch === arch && c.path === pid).map((c) => `<p><b>${esc(c.name)}</b> <small>${esc(CLASSES[c.branch].name)}</small> ${esc(c.text)}</p>`).join('');
       const uq = UNIQUE_IDS.filter((u) => UNIQUES[u].arch === arch && UNIQUES[u].path === pid).map((u) => `<p><b>${esc(UNIQUES[u].name)}</b> ${esc(UNIQUES[u].desc)}</p>`).join('');
       const st = EQ_SETS[setFor(arch, pid)];
-      return `<div class="kitpath" style="--pc:${P.color}"><h4>${esc(P.name)}</h4><p class="hint">${esc(P.desc)}</p>
+      const EL = PATH_ELEMENT[arch][pid] && ELEMENT_INFO[PATH_ELEMENT[arch][pid]];
+      return `<div class="kitpath" style="--pc:${P.color}"><h4>${EL ? EL.icon + ' ' : ''}${esc(P.name)}</h4><p class="hint">${esc(P.desc)}</p>${EL ? `<p class="attune">School of <b>${EL.name}</b>: 3+ ranks here and your attacks ${EL.fx}.</p>` : ''}
         <h5 class="sec">In-run upgrades</h5>${tiers}${spec ? `<h5>Specializations</h5>${spec}` : ''}
         <h5 class="sec">Skill tree</h5>${SKILL_PATHS[arch][pid].map((n) => `<p>${esc(n[0])}</p>`).join('')}<p class="hint">+ the ♛ capstone of each class whose passive belongs here</p>
         <h5 class="sec">Gear</h5>${uq}${st ? `<p><b>${esc(st.name)} set</b> 2: ${esc(st.b2.desc)} · 4: ${esc(st.b4.desc)}</p>` : ''}</div>`;
@@ -713,7 +714,16 @@ const UI = {
     const tabs = lines.length < 2 ? '' : `<div class="seg tabs">${lines.map((a) => `<button class="${a === arch ? 'sel' : ''}" data-act="kit" data-arg="${a}">${esc(CLASSES[a].name)} line</button>`).join('')}</div>`;
     this.screen('kit', 'Path Guide', `${tabs}
       <p class="hint">${esc(Save.data.hero ? Save.data.hero.name : 'Your hero')} follows the <b>${esc(CLASSES[arch].name)} line</b>. Its three paths shape your <b>in-run upgrades</b>, your <b>skill tree</b> and your <b>gear</b>.</p>
+      ${this.specialtyHtml(arch)}
       <div class="kitgrid">${cols}</div>`);
+  },
+  // the branch identities of a class line (Advanced classes and everything that descends from them)
+  specialtyHtml(arch) {
+    const rows = Object.entries(SPECIALTIES).filter(([k]) => CLASSES[k].arch === arch).map(([k, S]) => {
+      const P = S.path ? CLASS_PATHS[arch][S.path] : null, EL = S.el && ELEMENT_INFO[S.el];
+      return `<div class="spec-row" style="--pc:${P ? P.color : '#ffd060'}"><b>${esc(CLASSES[k].name)} → ${esc(S.name)}</b> ${EL ? EL.icon : ''}<small>${esc(S.desc)}${P ? ` Favours the ${esc(P.name)} path.` : ''}</small></div>`;
+    }).join('');
+    return rows ? `<section class="specs"><h4>Specialties</h4><p class="hint">Your Advanced class picks your specialty: a signature bonus, a default element, and its school's upgrades show up more often.</p>${rows}</section>` : '';
   },
   setHtml(sid) {
     const S = EQ_SETS[sid], n = setPieces(Save.data.equipment.slots, sid);

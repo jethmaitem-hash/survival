@@ -58,6 +58,25 @@ Object.assign(Game.prototype, {
       this.after(0.4, () => this.notify(`${P.name} ${t === 2 ? 'Techniques' : 'Keystones'} unlocked (Tier ${ROMAN[t]})`, P.color, t === 3 ? 'crown' : 'star'));
     }
   },
+  // SCHOOL ATTUNEMENT: the path with the most ranks (3+) gives your attacks its element
+  attunedPath() {
+    const p = this.player; let best = null, bn = 2;
+    for (const path of PATH_IDS) { if (!PATH_ELEMENT[p.cls.arch][path]) continue; const n = this.pathRanks(path, 1) + this.pathRanks(path, 2) * 2 + this.pathRanks(path, 3) * 3; if (n > bn) { bn = n; best = path; } }
+    return best;
+  },
+  updateAttunement() {
+    const p = this.player, path = this.attunedPath(), el = path ? PATH_ELEMENT[p.cls.arch][path] : null;
+    if (el === p.attuned) return;
+    p.attuned = el;
+    if (el) { const I = ELEMENT_INFO[el], P = CLASS_PATHS[p.cls.arch][path]; this.after(0.6, () => this.notify(`${I.icon} Attuned to ${I.name}: your attacks ${I.fx}`, P.color, 'star')); }
+  },
+  // element an attack carries: classes with a true element keep it; generic attacks take the attunement, then the specialty
+  attackElement(A) {
+    const p = this.player, base = A.el || 'physical';
+    if (base !== 'physical' && base !== 'arcane') return base;
+    if (p.attuned) return p.attuned;
+    const sp = p.specialty; return (sp && sp.el) || base;
+  },
   rollUpRarity(minR) {
     // rarer cards are rarer: luck shifts the odds a little, never makes epics the norm
     const luck = Math.min(1, this.player.stats.rareDrop);
@@ -95,6 +114,7 @@ Object.assign(Game.prototype, {
       }
       let w = c.tier === 1 ? (c.spoils ? 2.5 : 6) : c.tier === 2 ? 11 : c.tier === 3 ? 16 : 10;
       if (c.key && recipes.has(c.key)) w *= 2.3;
+      if (p.specialty && p.specialty.path === c.path) w *= 1.5; // the specialty's school comes up more often
       const rarity = c.tier === 1 ? this.rollUpRarity(minR) : c.tier === 3 ? 'legendary' : 'epic';
       pool.push({ w, c: { type: 'card', id: c.id, rarity } });
     }
@@ -148,7 +168,7 @@ Object.assign(Game.prototype, {
         this.recomputeStats();
         if (C.heal) this.healPlayer(p.stats.maxHp * 0.15, true);
         if (C.stat === 'shieldPct' || (C.mods && C.mods.shieldPct)) p.shield = Math.max(p.shield, p.stats.maxShield);
-        this.checkTierUnlocks();
+        this.checkTierUnlocks(); this.updateAttunement();
         break;
       }
       case 'weapon': this.addArmoryWeapon(c.id, c.rarity); break;

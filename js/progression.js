@@ -103,6 +103,8 @@ const Prog = {
     const addF = (o) => { if (o) for (const k in o) { const v = o[k]; if (typeof v === 'number') flags[k] = (flags[k] || 0) + v; else flags[k] = v; } };
     add(C.stats);
     if (C.passive) { add(C.passive.mods); addF(C.passive.flags); }
+    const SP = typeof specialtyOf === 'function' ? specialtyOf(classId) : null; // the branch's signature bonus
+    if (SP) { add(SP.mods); addF(SP.flags); }
     // skill trees of the full lineage stack
     for (const cid of this.lineage(classId)) {
       const t = getSkillTree(cid), rec = d.classes[cid] || { skills: {} }; // never create records for locked classes

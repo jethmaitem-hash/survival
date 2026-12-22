@@ -15,6 +15,7 @@ Object.assign(Game.prototype, {
       dashCritN: 0, dead: false, deathT: 0, shield: 0, shieldDelay: 0, warmonger: 0, flow: 0, flowT: 0, slowT: 0, slowAmt: 0,
       dots: { burn: { dps: 0, t: 0 }, poison: { dps: 0, t: 0 } }, trail: [], spinT: 0, spin: null, auraBuff: null, revives: perm.flags.revive || 0, reviveCap: perm.flags.revive || 0, combo: 0, comboT: 0,
     };
+    p.specialty = specialtyOf(this.classId); p.attuned = null;
     this.recomputeStats(true);
     p.hp = p.stats.maxHp;
     if (p.flags.startShield) p.shield = p.stats.maxHp * p.flags.startShield;
@@ -24,6 +25,7 @@ Object.assign(Game.prototype, {
   refreshPermanent() {
     const p = this.player;
     p.perm = Prog.permanentMods(this.classId); this.applyRunFlags();
+    p.specialty = specialtyOf(this.classId); if (this.updateAttunement) this.updateAttunement();
     this.grantRevives();
     this.recomputeStats();
   },

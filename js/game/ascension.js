@@ -49,6 +49,9 @@ Object.assign(Game.prototype, {
     p.perm = Prog.permanentMods(childId);
     this.applyRunFlags(); // permanent flags of the new class + this run's card mechanics
     this.checkTierUnlocks && this.checkTierUnlocks();
+    const hadSp = p.specialty; p.specialty = specialtyOf(childId);
+    if (p.specialty && (!hadSp || hadSp.id !== p.specialty.id)) this.after(1.2, () => this.notify(`Specialty: ${p.specialty.name}. ${p.specialty.desc}`, CLASS_PATHS[C.arch][p.specialty.path || 'com'].color, 'crown'));
+    this.updateAttunement();
     this.grantRevives();
     // swap permanent companions for the new class's
     for (const a of this.allies) if (a.companion) a.dead = true;

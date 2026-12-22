@@ -15,6 +15,7 @@ Object.assign(Game.prototype, {
     if (s.execute && e.hp < e.maxHp * 0.3) d *= 1 + s.execute;
     if ((e.boss || e.elite) && p.flags.eliteBonus) d *= 1 + p.flags.eliteBonus;
     if (e.markT > 0) d *= 1 + e.markAmp;
+    if (p.flags.shatter) { if (e.frozenT > 0) d *= 1 + p.flags.shatter; else if (e.slowT > 0) d *= 1 + p.flags.shatter * 0.5; }
     if (o.far) d *= o.far;
     let crit = false;
     if (!o.noCrit) {
@@ -53,11 +54,15 @@ Object.assign(Game.prototype, {
     let el = o.el;
     if (el === 'cycle') el = CYCLE_ELS[(this._cycle = ((this._cycle || 0) + 1) % 3)];
     if (!o.dot) {
-      if (el === 'fire' || chance(s.burnCh)) this.applyBurn(e, s.atk * 0.4 * (o.burnMul || 1));
+      if (el === 'fire' || chance(s.burnCh)) this.applyBurn(e, s.atk * 0.4 * (o.burnMul || 1) * (1 + (p.flags.burnMul || 0)));
       if (el === 'ice' || chance(s.freezeCh)) { e.slowT = 2; e.slowAmt = 0.5; if (chance(s.freezeCh) || (o.freeze)) e.frozenT = Math.max(e.frozenT || 0, o.freeze || 1); }
       if (el === 'poison' || chance(s.poisonCh)) { e.poison.dps = Math.max(e.poison.dps, s.atk * 0.5); e.poison.t = 4; }
-      if (el === 'lightning' && !o.chained && chance(0.35)) this.chainLightning(e, d * 0.5, 2, 160, [e.id]);
-      if (p.flags.chainOnHit && !o.chained && chance(p.flags.chainOnHit)) this.chainLightning(e, s.atk * 1.5, 3, 180, [e.id]);
+      const cb = p.flags.chainBonus || 0;
+      if (el === 'lightning' && !o.chained && chance(0.35 + cb * 0.1)) this.chainLightning(e, d * 0.5, 2 + cb, 160, [e.id]);
+      if (p.flags.chainOnHit && !o.chained && chance(p.flags.chainOnHit)) this.chainLightning(e, s.atk * 1.5, 3 + cb, 180, [e.id]);
+      if (el === 'holy' && chance(0.08)) this.healPlayer(s.maxHp * 0.01, true);
+      if (el === 'blood') this.healPlayer(Math.min(d * 0.02, s.maxHp * 0.02), true);
+      if (el === 'shadow') { e.markT = Math.max(e.markT || 0, 2.5); e.markAmp = Math.max(e.markAmp || 0, 0.1); }
       if (o.chain && !o.chained) this.chainLightning(e, d * 0.6, o.chain, 180, [e.id]);
       if (crit && p.flags.critBleed) { e.poison.dps = Math.max(e.poison.dps, d * 0.25); e.poison.t = 3; e.bleed = true; }
       if (p.flags.holyHeal && chance(p.flags.holyHeal)) this.healPlayer(s.maxHp * 0.02);
@@ -130,6 +135,10 @@ Object.assign(Game.prototype, {
     AudioSys.play(e.type.startsWith('slime') ? 'splat' : 'kill');
     // special death behaviours
     if (e.def.split && !e.summoned) { const n = e.evo ? 3 : 2; for (let i = 0; i < n; i++) { const c = this.spawnEnemy(e.def.split, e.x + rand(-12, 12), e.y + rand(-12, 12), { summoned: true, evo: e.evo }); if (c) { c.kx = rand(-200, 200); c.ky = rand(-200, 200); } } }
+    if (p.flags.burnSpread && e.burn && e.burn.t > 0 && e.burn.dps > 0 && !e.spreadDone) {
+      e.spreadDone = true; let n = p.flags.burnSpread;
+      for (const o2 of this.enemies) { if (n <= 0) break; if (o2.dead || o2 === e || dist2(o2.x, o2.y, e.x, e.y) > 150 * 150) continue; this.applyBurn(o2, e.burn.dps); this.addArc(e.x, e.y - 10, o2.x, o2.y - 10, '#ff8030'); n--; }
+    }
     if (e.markT > 0 && e.markExplode) this.explode(e.x, e.y, 80, e.markExplode, '#ff3060', { raw: true, noCrit: true });
     if (e.mods && e.mods.includes('toxic')) this.addZone({ x: e.x, y: e.y, r: 70, dur: 4, dmg: e.dmg * 0.4, el: 'poison', owner: 'e', color: '#70e040', kind: 'poison' });
     if (this.diffFlags.volatile && !e.boss && chance(0.3)) this.addTelegraph({ kind: 'circle', x: e.x, y: e.y, r: 55, delay: 0.7, color: '#ff8040', fire: () => { this.fx.explosion(e.x, e.y, 55, '#ff8040'); if (dist2(e.x, e.y, p.x, p.y) < 55 * 55 + 200) this.hurtPlayer(e.dmg * 0.6, 'fire'); } });

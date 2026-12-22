@@ -24,26 +24,60 @@ const CARD_TIER_NAMES = ['', 'Tier I · Basic', 'Tier II · Technique', 'Tier II
 const CLASS_PATHS = {
   warrior: {
     off: { name: 'Steel', color: '#ff7a5a', icon: 'atk', desc: 'Sword damage and Heavy Strike shockwaves.' },
-    def: { name: 'Bulwark', color: '#5aa0ff', icon: 'armor', desc: 'Armor, blocking and Shield Charge.' },
-    com: { name: 'Fury', color: '#ff4060', icon: 'lifesteal', desc: 'Rage, life steal and Whirlwind.' },
+    def: { name: 'Bulwark', color: '#5aa0ff', icon: 'armor', desc: 'Holy: armor, blocking, Shield Charge and strikes that mend you.' },
+    com: { name: 'Fury', color: '#ff4060', icon: 'lifesteal', desc: 'Blood: rage, life steal and Whirlwind.' },
   },
   archer: {
     off: { name: 'Marksman', color: '#ffd060', icon: 'crit', desc: 'Critical shots, pierce and long range.' },
-    def: { name: 'Wild', color: '#70e090', icon: 'speed', desc: 'Mobility, evasion and the hunt.' },
+    def: { name: 'Wild', color: '#70e090', icon: 'speed', desc: 'Venom: mobility, evasion and poisoned arrows.' },
     com: { name: 'Volley', color: '#60c0ff', icon: 'proj', desc: 'Attack speed, multishot and arrow rains.' },
   },
   mage: {
-    off: { name: 'Arcane', color: '#b070ff', icon: 'expl', desc: 'Spell power, blasts and Arcane Echo.' },
-    def: { name: 'Ether', color: '#60d0ff', icon: 'cdr', desc: 'Cooldowns, ultimate charge and mana shields.' },
-    com: { name: 'Elements', color: '#ff8040', icon: 'burn', desc: 'Burn, freeze, chain and storm.' },
+    off: { name: 'Pyromancy', color: '#ff7030', icon: 'burn', desc: 'Fire: spell power, blasts and spreading burns.' },
+    def: { name: 'Cryomancy', color: '#70d8ff', icon: 'freeze', desc: 'Frost: freezes, shatters, shields and control.' },
+    com: { name: 'Storm', color: '#ffe040', icon: 'crit', desc: 'Lightning: cast speed, chains and strikes.' },
   },
   assassin: {
     off: { name: 'Lethality', color: '#ff5060', icon: 'critDmg', desc: 'Crits, executions and Death Mark.' },
-    def: { name: 'Shadow', color: '#a070ff', icon: 'dodge', desc: 'Dodge, dashes and backstabs.' },
-    com: { name: 'Venom', color: '#70e040', icon: 'poison', desc: 'Poison, bleeding and blade flurries.' },
+    def: { name: 'Shadow', color: '#a070ff', icon: 'dodge', desc: 'Shadow: dodge, dashes and marks that make foes take more damage.' },
+    com: { name: 'Venom', color: '#70e040', icon: 'poison', desc: 'Venom: poison, bleeding and blade flurries.' },
   },
 };
 const PATH_IDS = ['off', 'def', 'com'];
+// SCHOOLS: each path carries an element. Put 3+ ranks into a path during a run (the most-ranked path
+// wins) and your attacks become ATTUNED: they take that element's colour and on-hit effect.
+// fire: burns · ice: chills and freezes · lightning: chains · poison: venom · holy: heals you · blood: life steal · shadow: marks (+damage taken)
+const PATH_ELEMENT = {
+  warrior: { off: null, def: 'holy', com: 'blood' },
+  archer: { off: null, def: 'poison', com: null },
+  mage: { off: 'fire', def: 'ice', com: 'lightning' },
+  assassin: { off: null, def: 'shadow', com: 'poison' },
+};
+const ELEMENT_INFO = {
+  fire: { name: 'Fire', icon: '🔥', fx: 'burns' }, ice: { name: 'Frost', icon: '❄', fx: 'chills and freezes' }, lightning: { name: 'Lightning', icon: '⚡', fx: 'chains to nearby foes' },
+  poison: { name: 'Venom', icon: '🌿', fx: 'poisons' }, holy: { name: 'Holy', icon: '✨', fx: 'sometimes heals you' }, blood: { name: 'Blood', icon: '🩸', fx: 'heals you for part of the damage' }, shadow: { name: 'Shadow', icon: '🌑', fx: 'marks foes to take more damage' },
+};
+// SPECIALTIES: every Advanced branch (and all classes that descend from it) has a named identity:
+// a favoured school (its cards show up more often), a signature bonus, and a default element.
+const SPECIALTIES = {
+  knight: { name: 'Holy Guardian', path: 'def', el: 'holy', desc: 'Blocks, shields and holy strikes that mend you.', mods: { shieldPct: 0.1 }, flags: { holyHeal: 0.03 } },
+  berserker: { name: 'Bloodlust', path: 'com', el: 'blood', desc: 'Rage and life steal: stronger the closer to death.', mods: { lifesteal: 0.02, rage: 0.1 } },
+  ranger: { name: 'Precision', path: 'off', el: null, desc: 'Long-range crits and piercing shots.', mods: { crit: 0.04 }, flags: { farBonus: 0.15 } },
+  beastmaster: { name: 'Wild Hunt', path: 'def', el: 'poison', desc: 'Companions and venomous arrows.', mods: { summonDmg: 0.15, poisonCh: 0.06 } },
+  elementalist: { name: 'Elemental Mastery', path: null, el: null, desc: 'Fire, frost and lightning in turn: masters every school.', mods: { burnCh: 0.05, freezeCh: 0.04 }, flags: { chainOnHit: 0.05 } },
+  necromancer: { name: 'Death Magic', path: 'def', el: 'shadow', desc: 'Raised dead, frost and shadow.', mods: { summonDmg: 0.15 }, flags: { summonOnKill: 0.03 } },
+  shadowblade: { name: 'Shadow Arts', path: 'def', el: 'shadow', desc: 'Shadow-marked foes, crits that bleed.', mods: { critDmg: 0.2 }, flags: { critBleed: true } },
+  ninja: { name: 'Venom Arts', path: 'com', el: 'poison', desc: 'Poisoned shuriken and evasion.', mods: { poisonCh: 0.1, dodge: 0.03 } },
+};
+// the lineage you actually climbed decides; otherwise the class's own line (first parent, then any parent of its own line)
+function specialtyOf(classId) {
+  let k = Prog.lineage(classId).find((c) => SPECIALTIES[c]);
+  if (!k) {
+    const arch = CLASSES[classId].arch, seen = new Set(), q = [classId];
+    while (q.length && !k) { const c = q.shift(); if (seen.has(c)) continue; seen.add(c); if (SPECIALTIES[c] && CLASSES[c].arch === arch) k = c; else q.push(...CLASSES[c].parents); }
+  }
+  return k ? { id: k, ...SPECIALTIES[k] } : null;
+}
 
 // --- card helpers -----------------------------------------------------
 // t1(id, path, name, icon, stat, val, max, label, opts)
@@ -106,30 +140,30 @@ const RUN_CARDS = {
     t3('a_storm', 'com', 'Arrow Storm', 'crown', '+2 arrows per shot · +15% attack speed', { mods: { projCount: 2, atkSpd: 0.15 } }),
   ],
   mage: [
-    // Arcane
+    // Pyromancy (fire)
     t1('m_power', 'off', 'Spell Power', 'atk', 'atkPct', 0.18, 8, 'Spell damage', { key: 'dmg', lb: true }),
-    t1('m_over', 'off', 'Overcharge', 'critDmg', 'critDmg', 0.25, 6, 'Critical damage', { key: 'critdmg' }),
     t1('m_volatile', 'off', 'Volatile Magic', 'expl', 'explDmg', 0.25, 6, 'Blast damage', { key: 'expldmg', lb: true }),
     t1('m_wide', 'off', 'Wide Blast', 'explRad', 'explRad', 0.2, 5, 'Blast radius', { key: 'explrad', extra: { area: 0.04 } }),
-    t2('m_echo', 'off', 'Arcane Echo', 'expl', 1, 'Every 4th spell echoes · +10% spell damage', { flagsMin: { echoEvery: 4 }, mods: { atkPct: 0.1 } }),
-    t2('m_quick', 'off', 'Quick Cast', 'atkSpd', 3, '+12% casting speed', { mods: { atkSpd: 0.12 }, key: 'atkspd' }),
-    t3('m_astral', 'off', 'Astral Resonance', 'crown', 'Every 3rd spell echoes · +30% blast radius', { flagsMin: { echoEvery: 3 }, mods: { explRad: 0.3 } }),
-    // Ether
-    t1('m_focus', 'def', 'Focus', 'cdr', 'abilityCdr', 0.07, 5, 'Ability cooldown reduction'),
-    t1('m_flow', 'def', 'Mana Flow', 'ult', 'ultCharge', 0.18, 5, 'Ultimate charge rate'),
+    t1('m_ignite', 'off', 'Ignite', 'burn', 'burnCh', 0.08, 5, 'Burn chance'),
+    t2('m_combust', 'off', 'Combustion', 'burn', 2, 'Burning foes spread their flames to 2 neighbours when they die · +25% burn damage', { flagsAdd: { burnSpread: 2, burnMul: 0.25 } }),
+    t2('m_echo', 'off', 'Living Flame', 'expl', 1, 'Every 4th spell echoes · +10% spell damage', { flagsMin: { echoEvery: 4 }, mods: { atkPct: 0.1 } }),
+    t3('m_inferno', 'off', 'Inferno', 'crown', 'Burns deal double damage and spread to 3 more foes · +25% blast damage', { flagsAdd: { burnMul: 1, burnSpread: 3 }, mods: { explDmg: 0.25 } }),
+    // Cryomancy (frost)
+    t1('m_frost', 'def', 'Frostbite', 'freeze', 'freezeCh', 0.05, 5, 'Freeze chance'),
     t1('m_shield', 'def', 'Mana Shield', 'shield', 'shieldPct', 0.18, 5, 'Shield (of max HP)'),
+    t1('m_focus', 'def', 'Focus', 'cdr', 'abilityCdr', 0.07, 5, 'Ability cooldown reduction'),
     t1('m_vital', 'def', 'Arcane Vitality', 'hp', 'hpPct', 0.18, 6, 'Maximum HP', { key: 'maxhp', heal: true, lb: true }),
-    t2('m_empower', 'def', 'Empowered Spells', 'ability', 3, 'Active ability: +30% damage · +10% area', { mods: { abilityDmg: 0.3, abilityArea: 0.1 } }),
-    t2('m_cata', 'def', 'Cataclysm', 'ult', 3, 'Ultimate: +35% damage · +12% area', { mods: { ultDmg: 0.35, ultArea: 0.12 } }),
-    t3('m_time', 'def', 'Time Warp', 'crown', '-20% ability cooldown · +30% ultimate charge · +30% shield', { mods: { abilityCdr: 0.2, ultCharge: 0.3, shieldPct: 0.3 } }),
-    // Elements
-    t1('m_ignite', 'com', 'Ignite', 'burn', 'burnCh', 0.08, 5, 'Burn chance'),
-    t1('m_frost', 'com', 'Frostbite', 'freeze', 'freezeCh', 0.05, 5, 'Freeze chance'),
-    t1('m_ward', 'com', 'Elemental Ward', 'resist', 'resist', 0.12, 4, 'Elemental resistance'),
+    t2('m_shatter', 'def', 'Shatter', 'freeze', 2, 'Chilled foes take +15% damage, frozen foes +30%', { flagsAdd: { shatter: 0.3 } }),
+    t2('m_glacial', 'def', 'Glacial Armor', 'shield', 2, '+6% damage reduction · +15% shield · active ability +20% damage', { mods: { dr: 0.06, shieldPct: 0.15, abilityDmg: 0.2 } }),
+    t3('m_zero', 'def', 'Absolute Zero', 'crown', '+10% freeze chance · shatter +40% · +30% ultimate charge', { flagsAdd: { shatter: 0.4 }, mods: { freezeCh: 0.1, ultCharge: 0.3 } }),
+    // Storm (lightning)
+    t1('m_quickc', 'com', 'Quick Cast', 'atkSpd', 'atkSpd', 0.1, 6, 'Casting speed', { key: 'atkspd', lb: true }),
+    t1('m_over', 'com', 'Overcharge', 'critDmg', 'critDmg', 0.25, 6, 'Critical damage', { key: 'critdmg' }),
+    t1('m_flow', 'com', 'Mana Flow', 'ult', 'ultCharge', 0.18, 5, 'Ultimate charge rate'),
     t1('m_reach', 'com', 'Arcane Reach', 'area', 'area', 0.08, 4, 'Spell area'),
-    t2('m_chain', 'com', 'Chain Lightning', 'expl', 2, '8% chance on hit to chain lightning', { flagsAdd: { chainOnHit: 0.08 } }),
-    t2('m_storm', 'com', 'Storm Touch', 'ult', 2, '5% chance on attack hit to call a lightning strike', { flagsAdd: { strikeChance: 0.05 } }),
-    t3('m_prime', 'com', 'Primal Storm', 'crown', '+15% chain lightning · +8% lightning strikes · +10% burn chance', { flagsAdd: { chainOnHit: 0.15, strikeChance: 0.08 }, mods: { burnCh: 0.1 } }),
+    t2('m_chain', 'com', 'Chain Lightning', 'crit', 2, '10% chance on hit to chain lightning', { flagsAdd: { chainOnHit: 0.1 } }),
+    t2('m_storm', 'com', 'Storm Touch', 'ult', 2, '6% chance on hit to call a lightning strike · ultimate +20% damage', { flagsAdd: { strikeChance: 0.06 }, mods: { ultDmg: 0.2 } }),
+    t3('m_overload', 'com', 'Overload', 'crown', 'Lightning chains to 2 more foes and arcs far more often · +8% lightning strikes', { flagsAdd: { chainBonus: 2, strikeChance: 0.08 } }),
   ],
   assassin: [
     // Lethality
@@ -223,9 +257,9 @@ const SKILL_PATHS = {
     com: [['Quick Draw', 'atkSpd', 0.05, 5, 'atkSpd'], ['Adrenaline', 'lifesteal', 0.008, 5, 'lifesteal'], ['Mercy Shot', 'execute', 0.08, 3, 'execute'], ['Split Arrow', 'projCount', 1, 1, 'proj']],
   },
   mage: {
-    off: [['Spell Power', 'atkPct', 0.05, 5, 'atk'], ['Overload', 'critDmg', 0.1, 5, 'critDmg'], ['Volatile Magic', 'explDmg', 0.08, 5, 'expl'], ['Wide Blast', 'explRad', 0.08, 3, 'explRad']],
-    def: [['Arcane Vitality', 'hpPct', 0.06, 5, 'hp'], ['Mana Shield', 'shieldPct', 0.05, 5, 'shield'], ['Warding', 'resist', 0.04, 5, 'resist'], ['Spell Flow', 'cdr', 0.04, 3, 'cdr']],
-    com: [['Ignition', 'burnCh', 0.03, 5, 'burn'], ['Frost Touch', 'freezeCh', 0.025, 5, 'freeze'], ['Widen Spells', 'area', 0.05, 5, 'area'], ['Siphon Mana', 'lifesteal', 0.008, 3, 'lifesteal']],
+    off: [['Spell Power', 'atkPct', 0.05, 5, 'atk'], ['Ignition', 'burnCh', 0.03, 5, 'burn'], ['Volatile Magic', 'explDmg', 0.08, 5, 'expl'], ['Wide Blast', 'explRad', 0.08, 3, 'explRad']],
+    def: [['Arcane Vitality', 'hpPct', 0.06, 5, 'hp'], ['Frost Touch', 'freezeCh', 0.025, 5, 'freeze'], ['Mana Shield', 'shieldPct', 0.05, 5, 'shield'], ['Spell Flow', 'cdr', 0.04, 3, 'cdr']],
+    com: [['Quickened Mind', 'atkSpd', 0.04, 5, 'atkSpd'], ['Overload', 'critDmg', 0.1, 5, 'critDmg'], ['Widen Spells', 'area', 0.05, 5, 'area'], ['Siphon Mana', 'lifesteal', 0.008, 3, 'lifesteal']],
   },
   assassin: {
     off: [['Blade Mastery', 'atkPct', 0.05, 5, 'atk'], ['Precision', 'crit', 0.02, 5, 'crit'], ['Lethality', 'critDmg', 0.12, 5, 'critDmg'], ['Assassinate', 'execute', 0.08, 3, 'execute']],

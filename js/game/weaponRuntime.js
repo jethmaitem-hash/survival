@@ -15,7 +15,7 @@ const GLOW_SPRITES = new Set(['orb', 'skull', 'star', 'feather', 'bolt']);
 Object.assign(Game.prototype, {
   // ---------------- class primary attack ----------------
   playerAttack() {
-    const p = this.player, A = p.attack, s = p.stats;
+    const p = this.player, A = p.attack, s = p.stats, AEL = this.attackElement(A);
     const mastery = 1 + 0.04 * (Prog.masteryLevel(A.mastery) - 1);
     const base = s.atk * A.dmg * mastery;
     p.atkCd = A.cd / s.atkSpd; p.atkT = 0.25; p.attackCount++; p.animT = 0;
@@ -30,19 +30,19 @@ Object.assign(Game.prototype, {
         const ea = Math.atan2(e.y - e.r - oy, e.x - ox), d = dist(ox, oy, e.x, e.y - e.r);
         if (d > e.r + 22 && Math.abs(angDiff(ang, ea)) > A.arc / 2 + 0.15) continue;
         if (d > range + e.r) continue;
-        this.dealDamage(e, base * mult, { el: A.el, knock: (A.knock || 18) + (heavy ? 70 : 0), kAng: ea, src: A.mastery, direct: true, fromAttack: true, critBonus: A.crit });
+        this.dealDamage(e, base * mult, { el: AEL, knock: (A.knock || 18) + (heavy ? 70 : 0), kAng: ea, src: A.mastery, direct: true, fromAttack: true, critBonus: A.crit });
         hits++;
       }
       this.slashes.push({ x: ox + Math.cos(ang) * range * 0.35, y: oy + Math.sin(ang) * range * 0.35, ang, arc: A.arc, r: range * 0.8, color: heavy ? '#ffd060' : A.color, t: 0, dur: 0.18 });
       if (heavy) {
         // Heavy Strike shockwave scales with blast stats (Steel path)
         const sr = range * 0.9 * s.explRad;
-        this.damageArea(ox + Math.cos(ang) * range * 0.6, oy + Math.sin(ang) * range * 0.6, sr, base * 1.2 * s.explDmg, { knock: 60, noCrit: true, el: A.el });
+        this.damageArea(ox + Math.cos(ang) * range * 0.6, oy + Math.sin(ang) * range * 0.6, sr, base * 1.2 * s.explDmg, { knock: 60, noCrit: true, el: AEL });
         this.fx.ring(ox + Math.cos(ang) * range * 0.6, oy + Math.sin(ang) * range * 0.6, sr, '#ffd060', 0.35, 6); this.addShake(4); AudioSys.play('heavy');
         this.fx.text(p.x, p.y - 50, 'HEAVY STRIKE', '#ffd060', 12);
       } else AudioSys.play('swing');
       if (A.wave) {
-        this.spawnProj({ x: ox + Math.cos(ang) * 30, y: oy + Math.sin(ang) * 30, vx: Math.cos(ang) * 620, vy: Math.sin(ang) * 620, r: 26, dmg: base * 0.7, pierce: 99, life: 0.55, img: FxArt.shape('slash', A.color), size: 0.9, el: A.el, src: A.mastery, light: 80, ox, oy, fromAttack: false });
+        this.spawnProj({ x: ox + Math.cos(ang) * 30, y: oy + Math.sin(ang) * 30, vx: Math.cos(ang) * 620, vy: Math.sin(ang) * 620, r: 26, dmg: base * 0.7, pierce: 99, life: 0.55, img: FxArt.shape('slash', AEL !== A.el && EL_COLOR[AEL] ? EL_COLOR[AEL] : A.color), size: 0.9, el: AEL, src: A.mastery, light: 80, ox, oy, fromAttack: false });
       }
       if (hits && heavy) this.hitstop = 0.04;
     } else {
@@ -51,7 +51,7 @@ Object.assign(Game.prototype, {
       if (p.flags.pierceEvery && p.attackCount % p.flags.pierceEvery === 0) { pierce = 999; dmg *= 2; size = 1.6; this.fx.ring(ox, oy, 30, '#ffffff', 0.25, 3); }
       let echo = false; p.castCount++;
       if (p.flags.echoEvery && p.castCount % p.flags.echoEvery === 0) echo = true;
-      let el = A.el, color = A.color;
+      let el = AEL, color = AEL !== A.el ? EL_COLOR[AEL] : A.color;
       if (p.flags.elementCycle || el === 'cycle') { el = CYCLE_ELS[p.castCount % 3]; color = EL_COLOR[el]; }
       const spread = A.spread * (n > 1 ? 1 : 0);
       const img = projImg(A.sprite, color, A), glow = GLOW_SPRITES.has(A.sprite) ? FxArt.glow(color, 20) : null;

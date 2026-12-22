@@ -412,3 +412,9 @@ body.lefty #tb-right .tbtn.ult { right: auto; left: 8px; }
 body.lefty #joy { left: auto; right: 0; }
 body.lefty #joy-base { left: auto; right: calc(var(--sar) + 30px); }
 body.lefty .joy-hint { left: auto; right: calc(var(--sar) + 90px); transform: translateX(50%); }
+
+/* build 12: schools & specialties */
+.kitpath .attune { font-size: 12px; color: var(--pc); margin: 2px 0 6px; }
+.specs { margin: 8px 0 12px; }
+.spec-row { border-left: 3px solid var(--pc); padding: 4px 8px; margin: 4px 0; background: rgba(255,255,255,0.04); border-radius: 4px; }
+.spec-row small { display: block; opacity: 0.8; }
