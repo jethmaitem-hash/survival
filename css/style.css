@@ -455,3 +455,10 @@ body.lefty .joy-hint { left: auto; right: calc(var(--sar) + 90px); transform: tr
 .title-steps { text-align: left; color: #d8d0c4; line-height: 1.6; padding-left: 22px; margin: 0; }
 .title-ctrl { font-size: 12px; }
 .create .step { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; background: #ffd84a; color: #111; align-items: center; justify-content: center; font-size: 13px; margin-right: 6px; }
+
+/* build 12: hero talent tree */
+.rowkey { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; color: #8a90a0; margin: 4px 0 8px; }
+.rowkey .on { color: #ffd84a; }
+.snode { position: relative; }
+.snode .rowlock { position: absolute; top: 2px; right: 4px; font-size: 9px; font-style: normal; opacity: 0.9; }
+.snode.cap { border-color: #ffd84a !important; box-shadow: 0 0 10px rgba(255, 216, 74, .35); }

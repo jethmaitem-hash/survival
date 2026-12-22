@@ -28,11 +28,12 @@ const Prog = {
   addMastery(key, x) { const d = Save.data; d.mastery[key] = (d.mastery[key] || 0) + x; },
 
   // ---- skill tree operations ----
-  skillLevel(classId, node) { return (this.classRec(classId).skills[node] || 0); },
+  // ---- hero talent tree (one per hero; classId only picks the capstone / names) ----
+  skillLevel(classId, node) { return (Save.data.talents && Save.data.talents[node]) || 0; },
   canLearn(classId, nodeId) {
     const tree = getSkillTree(classId), n = tree.byId[nodeId], d = Save.data, lvl = this.skillLevel(classId, nodeId);
-    if (!d.unlockedClasses.includes(classId)) return { ok: false, why: 'Class locked' };
     if (lvl >= n.max) return { ok: false, why: 'Maxed' };
+    if (heroTierReached() < n.tierReq) return { ok: false, why: `Opens at class tier ${n.tierReq} (${TIER_NAMES[n.tierReq]})` };
     if (d.level < n.reqLevel) return { ok: false, why: `Requires character level ${n.reqLevel}` };
     if (n.req && this.skillLevel(classId, n.req.node) < n.req.lvl) return { ok: false, why: `Requires ${tree.byId[n.req.node].name} Lv${n.req.lvl}` };
     if (d.sp < n.cost) return { ok: false, why: `Need ${n.cost} skill point${n.cost > 1 ? 's' : ''}` };
@@ -41,13 +42,13 @@ const Prog = {
   learn(classId, nodeId) {
     const c = this.canLearn(classId, nodeId); if (!c.ok) return false;
     const n = getSkillTree(classId).byId[nodeId];
-    Save.data.sp -= n.cost; const r = this.classRec(classId); r.skills[nodeId] = (r.skills[nodeId] || 0) + 1; Save.save(); return true;
+    const T = Save.data.talents; Save.data.sp -= n.cost; T[nodeId] = (T[nodeId] || 0) + 1; Save.save(); return true;
   },
-  pointsSpent(classId) { const t = getSkillTree(classId); let s = 0; for (const [k, v] of Object.entries(this.classRec(classId).skills)) if (t.byId[k]) s += v * t.byId[k].cost; return s; },
-  respecCost(classId) { return Math.round(this.pointsSpent(classId) * 60 * CLASSES[classId].tier); },
+  pointsSpent(classId) { const t = getSkillTree(classId || Save.data.currentClass); let s = 0; for (const [k, v] of Object.entries(Save.data.talents || {})) if (t.byId[k]) s += v * t.byId[k].cost; return s; },
+  respecCost(classId) { return Math.round(this.pointsSpent(classId) * 15); }, // cheap: try builds freely
   respec(classId) {
     const cost = this.respecCost(classId), d = Save.data; if (d.coins < cost || cost <= 0) return false;
-    d.coins -= cost; d.sp += this.pointsSpent(classId); this.classRec(classId).skills = {}; Save.save(); return true;
+    d.coins -= cost; d.sp += this.pointsSpent(classId); d.talents = {}; Save.save(); return true;
   },
 
   // ---- evolution ----
@@ -57,8 +58,10 @@ const Prog = {
     const killNeed = isBossKill ? (C.tier >= 5 ? 3 : 1) : R.kills;
     const killName = isBossKill ? BOSSES[killType].name : ENEMIES[killType].name;
     const killCur = (pr.killsBy && pr.killsBy[killType]) || 0;
-    const skillNode = getSkillTree(parentId).byId[C.reqSkill];
-    const skillCur = this.skillLevel(parentId, C.reqSkill);
+    // the required talent sits in a row the parent class can already open (row <= parent tier)
+    const rs = C.reqSkill.slice(0, 3) + Math.min(+C.reqSkill.slice(3), C.tier - 1);
+    const skillNode = getSkillTree(parentId).byId[rs];
+    const skillCur = this.skillLevel(parentId, rs);
     const skillNeed = Math.min(R.skillLvl, skillNode.max);
     const list = [
       { label: `Character Level ${R.level}`, cur: d.level, need: R.level },
@@ -66,7 +69,7 @@ const Prog = {
     ];
     if (R.bosses) list.push({ label: `Defeat ${R.bosses} tower guardian${R.bosses > 1 ? 's' : ''} as ${CLASSES[parentId].name}`, cur: pr.bosses, need: R.bosses });
     list.push({ label: `Slay ${killNeed} ${killName}${killNeed > 1 && !isBossKill ? 's' : ''} as ${CLASSES[parentId].name}`, cur: killCur, need: killNeed });
-    list.push({ label: `Skill: ${skillNode.name} Lv${skillNeed} (${CLASSES[parentId].name})`, cur: skillCur, need: skillNeed });
+    list.push({ label: `Talent: ${skillNode.name} Lv${skillNeed}`, cur: skillCur, need: skillNeed });
     for (const [m, n] of Object.entries(R.mats)) list.push({ label: `${MAT_NAMES[m]} x${n}`, cur: d.mats[m] || 0, need: n, mat: m });
     list.push({ label: `${fmt(R.coins)} Coins`, cur: d.coins, need: R.coins, coins: true });
     if (R.special) list.push({ label: 'Achievement: Dragonbane (defeat the evolved dragon)', cur: d.stats.flags[R.special] ? 1 : 0, need: 1 });
@@ -104,10 +107,10 @@ const Prog = {
     if (C.passive) { add(C.passive.mods); addF(C.passive.flags); }
     const SP = typeof specialtyOf === 'function' ? specialtyOf(classId) : null; // the branch's signature bonus
     if (SP) { add(SP.mods); addF(SP.flags); }
-    // skill trees of the full lineage stack
-    for (const cid of this.lineage(classId)) {
-      const t = getSkillTree(cid), rec = d.classes[cid] || { skills: {} }; // never create records for locked classes
-      for (const [nid, lvl] of Object.entries(rec.skills)) {
+    // the hero's talent tree (one tree, seen through this class: the capstone follows its passive)
+    {
+      const t = getSkillTree(classId);
+      for (const [nid, lvl] of Object.entries(d.talents || {})) {
         const n = t.byId[nid]; if (!n || lvl <= 0) continue;
         if (n.stat) mods[n.stat] = (mods[n.stat] || 0) + n.val * lvl;
         else if (n.flagKind === 'min') mins[n.flag] = Math.min(mins[n.flag] || 99, n.val);

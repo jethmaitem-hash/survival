@@ -85,7 +85,10 @@ const UI = {
       <p class="hint title-ctrl">📱 Left thumb moves · skill buttons on the right &nbsp;·&nbsp; ⌨️ WASD / mouse · E, Q, Space</p>
       </div></div>`;
     this.root.classList.add('on'); document.body.classList.add('menu');
+    this.talentNotice();
   },
+  // one-time notice when old per-class skill trees were merged into the hero talent tree
+  talentNotice() { if (Save._talentRefund) { this.toast(`Skill trees are now one hero Talent Tree: ${Save._talentRefund} skill points refunded`, '#60d0ff'); Save._talentRefund = 0; } },
   showCreate(first) {
     const base = this.createBase || 'warrior';
     const ROLE = { warrior: ['Tank · Melee', 1, 'Shrugs off hits, cleaves crowds. Forgiving: the best first hero.'], archer: ['Ranged · Precision', 2, 'Fast attacks, crits and multishot. Keep your distance.'], mage: ['Caster · Area', 3, 'Huge area spells and the strongest ultimate, but fragile.'], assassin: ['Burst · Mobility', 3, 'Crits, dodges and dashes. High risk, high reward.'] };
@@ -116,11 +119,12 @@ const UI = {
         <small>Lv ${r.level} · CP ${fmt(cp)} · Best floor ${t.best || 0} · ${fmt(r.coins || 0)} coins</small></div>
         <div class="hs-btns">${main}${launch ? '' : `<button class="danger sm" data-act="deleteHero" data-arg="${h.id}">✕</button>`}</div></div>`;
     }).join('');
-    this.screen('heroes', launch ? 'Choose Your Hero' : 'Heroes', `<p class="hint">Each hero has its own class development, skill tree, equipment, armory, coins, story and tower floors.</p>${cards}
+    this.screen('heroes', launch ? 'Choose Your Hero' : 'Heroes', `<p class="hint">Each hero has its own class development, talent tree, equipment, armory, coins, story and tower floors.</p>${cards}
       ${list.length < MAX_HEROES ? `<button class="big" data-act="newHero">+ Create a new hero <small>${list.length}/${MAX_HEROES}</small></button>` : `<p class="hint">Hero slots full (${MAX_HEROES}).</p>`}
       ${launch ? '<button class="wide" data-act="go" data-arg="heroes">Manage heroes (delete)</button>' : ''}`, launch ? { backAct: 'title' } : {});
   },
   showMenu() {
+    setTimeout(() => this.talentNotice(), 400);
     if (!Save.data.hero) return this.showCreate(true);
     const d = Save.data, C = CLASSES[d.currentClass];
     const evoReady = Prog.anyEvolutionAvailable();
@@ -139,7 +143,7 @@ const UI = {
         <div class="hero-panel"><h3>${esc(d.hero.name)}'s development</h3>
         <div class="grid2">
           <button data-act="go" data-arg="classes" class="${evoReady ? 'notify' : ''}">${this.icon('skillpt', '#c060ff')}Class Development${evoReady ? '<i class="dot"></i>' : ''}</button>
-          <button data-act="go" data-arg="skills" class="${d.sp > 0 ? 'notify' : ''}">${this.icon('ability', '#60d0ff')}Skill Tree${d.sp > 0 ? `<i class="dot">${d.sp}</i>` : ''}</button>
+          <button data-act="go" data-arg="skills" class="${d.sp > 0 ? 'notify' : ''}">${this.icon('ability', '#60d0ff')}Talent Tree${d.sp > 0 ? `<i class="dot">${d.sp}</i>` : ''}</button>
           <button data-act="go" data-arg="equipment">${this.icon('slot:chest', '#8a9ab0')}Equipment <small>${d.equipment.inv.length} in bag</small></button>
           <button data-act="go" data-arg="armory">${this.icon('w:rifle', '#d4a63a')}Armory</button>
           <button data-act="go" data-arg="character">${this.icon('hp', '#ff7070')}Stats &amp; Records</button>
@@ -204,7 +208,7 @@ const UI = {
     learn(id) { if (Prog.learn(this.treeClass, id)) { AudioSys.play('buy'); this.closeModals(); this.showSkills(); this.showNode(id); } else AudioSys.play('deny'); },
     respec() {
       const c = Prog.respecCost(this.treeClass);
-      this.modal(`<h3>Reset skill tree?</h3><p>All ${Prog.pointsSpent(this.treeClass)} skill points spent in <b>${esc(CLASSES[this.treeClass].name)}</b> are refunded.</p><p>Cost: <b>${fmt(c)} coins</b></p>
+      this.modal(`<h3>Reset talents?</h3><p>All ${Prog.pointsSpent(this.treeClass)} skill points in your talent tree are refunded.</p><p>Cost: <b>${fmt(c)} coins</b></p>
         <div class="row"><button data-act="noop" data-close>Cancel</button><button class="gold ${Save.data.coins < c ? 'disabled' : ''}" data-act="doRespec" data-close>Reset</button></div>`);
     },
     doRespec() { if (Prog.respec(this.treeClass)) { AudioSys.play('buy'); this.toast('Skill points refunded'); this.showSkills(); } else AudioSys.play('deny'); },
@@ -457,7 +461,7 @@ const UI = {
   confirmEvolve(child, parent) {
     const K = CLASSES[child], R = EVO_REQ[K.tier];
     this.closeModals();
-    this.modal(`<h3>Evolve into ${esc(K.name)}?</h3><p>This consumes ${fmt(R.coins)} coins${Object.entries(R.mats).map(([m, n]) => `, ${n} ${MAT_NAMES[m]}`).join('')}. Your ${esc(CLASSES[parent].name)} stays unlocked, and its skill tree keeps powering the new class.</p>
+    this.modal(`<h3>Evolve into ${esc(K.name)}?</h3><p>This consumes ${fmt(R.coins)} coins${Object.entries(R.mats).map(([m, n]) => `, ${n} ${MAT_NAMES[m]}`).join('')}. Your ${esc(CLASSES[parent].name)} stays unlocked, and your talent tree carries over unchanged.</p>
       <div class="row"><button data-act="noop" data-close>Not yet</button><button class="gold" data-act="doEvolve" data-arg="${child}|${parent}">Evolve!</button></div>`);
   },
   evolutionCinematic(from, to) {
@@ -508,24 +512,23 @@ const UI = {
   // ===================================================================
   showSkills() {
     const d = Save.data;
-    const lin = Prog.lineage(d.currentClass);
-    if (!this.treeClass || !d.unlockedClasses.includes(this.treeClass)) this.treeClass = d.currentClass;
-    const id = this.treeClass, T = getSkillTree(id), K = CLASSES[id];
-    const choices = Array.from(new Set(lin.concat(d.unlockedClasses.filter((c) => c === id))));
-    const tabs = choices.map((c) => `<button class="${c === id ? 'sel' : ''}" data-act="treeOf" data-arg="${c}">${esc(CLASSES[c].name)}</button>`).join('');
+    this.treeClass = d.currentClass;
+    const id = this.treeClass, T = getSkillTree(id), K = CLASSES[id], tierNow = heroTierReached();
     const cols = T.branches.map((B, bi) => {
-      const nodes = T.nodes.filter((n) => n.bi === bi).sort((a, b) => a.row - b.row);
+      const nodes = T.nodes.filter((n) => n.bi === bi).sort((a, b) => b.row - a.row); // top row first: the tree grows upward
       return `<div class="branch" style="--bc:${B.color}"><h4>${B.name}<small>${esc(B.desc)}</small></h4>${nodes.map((n) => {
         const lvl = Prog.skillLevel(id, n.id), can = Prog.canLearn(id, n.id);
-        const locked = d.level < n.reqLevel || (n.req && Prog.skillLevel(id, n.req.node) < n.req.lvl);
-        return `<button class="snode ${lvl >= n.max ? 'max' : lvl > 0 ? 'has' : ''} ${can.ok ? 'can' : ''} ${locked ? 'locked' : ''}" data-nid="${n.id}" data-act="node" data-arg="${n.id}">${this.icon(n.icon, B.color)}<b>${esc(n.name)}</b><span class="lv">${lvl}/${n.max}</span></button>`;
+        const rowLocked = tierNow < n.tierReq, locked = rowLocked || d.level < n.reqLevel || (n.req && Prog.skillLevel(id, n.req.node) < n.req.lvl);
+        return `<button class="snode ${n.capstone ? 'cap' : ''} ${lvl >= n.max ? 'max' : lvl > 0 ? 'has' : ''} ${can.ok ? 'can' : ''} ${locked ? 'locked' : ''}" data-nid="${n.id}" data-act="node" data-arg="${n.id}">${rowLocked ? '<i class="rowlock">🔒' + n.tierReq + '</i>' : ''}${this.icon(n.icon, B.color)}<b>${esc(n.name)}</b><span class="lv">${lvl}/${n.max}</span></button>`;
       }).join('')}</div>`;
     }).join('');
     const cost = Prog.respecCost(id);
-    this.screen('skills', 'Skill Tree', `<div class="seg tabs">${tabs}</div>
-      <p class="hint">Branches are your class line's paths: <b>${T.branches.slice(0, 3).map((b) => `<span style="color:${b.color}">${b.name}</span>`).join(' · ')}</b> (the same paths as your in-run upgrades and gear). The ♛ capstone grows ${esc(K.name)}'s own passive. Trees of your whole evolution line stack. Points: <b>${d.sp}</b> · Spent here: <b>${Prog.pointsSpent(id)}</b>. Earn points from character levels, class ranks and achievements.</p>
+    const rows = [1, 2, 3, 4, 5].map((t) => `<span class="${tierNow >= t ? 'on' : ''}">${t <= tierNow ? '✔' : '🔒'} Row ${t}: ${TIER_NAMES[t]}</span>`).join('');
+    this.screen('skills', 'Talent Tree', `
+      <p class="hint">One tree for <b>${esc(d.hero ? d.hero.name : 'your hero')}</b>, kept through every class change. Columns are your paths <b>${T.branches.slice(0, 3).map((b) => `<span style="color:${b.color}">${b.name}</span>`).join(' · ')}</b> plus Active and Ultimate. Build upward: each class tier you reach opens a new row. ♛ grows the passive of the class you play (${esc(K.passive.name)}). Points: <b>${d.sp}</b></p>
+      <div class="rowkey">${rows}</div>
       <div class="skill-tree"><svg class="links"></svg>${cols}</div>
-      <button class="wide ${cost > 0 ? '' : 'disabled'}" data-act="respec">Reset ${esc(K.name)} tree (${fmt(cost)} coins)</button>`);
+      <button class="wide ${cost > 0 ? '' : 'disabled'}" data-act="respec">Reset talents (${fmt(cost)} coins)</button>`);
     requestAnimationFrame(() => this.drawSkillLinks(T));
   },
   drawSkillLinks(T) {
@@ -543,13 +546,14 @@ const UI = {
     const id = this.treeClass, T = getSkillTree(id), n = T.byId[nid], lvl = Prog.skillLevel(id, nid), can = Prog.canLearn(id, nid), B = T.branches[n.bi];
     const fmtV = (v) => (FLAT_STATS.has(n.stat) || n.stat === 'spirits' ? '+' + (+v.toFixed(2)) : '+' + (+(v * 100).toFixed(1)) + '%');
     this.closeModals();
-    this.modal(`<div class="ndetail">${this.icon(n.icon, B.color, 'ico lg')}<div><h3>${esc(n.name)}</h3><p class="tier" style="color:${B.color}">${B.name} branch · ${esc(CLASSES[id].name)}</p></div></div>
+    this.modal(`<div class="ndetail">${this.icon(n.icon, B.color, 'ico lg')}<div><h3>${esc(n.name)}</h3><p class="tier" style="color:${B.color}">${B.name} · Row ${n.tierReq}${n.capstone ? ` · ♛ ${esc(CLASSES[id].name)}` : ''}</p></div></div>
       <p>${esc(n.desc)}</p>
       <ul class="reqs">
         <li><span>Level</span><b>${lvl} / ${n.max}</b></li>
         <li><span>Per level</span><b>${n.stat ? fmtV(n.val) + ' ' + esc(STAT_LABEL[n.stat] || n.stat) : esc(n.desc)}</b></li>
         <li><span>Current bonus</span><b>${lvl ? fmtV(n.val * lvl) : '—'}</b></li>
         <li><span>Cost</span><b>${n.cost} skill point${n.cost > 1 ? 's' : ''}</b></li>
+        <li class="${heroTierReached() >= n.tierReq ? 'ok' : ''}"><span>Row opens at class tier ${n.tierReq} (${TIER_NAMES[n.tierReq]})</span><b>${heroTierReached() >= n.tierReq ? '✔' : '✖'}</b></li>
         <li class="${Save.data.level >= n.reqLevel ? 'ok' : ''}"><span>Unlock: character level ${n.reqLevel}</span><b>${Save.data.level >= n.reqLevel ? '✔' : '✖'}</b></li>
         ${n.req ? `<li class="${Prog.skillLevel(id, n.req.node) >= n.req.lvl ? 'ok' : ''}"><span>Prerequisite: ${esc(T.byId[n.req.node].name)} Lv${n.req.lvl}</span><b>${Prog.skillLevel(id, n.req.node) >= n.req.lvl ? '✔' : '✖'}</b></li>` : ''}
       </ul>
@@ -770,7 +774,7 @@ const UI = {
       const EL = PATH_ELEMENT[arch][pid] && ELEMENT_INFO[PATH_ELEMENT[arch][pid]];
       return `<div class="kitpath" style="--pc:${P.color}"><h4>${EL ? EL.icon + ' ' : ''}${esc(P.name)}</h4><p class="hint">${esc(P.desc)}</p>${EL ? `<p class="attune">School of <b>${EL.name}</b>: 3+ ranks here and your attacks ${EL.fx}.</p>` : ''}
         <h5 class="sec">In-run upgrades</h5>${tiers}${spec ? `<h5>Specializations</h5>${spec}` : ''}
-        <h5 class="sec">Skill tree</h5>${SKILL_PATHS[arch][pid].map((n) => `<p>${esc(n[0])}</p>`).join('')}<p class="hint">+ the ♛ capstone of each class whose passive belongs here</p>
+        <h5 class="sec">Talent tree</h5>${SKILL_PATHS[arch][pid].map((n) => `<p>${esc(n[0])}</p>`).join('')}<p class="hint">+ a row-5 Mastery, and the ♛ capstone when your class passive belongs here</p>
         <h5 class="sec">Gear</h5>${uq}${st ? `<p><b>${esc(st.name)} set</b> 2: ${esc(st.b2.desc)} · 4: ${esc(st.b4.desc)}</p>` : ''}</div>`;
     }).join('');
     const tabs = lines.length < 2 ? '' : `<div class="seg tabs">${lines.map((a) => `<button class="${a === arch ? 'sel' : ''}" data-act="kit" data-arg="${a}">${esc(CLASSES[a].name)} line</button>`).join('')}</div>`;

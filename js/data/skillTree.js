@@ -1,9 +1,7 @@
 'use strict';
 // =====================================================================
-// SKILL TREES — every class has its own tree with five branches: its
-// class line's three paths (see classKit.js), Active and Ultimate.
-// Trees of the whole evolution lineage stack (an evolved class keeps
-// the bonuses you invested in its ancestors' trees).
+// TALENT TREE — one per hero: the class line's three paths (see classKit.js),
+// Active and Ultimate, five rows opened by class tier. Never stacks across classes.
 // =====================================================================
 const BRANCHES = [
   { id: 'off', name: 'Offensive', color: '#ff6a5a' },
@@ -31,10 +29,16 @@ const SLOT_DESC = {
   freezeCh: (v) => `+${Math.round(v * 100)}% chance to freeze`, summonDmg: (v) => `+${Math.round(v * 100)}% summon damage`, dodge: (v) => `+${(v * 100).toFixed(1)}% dodge chance`,
   range: (v) => `+${Math.round(v * 100)}% attack range`, pierce: (v) => `+${v} projectile pierce`, projCount: (v) => `+${v} projectile`, area: (v) => `+${Math.round(v * 100)}% area`, regen: (v) => `+${v} HP regeneration/s`,
 };
-const TIER_FACTOR = [1, 1, 1.2, 1.45, 1.75, 2.1];
+// ONE TALENT TREE PER HERO (build 12). Five columns: the class line's three paths, Active and Ultimate.
+// Five rows: each row opens when the hero first reaches that class tier (row 1 = basic class ... row 5 = Mythic).
+// The ♛ capstone always grows the passive of the class you are playing. Talents are stored once per hero
+// (Save.data.talents) and never stack across classes.
+const TALENT_ROW_LEVEL = [1, 5, 12, 22, 35];      // hero level needed per row
+const TALENT_ROW_COST = [1, 1, 1, 2, 3];          // skill points per rank
+const ROW5 = {                                     // the top node of each column
+  act: ['abilityDmg', 0.12, 3, 'crown', 'Ability Apex'], ult: ['ultCharge', 0.12, 3, 'crown', 'Ultimate Apex'],
+};
 const _treeCache = {};
-// Branch ids stay off/def/com/act/ult (saves and evolution requirements use them), but the
-// first three ARE the class line's paths (CLASS_PATHS) with class-specific nodes from SKILL_PATHS.
 function treeBranches(arch) {
   const P = CLASS_PATHS[arch];
   return [
@@ -45,37 +49,44 @@ function treeBranches(arch) {
     { id: 'ult', name: 'Ultimate', color: '#ffd84a', desc: 'Your Q ultimate.' },
   ];
 }
+// the hero's talent tree, seen through the class being played (only the capstone and the ability names change)
 function getSkillTree(classId) {
   if (_treeCache[classId]) return _treeCache[classId];
-  const C = CLASSES[classId], tf = TIER_FACTOR[C.tier], arch = C.arch, SP = SKILL_PATHS[arch];
-  const act = ABILITIES[C.active].name, ult = ABILITIES[C.ult].name, w = C.theme.w, e = C.theme.e;
+  const C = CLASSES[classId], arch = C.arch, SP = SKILL_PATHS[arch];
+  const act = ABILITIES[C.active].name, ult = ABILITIES[C.ult].name;
   const cap = passiveCapstone(C), capPath = PASSIVE_PATH[Object.keys((C.passive && C.passive.flags) || {})[0]] || 'off';
   const branches = treeBranches(arch), nodes = [];
   const fmtNode = (stat, v) => (SLOT_DESC[stat] || ((x) => `+${x} ${stat}`))(v);
   branches.forEach((b, bi) => {
-    for (let i = 1; i <= 4; i++) {
-      const slot = b.id + i, base = { id: slot, slot, branch: b.id, bi, row: i - 1, cost: C.tier >= 4 ? 2 : 1, req: i > 1 ? { node: b.id + (i - 1), lvl: 2 } : null, reqLevel: [1, 4, 9, 15][i - 1] + (C.tier - 1) * 6 };
+    for (let i = 1; i <= 5; i++) {
+      const slot = b.id + i, base = { id: slot, slot, branch: b.id, bi, row: i - 1, tierReq: i, cost: TALENT_ROW_COST[i - 1], req: i > 1 ? { node: b.id + (i - 1), lvl: 2 } : null, reqLevel: TALENT_ROW_LEVEL[i - 1] };
       let n;
-      if (b.id === capPath && i === 4) {
-        // capstone: grows THIS class's passive
-        const [name, kind, key, val, max, desc] = cap;
-        n = Object.assign(base, { name, stat: kind === 'mod' ? key : null, flag: kind !== 'mod' ? key : null, flagKind: kind, val, max, icon: 'crown', desc, capstone: true });
-      } else if (SP[b.id]) {
+      if (SP[b.id] && i <= 4) {
         const [nm, stat, val, max, icon] = SP[b.id][i - 1];
-        const flat = stat === 'pierce' || stat === 'projCount';
-        const v = flat ? val : +(val * tf).toFixed(stat === 'armor' || stat === 'regen' ? 0 : 4);
-        // higher-tier classes rename their nodes with their own theme words
-        const name = C.tier === 1 ? nm : i === 1 ? `${w} Mastery` : i === 2 ? `${e} ${nm.split(' ').pop()}` : `${nm}`;
-        n = Object.assign(base, { name, stat, val: v, max, icon, desc: fmtNode(stat, v) });
-      } else {
+        n = Object.assign(base, { name: nm, stat, val, max, icon, desc: fmtNode(stat, val) });
+      } else if (SP[b.id]) {
+        // row 5 of a path: its mastery, three times the first node's value per rank
+        const [nm, stat, val, , icon] = SP[b.id][0], v = FLAT_TALENT.has(stat) ? val : +(val * 3).toFixed(4);
+        n = Object.assign(base, { name: `${b.name} Mastery`, stat, val: v, max: 3, icon, desc: fmtNode(stat, v) });
+      } else if (i <= 4) {
         const [stat, val, max, icon] = SLOT_FX[slot];
-        const v = +(val * tf).toFixed(4);
         const names = b.id === 'act' ? [`Empowered ${act}`, `Swift ${act}`, `Expansive ${act}`, `${act} Mastery`] : [`${ult}: Power`, `${ult}: Momentum`, `${ult}: Reach`, `${ult}: Apex`];
-        n = Object.assign(base, { name: names[i - 1], stat, val: v, max, icon, desc: fmtNode(stat, v) });
+        n = Object.assign(base, { name: names[i - 1], stat, val, max, icon, desc: fmtNode(stat, val) });
+      } else {
+        const [stat, val, max, icon, nm] = ROW5[b.id];
+        n = Object.assign(base, { name: nm, stat, val, max, icon, desc: fmtNode(stat, val) });
       }
       nodes.push(n);
     }
   });
+  // ♛ capstone of the CURRENT class's passive: sits on top of its path, needs that path's row 2
+  {
+    const [name, kind, key, val, max, desc] = cap, bi = branches.findIndex((b) => b.id === capPath);
+    nodes.push({ id: 'cap', slot: 'cap', branch: capPath, bi, row: 5, tierReq: 1, cost: 2, req: { node: capPath + '2', lvl: 2 }, reqLevel: 10,
+      name, stat: kind === 'mod' ? key : null, flag: kind !== 'mod' ? key : null, flagKind: kind, val, max, icon: 'crown', desc, capstone: true });
+  }
   return (_treeCache[classId] = { classId, nodes, branches, byId: Object.fromEntries(nodes.map((n) => [n.id, n])) });
 }
-
+const FLAT_TALENT = new Set(['pierce', 'projCount', 'armor', 'regen']);
+// highest class tier the hero has reached in its line (opens talent rows)
+function heroTierReached() { const d = Save.data; return Math.max(1, ...d.unlockedClasses.map((c) => (CLASSES[c] ? CLASSES[c].tier : 1))); }

@@ -46,8 +46,8 @@ module.exports = { device: 'iPhone 13', async run(pg, shot, log) {
     if (!out.evo.hasKey) F('evo key');
     // skill tree capstone (ninja passive) applies through permanentMods
     const T = getSkillTree('warrior'), cap = T.nodes.find((n) => n.capstone);
-    Save.data.classes.warrior.skills[cap.id] = cap.max; const pm = Prog.permanentMods('warrior');
-    out.capstone = { name: cap.name, flag: cap.flag || cap.stat, heavy: pm.flags.heavyEvery }; delete Save.data.classes.warrior.skills[cap.id];
+    Save.data.talents[cap.id] = cap.max; const pm = Prog.permanentMods('warrior');
+    out.capstone = { name: cap.name, flag: cap.flag || cap.stat, heavy: pm.flags.heavyEvery }; delete Save.data.talents[cap.id];
     // ---- run flags survive class ascension ----
     App.startRun({ mode: 'endless', classId: 'knight', arena: 'grassland' }); g = App.game;
     for (const id of ['w_edge', 'w_tempo', 'w_crush', 'w_shatter']) g.applyChoice({ type: 'card', id, rarity: 'common' });

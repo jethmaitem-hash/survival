@@ -28,6 +28,7 @@ function defaultSave() {
     mastery: {},
     unlockedWeapons: ARMORY_IDS.filter((k) => !WEAPONS[k].unlock),
     refine: {},
+    talents: {}, talentsV: 0,
     equipment: { slots: Object.fromEntries(SLOTS.map((s) => [s, null])), inv: [] },
     stats: { totalKills: 0, totalBosses: 0, bestWave: 0, totalCoins: 0, runs: 0, playTime: 0, kills: {}, flags: {}, bestBossRush: 0, bestTime: 0, bestScore: 0 },
     achievements: {},
@@ -89,6 +90,13 @@ const Save = {
   },
   validate() {
     const d = this.data;
+    // build 12: per-class skill trees became ONE hero talent tree. Refund every point spent in the old trees.
+    if (!d.talentsV) {
+      let refund = 0;
+      for (const c in d.classes || {}) { const sk = d.classes[c].skills || {}; for (const k in sk) refund += (sk[k] || 0) * (CLASSES[c] && CLASSES[c].tier >= 4 ? 2 : 1); d.classes[c].skills = {}; }
+      d.sp = (d.sp || 0) + refund; d.talents = {}; d.talentsV = 1;
+      if (refund) this._talentRefund = refund;
+    }
     d.unlockedClasses = d.unlockedClasses.filter((c) => CLASSES[c]);
     // a hero always owns its starting class (legacy heroes from older saves keep every basic class)
     const starts = d.hero ? (d.hero.legacy ? BASE_CLASSES : [d.hero.base]) : BASE_CLASSES;

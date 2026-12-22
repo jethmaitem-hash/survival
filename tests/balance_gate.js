@@ -5,7 +5,7 @@ module.exports = { device: 'iPhone 13', async run(pg, shot, log) {
     const out = { fail: [] }, F = (m) => out.fail.push(m), d = Save.data;
     const keepSlots = { ...d.equipment.slots }; for (const k in d.equipment.slots) d.equipment.slots[k] = null;
     const keep = { level: d.level, classes: JSON.parse(JSON.stringify(d.classes)) };
-    const cp = (cls, lvl, rank) => { d.level = lvl; const rec = Prog.classRec(cls); rec.rank = rank; rec.skills = {}; return Prog.power(cls); };
+    const cp = (cls, lvl, rank) => { d.level = lvl; const rec = Prog.classRec(cls); rec.rank = rank; d.talents = {}; return Prog.power(cls); };
     // 1) permanent base growth: hero level 100 + rank 30 + Mythic tier vs a new Warrior (no gear, no skills)
     out.cpStart = cp('warrior', 1, 1); out.cpL100 = cp('warrior', 100, 1); out.cpR30 = cp('warrior', 1, 30); out.cpMythic = cp('godemperor', 100, 30);
     out.baseGrowth = +(out.cpMythic / out.cpStart).toFixed(1);
