@@ -25,6 +25,17 @@ module.exports = { device: 'iPhone 13', async run(pg, shot, log) {
     };
     const tick = (n) => { for (let i = 0; i < n; i++) { if (p.abilityCd <= 0) g.castAbility(false); if (p.ult >= 100) g.castAbility(true); g.update(1 / 60); if (UI.cur === 'levelup') UI.pickChoice(0); if (p.dead || g.over) return false; } return true; };
     if (mode === 'horde') { p.iframes = 1e9; for (let i = 0; i < 16; i++) add('orc', i * 0.39, 140 + (i % 4) * 60, 1e9, 0); tick(60 * 20); return { dealt }; }
+    if (mode === 'waves') {
+      // wave survival (build 24): killable foes arrive from every side in growing waves, getting tougher each second;
+      // killing them before they reach you is what keeps you alive (ranged classes' real strength)
+      let alive = true, secs = 0;
+      for (let s = 0; s < 120 && alive; s++) {
+        const n = 3 + Math.floor(s / 8);
+        for (let i = 0; i < n; i++) add('orc', Math.random() * 6.283, 420 + Math.random() * 80, cfg.hp * Math.pow(1.035, s), cfg.dmg * Math.pow(1.02, s));
+        alive = tick(60); secs = s + (alive ? 1 : 0.5);
+      }
+      return { secs };
+    }
     if (mode === 'single') { p.iframes = 1e9; add('orc', 0, 220, 1e9, 0); tick(60 * 20); return { dealt }; }
     // toughness: 12 unkillable foes keep coming; seconds until death (max 120). Kill speed doesn't help here
     // (offense is measured above); armor, damage reduction, dodge, life steal, regen, shields and kiting do.
@@ -42,6 +53,8 @@ module.exports = { device: 'iPhone 13', async run(pg, shot, log) {
   const ids = await pg.evaluate((only) => Object.keys(CLASSES).filter((k) => CLASSES[k].tier >= 3 && (!only || CLASSES[k].tier === only)), only);
   const R = {};
   for (const id of ids) R[id] = { horde: (await sim(id, 'horde')).dealt, single: (await sim(id, 'single')).dealt };
+  const kinds = await pg.evaluate((ids) => Object.fromEntries(ids.map((k) => [k, CLASSES[k].attack.kind !== 'melee'])), ids);
+  for (const id of ids) R[id].ranged = kinds[id];
   const tiers = await pg.evaluate((ids) => Object.fromEntries(ids.map((k) => [k, CLASSES[k].tier])), ids);
   const med = (a) => { const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
   const fail = [];
@@ -59,16 +72,28 @@ module.exports = { device: 'iPhone 13', async run(pg, shot, log) {
     // survival depends on how the crowd closes in: average three different crowds
     for (const k of row) { let t = R[k].secs; for (const sd of [1, 2]) t += (await sim(k, 'defense', cfg, sd)).secs; R[k].secs = +(t / 3).toFixed(1); }
     for (const k of row) R[k].tough = R[k].secs;
-    for (const k of row) R[k].score = Math.sqrt(Math.sqrt(R[k].horde * R[k].single) * R[k].tough);
-    const mScore = med(row.map((k) => R[k].score)), mH = med(row.map((k) => R[k].horde)), mSi = med(row.map((k) => R[k].single)), mD = med(row.map((k) => R[k].tough));
+    // wave survival: foe HP from the tier's median single-target damage, hits from its median HP
+    const wcfg = { hp: mS * 0.5, dmg: med(hps) * 0.05 };
+    for (let tries = 0; tries < 5; tries++) {
+      for (const k of row) R[k].wave = (await sim(k, 'waves', wcfg)).secs;
+      const m = med(row.map((k) => R[k].wave)); if (m > 20 && m < 70) break; if (m >= 70) { wcfg.hp *= 2; wcfg.dmg *= 1.6; } else { wcfg.hp *= 0.5; wcfg.dmg *= 0.7; }
+    }
+    for (const k of row) { let t = R[k].wave; for (const sd of [1, 2]) t += (await sim(k, 'waves', wcfg, sd)).secs; R[k].wave = +(t / 3).toFixed(1); }
+    for (const k of row) R[k].score = Math.cbrt(Math.sqrt(R[k].horde * R[k].single) * R[k].tough * R[k].wave);
+    const mScore = med(row.map((k) => R[k].score)), mH = med(row.map((k) => R[k].horde)), mSi = med(row.map((k) => R[k].single)), mD = med(row.map((k) => R[k].tough)), mW = med(row.map((k) => R[k].wave));
     log(`--- tier ${t} (foe hit ${Math.round(cfg.dmg)})`);
     for (const k of row.sort((a, b) => R[b].score - R[a].score)) {
       const rel = R[k].score / mScore;
-      log(`${k.padEnd(18)} score ${rel.toFixed(2)}  horde ${(R[k].horde / mH).toFixed(2)}  single ${(R[k].single / mSi).toFixed(2)}  tough ${(R[k].tough / mD).toFixed(2)} (${R[k].secs}s, hp ${R[k].maxHp})`);
+      log(`${k.padEnd(18)} score ${rel.toFixed(2)}  horde ${(R[k].horde / mH).toFixed(2)}  single ${(R[k].single / mSi).toFixed(2)}  tough ${(R[k].tough / mD).toFixed(2)}  waves ${(R[k].wave / mW).toFixed(2)} (${R[k].secs}s / ${R[k].wave}s)${R[k].ranged ? ' R' : ''}`);
       if (rel > 2.5 || rel < 0.4) fail.push(`${k} ${rel.toFixed(2)}`);
     }
   }
   for (const k in R) R[k].tier = tiers[k];
+  for (const t of (only ? [only] : [3, 4, 5])) {
+    const row = ids.filter((k) => tiers[k] === t), mAll = med(row.map((k) => R[k].score));
+    const mr = med(row.filter((k) => R[k].ranged).map((k) => R[k].score)) / mAll, mm = med(row.filter((k) => !R[k].ranged).map((k) => R[k].score)) / mAll;
+    log(`tier ${t}: melee median ${mm.toFixed(2)} · ranged median ${mr.toFixed(2)}`);
+  }
   log('BALANCE ' + JSON.stringify(R));
   if (fail.length) throw new Error('FAIL outliers ' + fail.join(', '));
 } };

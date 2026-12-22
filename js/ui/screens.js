@@ -354,6 +354,12 @@ const UI = {
       this.modal(`<h3>Reset talents?</h3><p>All ${Prog.pointsSpent(this.treeClass)} skill points in your talent tree are refunded.</p><p>Cost: <b>${fmt(c)} coins</b></p>
         <div class="row"><button data-act="noop" data-close>Cancel</button><button class="gold ${Save.data.coins < c ? 'disabled' : ''}" data-act="doRespec" data-close>Reset</button></div>`);
     },
+    pickAbility(arg) {
+      const [kind, abId] = String(arg).split('|'), id = this.treeClass;
+      const o = abId && Loadout.options(id, kind).find((x) => x.id === abId);
+      if (o && !o.unlocked) { AudioSys.play('deny'); return this.toast(`Unlocks at hero level ${o.lvl}`, '#ff8080'); }
+      Loadout.set(kind, abId || null); AudioSys.play('buy'); this.toast(`${kind === 'ult' ? 'Ultimate' : 'Skill'}: ${ABILITIES[Loadout.ability(id, kind)].name}`); this.showSkills();
+    },
     doRespec() { if (Prog.respec(this.treeClass)) { AudioSys.play('buy'); this.toast('Skill points refunded'); this.showSkills(); } else AudioSys.play('deny'); },
     // armory
     unlockWeapon(id) {
@@ -576,7 +582,7 @@ const UI = {
       <p>${esc(K.desc)}</p><p class="stats">${statLine}${K.tier > 1 ? ` · ×${TIER_MULT[K.tier]} base HP & Attack` : ''}</p></div></div>
       <div class="abil-list">
         <div>${this.icon('cw:' + id, TIER_COLORS[K.tier])}<div><b>Attack — ${esc(K.attack.name)}</b><small>${K.attack.kind === 'melee' ? 'Melee arc' : 'Projectile'} · mastery: ${esc(K.attack.mastery)}</small></div></div>
-        <div>${this.icon('trophy', '#ffd84a')}<div><b>Passive — ${esc(K.passive.name)}</b><small>${esc(K.passive.desc)}</small></div></div>${(() => { const SP = specialtyOf(id); return SP ? `<div>${this.icon('crown', '#ffd84a')}<div><b>Specialty — ${esc(SP.name)}</b><small>${esc(SP.desc)}</small></div></div>` : ''; })()}
+        <div>${this.icon('trophy', '#ffd84a')}<div><b>Passive — ${esc(K.passive.name)}</b><small>${esc(K.passive.desc)}</small></div></div>${isRanged(id) ? `<div>${this.icon('shield', '#80d0ff')}<div><b>${esc(RANGED_TRAIT.name)}</b><small>${esc(RANGED_TRAIT.desc)}</small></div></div>` : ''}${(() => { const SP = specialtyOf(id); return SP ? `<div>${this.icon('crown', '#ffd84a')}<div><b>Specialty — ${esc(SP.name)}</b><small>${esc(SP.desc)}</small></div></div>` : ''; })()}
         <div>${this.icon('ability', Ab.color)}<div><b>[E] ${esc(Ab.name)}</b> <i>${Ab.cd}s</i><small>${esc(Ab.desc)}</small></div></div>
         <div>${this.icon('ult', Ul.color)}<div><b>[Q] ${esc(Ul.name)}</b> <i>Ultimate</i><small>${esc(Ul.desc)}</small></div></div>
       </div>`;
@@ -670,10 +676,25 @@ const UI = {
     const rows = [1, 2, 3, 4, 5].map((t) => `<span class="${tierNow >= t ? 'on' : ''}">${t <= tierNow ? '✔' : '🔒'} Row ${t}: ${TIER_NAMES[t]}</span>`).join('');
     this.screen('skills', 'Talent Tree', `
       <p class="hint">One tree for <b>${esc(d.hero ? d.hero.name : 'your hero')}</b>, kept through every class change. Columns are your paths <b>${T.branches.slice(0, 3).map((b) => `<span style="color:${b.color}">${b.name}</span>`).join(' · ')}</b> plus Active and Ultimate. Build upward: each class tier you reach opens a new row. ♛ grows the passive of the class you play (${esc(K.passive.name)}). Points: <b>${d.sp}</b></p>
+      ${this.loadoutPanel(id)}
       <div class="rowkey">${rows}</div>
       <div class="skill-tree"><svg class="links"></svg>${cols}</div>
       <button class="wide ${cost > 0 ? '' : 'disabled'}" data-act="respec">Reset talents (${fmt(cost)} coins)</button>`);
     requestAnimationFrame(() => this.drawSkillLinks(T));
+  },
+  // Skill Loadout (build 24): pick your skill (E) and ultimate (Q) from the class's own and the line's alternatives
+  loadoutPanel(id) {
+    const row = (kind, label) => {
+      const cur = Loadout.ability(id, kind);
+      const cards = Loadout.options(id, kind).map((o) => {
+        const A = ABILITIES[o.id], on = o.id === cur;
+        return `<button class="lo-card ${on ? 'on' : ''} ${o.unlocked ? '' : 'locked'}" style="--lc:${A.color}" data-act="pickAbility" data-arg="${kind}|${o.own ? '' : o.id}" title="${esc(A.desc)}">
+          <b>${esc(A.name)}</b><small>${o.unlocked ? esc(A.desc) : `🔒 Hero level ${o.lvl}`}</small>${on ? '<i>Equipped</i>' : o.own ? '<i class="own">Class</i>' : ''}</button>`;
+      }).join('');
+      return `<div class="lo-row"><h5>${label}</h5><div class="lo-cards">${cards}</div></div>`;
+    };
+    const nx = Loadout.next(CLASSES[id].arch);
+    return `<div class="loadout"><h4>Skill Loadout<small>${nx ? `Next unlock: <b>${esc(ABILITIES[nx.id].name)}</b> at hero level ${nx.lvl}` : 'Every alternative unlocked'}</small></h4>${row('active', 'Skill (E)')}${row('ult', 'Ultimate (Q)')}</div>`;
   },
   drawSkillLinks(T) {
     const tree = this.root.querySelector('.skill-tree'), svg = tree && tree.querySelector('svg'); if (!svg) return;

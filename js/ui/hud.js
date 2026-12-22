@@ -203,7 +203,7 @@ const HUD = {
     if (touch) this.syncTouch(g);
   },
   abilityBar(ctx, g, cx, by, sz) {
-    const p = g.player, s = p.stats, Ab = ABILITIES[p.cls.active], Ul = ABILITIES[p.cls.ult];
+    const p = g.player, s = p.stats, Ab = ABILITIES[g.abilityId(false)], Ul = ABILITIES[g.abilityId(true)];
     const slots = [
       { key: 'dash', label: 'SPACE', frac: p.dashCd > 0 ? p.dashCd / s.dashCd : 0, color: '#80d0ff', name: 'Dash', cd: p.dashCd },
       { key: 'ability', label: 'E', frac: p.abilityCd > 0 ? p.abilityCd / (Ab.cd * (1 - s.abilityCdr)) : 0, color: Ab.color, name: Ab.name, cd: p.abilityCd },
@@ -263,7 +263,7 @@ const HUD = {
   // update on-screen touch buttons (cooldown sweep + ready glow)
   _last: {},
   syncTouch(g) {
-    const p = g.player, s = p.stats, Ab = ABILITIES[p.cls.active];
+    const p = g.player, s = p.stats, Ab = ABILITIES[g.abilityId(false)];
     const set = (id, frac, label, ready) => {
       const key = Math.round(frac * 40) + '|' + label + '|' + ready;
       if (this._last[id] === key) return; this._last[id] = key;
@@ -288,7 +288,7 @@ const HUD = {
     el.querySelector('.tg-m').textContent = M.short; el.style.setProperty('--tg', M.color); el.classList.toggle('off', k === 'off');
   },
   setupTouch(g) {
-    const p = g.player, Ab = ABILITIES[p.cls.active], Ul = ABILITIES[p.cls.ult];
+    const p = g.player, Ab = ABILITIES[g.abilityId(false)], Ul = ABILITIES[g.abilityId(true)];
     const put = (id, key, color) => { const el = document.getElementById(id); if (!el) return; const ic = el.querySelector('.ic'); if (ic) ic.style.backgroundImage = `url(${Icons.get(key, color, 48)})`; };
     put('tb-ability', abilityIcon(Ab), Ab.color); put('tb-ult', abilityIcon(Ul), Ul.color); put('tb-dash', 'dash', '#80d0ff');
     put('tb-attack', 'cw:' + g.classId, TIER_COLORS[p.cls.tier]);

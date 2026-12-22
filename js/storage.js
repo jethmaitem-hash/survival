@@ -29,6 +29,7 @@ function defaultSave() {
     unlockedWeapons: ARMORY_IDS.filter((k) => !WEAPONS[k].unlock),
     refine: {},
     talents: {}, talentsV: 0, armoryV: 0,
+    loadout: {}, // chosen alternative skill / ultimate (js/data/loadout.js)
     equipment: { slots: Object.fromEntries(SLOTS.map((s) => [s, null])), inv: [] },
     stats: { totalKills: 0, totalBosses: 0, bestWave: 0, totalCoins: 0, runs: 0, playTime: 0, kills: {}, flags: {}, bestBossRush: 0, bestTime: 0, bestScore: 0 },
     achievements: {},

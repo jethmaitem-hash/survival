@@ -639,3 +639,17 @@ button.google small { flex-basis: 100%; color: #555; font-weight: 500; }
 .cnode img { width: 100%; max-width: 64px; height: auto; aspect-ratio: 64 / 70; }
 .cnode b { font-size: 10.5px; overflow-wrap: anywhere; }
 @media (max-width: 420px) { .tier-label { width: 32px; font-size: 16px; } .tier-row { gap: 4px; } }
+
+/* Skill Loadout (build 24) */
+.loadout{background:rgba(20,16,36,.7);border:1px solid #4a3a70;border-radius:12px;padding:8px 10px;margin:6px 0 10px}
+.loadout h4{margin:0 0 6px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;color:#ffd84a}
+.loadout h4 small{color:#b8b0d8;font-weight:400;font-size:12px}
+.lo-row h5{margin:6px 0 4px;color:#c8c0e8;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.lo-cards{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.lo-card{position:relative;flex:0 0 132px;text-align:left;padding:7px 8px 22px;border-radius:9px;background:#1c1830;border:2px solid #3a3058;color:#eee;min-height:78px}
+.lo-card b{display:block;color:var(--lc);font-size:13px;margin-bottom:2px}
+.lo-card small{display:block;font-size:10.5px;line-height:1.25;color:#b8b4cc}
+.lo-card.on{border-color:var(--lc);box-shadow:0 0 10px color-mix(in srgb,var(--lc) 55%,transparent)}
+.lo-card.locked{opacity:.55;filter:grayscale(.6)}
+.lo-card i{position:absolute;left:8px;bottom:4px;line-height:1;font-style:normal;font-size:10px;color:#60ff90}
+.lo-card i.own{color:#999}

@@ -558,51 +558,55 @@ const CLASSES = {
 
 // BALANCE (build 23): attack and HP multipliers per class, tuned with tests/balance_classes.js so every class of a
 // tier moves toward the tier's median in a simulated fight (offense against hordes and a single target, toughness in
-// a growing crowd). Kept within 0.8–1.25 so classes keep their roles (tanks stay tanky, glass cannons hit hard). 1 = unchanged.
+// a growing crowd). Kept within 0.8–1.35 so classes keep their roles (tanks stay tanky, glass cannons hit hard). 1 = unchanged.
 const CLASS_BAL = {
   archmage: { atk: 0.92, hp: 1.04 },
   bladedancer: { atk: 0.8, hp: 0.96 },
   bladesaint: { atk: 0.81, hp: 0.98 },
-  bloodreaver: { atk: 0.94, hp: 0.8 },
+  bloodreaver: { atk: 0.84, hp: 0.8 },
   celestialarchmage: { atk: 1.02, hp: 1.08 },
-  cosmicoverlord: { atk: 1.16, hp: 1.05 },
+  cosmicoverlord: { atk: 1.08, hp: 1.05 },
   deathsovereign: { atk: 1.25, hp: 0.88 },
-  deathsummoner: { atk: 1.05, hp: 1.09 },
-  demonslayer: { atk: 1.08, hp: 1.25 },
-  divinechampion: { atk: 1.12, hp: 0.8 },
+  deathsummoner: { atk: 1.05, hp: 1.18 },
+  demonslayer: { atk: 1.08, hp: 1.35 },
+  divinechampion: { atk: 1.02, hp: 0.8 },
   dragonknight: { atk: 1.06, hp: 1.01 },
   dragonsovereign: { atk: 1.25, hp: 1.25 },
-  eternalshadow: { atk: 0.84, hp: 1.0 },
-  godemperor: { atk: 1.25, hp: 0.8 },
+  eternalshadow: { atk: 0.84, hp: 1.15 },
+  godemperor: { atk: 1.0, hp: 0.8 },
   gravelord: { atk: 0.88, hp: 1.09 },
   guardian: { atk: 1.25, hp: 0.8 },
   ironcolossus: { atk: 1.25, hp: 0.8 },
   lich: { atk: 1.25, hp: 1.0 },
-  myriadblade: { atk: 0.8, hp: 0.8 },
+  myriadblade: { atk: 0.8, hp: 0.9 },
   nightreaper: { atk: 0.84, hp: 1.0 },
   nightstalker: { atk: 0.8, hp: 1.0 },
-  paladin: { atk: 1.0, hp: 0.8 },
+  paladin: { atk: 0.92, hp: 0.8 },
   phantom: { atk: 0.88, hp: 0.92 },
   primalalpha: { atk: 1.0, hp: 0.99 },
-  sanguinelord: { atk: 1.0, hp: 0.8 },
+  sanguinelord: { atk: 0.92, hp: 0.8 },
   shadowmaster: { atk: 0.98, hp: 1.11 },
   shadowshogun: { atk: 0.93, hp: 0.94 },
-  sniper: { atk: 1.02, hp: 1.17 },
-  spiritkeeper: { atk: 1.25, hp: 1.03 },
+  sniper: { atk: 1.15, hp: 1.3 },
+  spiritkeeper: { atk: 1.25, hp: 1.25 },
   spiritmonarch: { atk: 1.06, hp: 1.09 },
   starsovereign: { atk: 1.0, hp: 1.25 },
-  stormcaller: { atk: 1.23, hp: 1.21 },
-  stormemperor: { atk: 0.85, hp: 1.2 },
+  stormcaller: { atk: 1.23, hp: 1.3 },
+  stormemperor: { atk: 0.85, hp: 1.3 },
   tempestranger: { atk: 1.03, hp: 1.1 },
-  undyingking: { atk: 0.94, hp: 0.9 },
+  undyingking: { atk: 0.88, hp: 0.8 },
   verdantsovereign: { atk: 1.02, hp: 1.25 },
   voidassassin: { atk: 0.91, hp: 1.01 },
-  warlord: { atk: 0.92, hp: 0.8 },
+  warlord: { atk: 0.83, hp: 0.8 },
   wildlord: { atk: 1.18, hp: 1.05 },
   windarcher: { atk: 1.09, hp: 1.0 },
 };
 for (const id in CLASS_BAL) CLASSES[id].bal = CLASS_BAL[id];
 
+// Steady Aim (build 24): every ranged class (bow, staff, shuriken…) is sturdier, since melee classes' armor and
+// life steal made them far tougher in the tower's crowds (tests/balance_classes.js)
+const RANGED_TRAIT = { name: 'Steady Aim', hpPct: 0.15, dr: 0.18, desc: 'Ranged class: +15% max HP · +18% damage reduction.' };
+const isRanged = (id) => CLASSES[id].attack.kind !== 'melee';
 const LIFESTEAL_CAP_PS = 0.06; // life steal heals at most this share of max HP per second
 
 // derive children

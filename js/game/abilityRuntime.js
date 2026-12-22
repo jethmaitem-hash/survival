@@ -14,7 +14,7 @@ Object.assign(Game.prototype, {
   // drag-to-aim guide while a touch skill button is held and dragged
   drawAimGuide(ctx) {
     const A = Input.st.aimDrag, p = this.player; if (!A || !A.active || !p) return;
-    const Ab = ABILITIES[A.code === 'KeyQ' ? p.cls.ult : p.cls.active], col = A.cancel ? '#ff5050' : Ab.color;
+    const Ab = ABILITIES[this.abilityId(A.code === 'KeyQ')], col = A.cancel ? '#ff5050' : Ab.color;
     const d = 90 + A.frac * 330, tx = p.x + Math.cos(A.ang) * d, ty = p.y + Math.sin(A.ang) * d, area = Ab.parts.find((q) => q.at === 'aim' && q.r);
     ctx.save(); ctx.globalAlpha = 0.85; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.setLineDash([10, 8]);
     ctx.beginPath(); ctx.moveTo(p.x, p.y - 12); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]);
@@ -23,14 +23,15 @@ Object.assign(Game.prototype, {
     if (A.cancel) { ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = col; ctx.fillText('CANCEL', p.x, p.y - 60); }
     ctx.restore();
   },
-  castAbility(ult) {
+  abilityId(ult) { return Loadout.ability(this.classId, ult ? 'ult' : 'active'); },
+  castAbility(ult, echo) {
     const p = this.player, s = p.stats;
     if (p.dead) return;
-    const id = ult ? p.cls.ult : p.cls.active, Ab = ABILITIES[id];
-    if (ult) { if (p.ult < 100) { if (!this._ultWarn || this.time - this._ultWarn > 1) { this.fx.text(p.x, p.y - 50, 'ULTIMATE NOT READY', '#aaa', 11); this._ultWarn = this.time; } return; } p.ult = 0; }
+    const id = this.abilityId(ult), Ab = ABILITIES[id];
+    if (echo) { /* an Awakening echo: free, no cooldown */ } else if (ult) { if (p.ult < 100) { if (!this._ultWarn || this.time - this._ultWarn > 1) { this.fx.text(p.x, p.y - 50, 'ULTIMATE NOT READY', '#aaa', 11); this._ultWarn = this.time; } return; } p.ult = 0; }
     else { if (p.abilityCd > 0) { Input.st.manualAim = null; return; } p.abilityCd = Ab.cd * (1 - s.abilityCdr); }
     const ctx = {
-      ult, power: s.atk * (ult ? s.ultDmg : s.abilityDmg), area: ult ? s.ultArea * Math.sqrt(s.area) : s.abilityArea * Math.sqrt(s.area),
+      ult, power: s.atk * (ult ? s.ultDmg : s.abilityDmg) * (echo || 1), area: ult ? s.ultArea * Math.sqrt(s.area) : s.abilityArea * Math.sqrt(s.area),
       aimX: p.x + Math.cos(p.aim) * 260, aimY: p.y + Math.sin(p.aim) * 260, color: Ab.color, endX: p.x, endY: p.y,
     };
     // aim point: on desktop use cursor position (clamped), on touch use nearest enemy cluster
@@ -50,7 +51,13 @@ Object.assign(Game.prototype, {
     }
     AudioSys.play(Ab.sfx);
     p.atkT = 0.3; p.animT = 0;
-    if (ult) { this.banner(Ab.name.toUpperCase(), '', Ab.color, 1.4); this.screenFlash(Ab.color, 0.35); this.addShake(8); }
+    if (!echo) { // Awakenings (js/data/feats.js)
+      const F = p.flags || {};
+      if (ult && F.ultEcho) this.after(1, () => { if (!p.dead) this.castAbility(true, F.ultEcho); });
+      if (!ult && F.skillEcho) this.after(0.6, () => { if (!p.dead) this.castAbility(false, F.skillEcho); });
+      if (!ult && F.skillUlt) p.ult = Math.min(100, p.ult + F.skillUlt);
+    }
+    if (ult && !echo) { this.banner(Ab.name.toUpperCase(), '', Ab.color, 1.4); this.screenFlash(Ab.color, 0.35); this.addShake(8); }
     this.fx.ring(p.x, p.y - 12, 60, Ab.color, 0.4, 5);
   },
   runPart(part, c) {

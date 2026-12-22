@@ -149,7 +149,8 @@ const Prog = {
     const rk = 1 + RANK_BONUS * (((d.classes[classId] || {}).rank || 1) - 1);
     const m = (k) => mods[k] || 0;
     const B = C.bal || {}; // per-class balance multipliers (CLASS_BAL)
-    const maxHp = Math.max(30, (100 + m('hp')) * (1 + m('hpPct')) * tm * (1 + LEVEL_HP_BONUS * (L - 1)) * rk * (B.hp || 1));
+    const RT = C.attack.kind !== 'melee' ? RANGED_TRAIT : null; // Steady Aim
+    const maxHp = Math.max(30, (100 + m('hp')) * (1 + m('hpPct')) * tm * (1 + LEVEL_HP_BONUS * (L - 1)) * rk * (B.hp || 1) * (RT ? 1 + RT.hpPct : 1));
     const s = {
       maxHp,
       atk: (10 + m('atk')) * tm * (1 + LEVEL_ATK_BONUS * (L - 1)) * rk * (B.atk || 1),
@@ -159,7 +160,7 @@ const Prog = {
       crit: clamp(0.05 + m('crit'), 0, 1),
       critDmg: 1.5 + m('critDmg'),
       armor: Math.max(0, m('armor') * (1 + m('armorPct'))),
-      dr: clamp(m('dr'), 0, 0.8),
+      dr: clamp(m('dr') + (RT ? RT.dr : 0), 0, 0.8),
       dodge: clamp(m('dodge'), 0, 0.75),
       lifesteal: m('lifesteal'),
       xpMult: 1 + m('xpMult'),

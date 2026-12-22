@@ -193,7 +193,7 @@ class Game {
     const hw = this.vw / 2 / this.cam.zoom + margin, hh = this.vh / 2 / this.cam.zoom + margin;
     return { x0: this.cam.x - hw, y0: this.cam.y - hh, x1: this.cam.x + hw, y1: this.cam.y + hh };
   }
-  inView(x, y, m = 80) { const v = this._view; return x > v.x0 - m && x < v.x1 + m && y > v.y0 - m && y < v.y1 + m; }
+  inView(x, y, m = 80) { const v = this._view; if (!v) return false; return x > v.x0 - m && x < v.x1 + m && y > v.y0 - m && y < v.y1 + m; }
 
   // ---------------------------------------------------------------
   render(ctx, W, H, dpr) {

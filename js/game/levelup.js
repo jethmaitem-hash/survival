@@ -120,6 +120,9 @@ Object.assign(Game.prototype, {
       const rarity = c.tier === 1 ? this.rollUpRarity(minR) : c.tier === 3 || c.keystone ? 'legendary' : 'epic';
       pool.push({ w, c: { type: 'card', id: c.id, rarity } });
     }
+    // late-run pools (js/data/feats.js): Feats for every line from run level 30, Awakenings from 44
+    if (p.level >= FEAT_LEVEL) for (const c of FEAT_CARDS) if (!p.upgrades[c.id] && this.upgradeUseful(c)) pool.push({ w: 5, c: { type: 'card', id: c.id, rarity: 'epic' } });
+    if (p.level >= AWAKEN_LEVEL) for (const c of AWAKEN_CARDS) if (!p.upgrades[c.id] && this.upgradeUseful(c)) pool.push({ w: 8, c: { type: 'card', id: c.id, rarity: 'legendary' } });
     while (out.length < 3 && pool.length) {
       const i = weightedPick(pool.map((_, j) => j), (j) => pool[j].w);
       const c = pool.splice(i, 1)[0].c;
@@ -135,7 +138,7 @@ Object.assign(Game.prototype, {
     switch (c.type) {
       case 'card': {
         const C = CARD_BY_ID[c.id], have = p.upgrades[c.id] || 0, P = pathOf(C.arch, C.path);
-        const tierLbl = C.keystone ? `${CLASSES[C.branch].name} Keystone` : C.tier === 'spec' ? `${CLASSES[C.branch].name} Signature` : C.spoils ? 'Spoils' : `${P.name} · Tier ${ROMAN[C.tier]}`;
+        const tierLbl = C.feat ? 'Feat · any class' : C.awaken ? 'Awakening · skill & ultimate' : C.keystone ? `${CLASSES[C.branch].name} Keystone` : C.tier === 'spec' ? `${CLASSES[C.branch].name} Signature` : C.spoils ? 'Spoils' : `${P.name} · Tier ${ROMAN[C.tier]}`;
         const mult = c.lb ? limitBreakMult(have - C.max) : 1;
         return { title: (c.lb ? 'Limit Break: ' : '') + C.name, desc: cardText(C, c.rarity, mult) + (c.lb ? ` (Limit Break ${have - C.max + 1}/${LB_MAX})` : ''), icon: C.icon, color: C.tier === 1 ? RARITY[c.rarity].color : P.color, rarity: c.rarity, tag: tierLbl, lvl: c.lb ? `${have} → ${have + 1}` : `${have} → ${have + 1} / ${C.max}`, pathColor: P.color, keystone: C.tier === 3 };
       }
