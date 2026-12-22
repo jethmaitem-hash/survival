@@ -586,3 +586,26 @@ button.ghost { background: rgba(20, 10, 36, .55); backdrop-filter: blur(2px); }
 @keyframes spin { to { transform: rotate(360deg); } }
 .lb-sbtn .dot.muted { background: #3a3050; color: #e8dcc8; border-color: #6a5a80; font-size: 9px; }
 .lb-prof img { object-position: center 18%; }
+
+/* ---- online (build 17) ---- */
+.lb-acct { position: relative; width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 50%; font-size: 18px; background: rgba(20, 10, 36, .75); flex: none; filter: grayscale(.6); }
+.lb-acct.on { filter: none; border-color: #60ff90; box-shadow: 0 0 8px rgba(96, 255, 144, .5); }
+.lb-acct .dot { position: absolute; top: -4px; right: -4px; }
+button.google { background: #fff; color: #222; border-color: #ddd; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+button.google b { font-weight: 900; font-size: 17px; background: conic-gradient(from -45deg, #ea4335 0 25%, #4285f4 0 50%, #34a853 0 75%, #fbbc05 0); -webkit-background-clip: text; background-clip: text; color: transparent; }
+button.google small { flex-basis: 100%; color: #555; font-weight: 500; }
+.title-login { display: flex; flex-direction: column; gap: 6px; width: 100%; } .title-login small { color: #c8bca8; text-shadow: 0 1px 3px #000; font-size: 12px; }
+.title-acct { background: rgba(20, 10, 36, .6); border: 1px solid rgba(96, 255, 144, .5); border-radius: 20px; padding: 4px 14px; min-height: 0; width: auto; font-size: 13px; color: #d8ffe4; }
+.acct-card { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; background: rgba(255, 255, 255, .06); text-align: left; }
+.acct-av { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; background: radial-gradient(circle, #4a2a70, #1a0e2a); border: 2px solid #ffd84a; }
+.acct-card b { display: block; color: #ffd84a; font-size: 17px; } .acct-card small { color: #c8bca8; font-size: 12px; }
+.rank-tabs { display: flex; margin: 6px 0; } .rank-tabs button { flex: 1; }
+.rank-list { max-height: 52vh; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.rk { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, .05); text-align: left; }
+.rk .pos { width: 30px; text-align: center; font-weight: 900; color: #ffd84a; font-size: 15px; } .rk .who { flex: 1; display: flex; flex-direction: column; }
+.rk .who b { color: #fff; font-size: 14px; } .rk .who small { font-size: 11px; } .rk .val { font-weight: 900; color: #ffd84a; font-size: 15px; }
+.rk.me { background: rgba(255, 216, 74, .14); border: 1px solid rgba(255, 216, 74, .6); }
+.rk.mine { margin: 8px 0 4px; }
+.sync-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+.sync-card { display: flex; flex-direction: column; gap: 3px; padding: 10px; border-radius: 12px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .15); text-align: left; }
+.sync-card b { color: #ffd84a; } .sync-card small { color: #c8bca8; font-size: 12px; } .sync-card button { margin-top: 6px; }

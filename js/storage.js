@@ -7,7 +7,7 @@ const SAVE_KEY = 'laststand_save';
 const SAVE_BACKUP_KEY = 'laststand_save_backup';
 const SAVE_VERSION = 5;
 // Keys shared by every hero on this device; everything else belongs to the active hero.
-const ACCOUNT_KEYS = ['version', 'settings', 'roster', 'activeChar'];
+const ACCOUNT_KEYS = ['version', 'settings', 'roster', 'activeChar', 'savedAt', 'cloudSyncAt', 'cloudUid', 'rev', 'syncedRev'];
 const MAX_HEROES = 6;
 // one-time fresh start: build 10 wipes every older save once (requested reset for the hero update)
 const SAVE_WIPE_TAG = 'laststand_wipe_b10';
@@ -138,7 +138,11 @@ const Save = {
     }
     ['coins', 'sp', 'level', 'xp'].forEach((k) => { if (!Number.isFinite(d[k])) d[k] = k === 'level' ? 1 : 0; });
   },
-  save() {
+  // opts.keepStamp: a sync bookkeeping write (does not count as a change to send to the cloud)
+  save(opts) {
+    const keep = opts && opts.keepStamp;
+    if (!keep && this.data) { this.data.savedAt = Date.now(); this.data.rev = (this.data.rev || 0) + 1; } // rev: local change counter for cloud sync
+    if (!keep && typeof Online !== 'undefined') Online.dirty();
     try {
       const json = JSON.stringify(this.data);
       const prev = localStorage.getItem(SAVE_KEY);
@@ -160,7 +164,7 @@ const Save = {
   },
   stashActive() { const d = this.data; if (d.hero) { try { d.cpCache = Prog.power(d.currentClass); } catch (e) { /* stats unavailable */ } d.roster[d.hero.id] = this.heroRecord(); } },
   loadHero(rec) {
-    const d = this.data, keep = { version: d.version, settings: d.settings, roster: d.roster };
+    const d = this.data, keep = { version: d.version, settings: d.settings, roster: d.roster, savedAt: d.savedAt, cloudSyncAt: d.cloudSyncAt, cloudUid: d.cloudUid, rev: d.rev, syncedRev: d.syncedRev };
     const fresh = deepMerge(defaultSave(), rec);
     if (rec.classes) fresh.classes = JSON.parse(JSON.stringify(rec.classes)); // only the classes this hero owns
     for (const k of Object.keys(d)) delete d[k];
@@ -189,7 +193,7 @@ const Save = {
     if (d.hero && d.hero.id === id) {
       const next = Object.keys(d.roster)[0];
       if (next) { const rec = d.roster[next]; this.loadHero(rec); }
-      else { const keep = { settings: d.settings }; this.data = defaultSave(); this.data.settings = keep.settings; }
+      else { const keep = { settings: d.settings, cloudSyncAt: d.cloudSyncAt, cloudUid: d.cloudUid, rev: (d.rev || 0) + 1, syncedRev: d.syncedRev }; this.data = defaultSave(); Object.assign(this.data, keep); }
       this.save(); return true;
     }
     return false;

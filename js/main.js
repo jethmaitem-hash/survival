@@ -12,6 +12,7 @@ const App = {
     Input.init(this.canvas);
     UI.init();
     UI.applySettings();
+    Online.init();
     window.addEventListener('resize', () => this.resize());
     window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
     this.resize();
@@ -303,6 +304,7 @@ const App = {
     Save.save();
     AudioSys.setMusic('menu');
     UI.showGameOver(g, R);
+    Online.afterRun();
     R.quests.forEach((Q, i) => setTimeout(() => UI.toast(`📜 Quest complete: ${Q.name}! Claim it in the lobby`, '#ffd84a'), 700 + i * 900));
   },
 };

@@ -93,6 +93,7 @@ const UI = {
         <button class="big play glow" data-act="titlePlay">▶ START YOUR ADVENTURE</button>
         ${feats}
         <div class="title-steps"><span><i>1</i>Create a hero</span><span><i>2</i>Climb the tower</span><span><i>3</i>Grow into a legend</span></div>`}
+      ${this.titleAccount()}
       <p class="hint title-ctrl">📱 Left thumb moves · skills on the right &nbsp;·&nbsp; ⌨️ WASD · E · Q · Space · T target</p>
       </div></div>`;
     this.root.classList.add('on'); document.body.classList.add('menu');
@@ -160,13 +161,14 @@ const UI = {
       <header class="lb-top">
         <button class="lb-prof" data-act="go" data-arg="character"><img src="${this.heroImg(d.currentClass)}"><span class="lv">${d.level}</span><div><b>${esc(d.hero.name)}</b><small>Lv ${d.level} · CP ${fmt(Prog.power(d.currentClass))}</small></div></button>
         ${this.currency()}
+        ${Online.state === 'off' && Online.reason === 'setup' ? '' : `<button class="lb-acct ${Online.state === 'in' ? 'on' : ''}" data-act="account" aria-label="Account">👤${Online.state === 'out' ? '<i class="dot">!</i>' : ''}</button>`}
         <button class="lb-gear" data-act="go" data-arg="settings" aria-label="Settings">⚙</button>
       </header>
       <div class="lb-stage">
-        <div class="lb-side l">${side('daily', '🎁', 'Daily', dailyReady ? '!' : '', dailyReady)}${side('quests', '📜', 'Quests', qReady || `${qDone}/${D.quests.length}`, qReady > 0)}${side('storyGo', '👑', 'Story', '')}</div>
+        <div class="lb-side l">${side('daily', '🎁', 'Daily', dailyReady ? '!' : '', dailyReady)}${side('quests', '📜', 'Quests', qReady || `${qDone}/${D.quests.length}`, qReady > 0)}${side('ranks', '🌍', 'Rank', '')}</div>
         <div class="lb-hero" data-act="go" data-arg="character"><canvas id="menu-hero" width="360" height="360"></canvas>
           <div class="lb-plaque"><b style="color:${TIER_COLORS[C.tier]}">${esc(C.name)}</b><small>Tier ${C.tier} · Rank ${rec.rank} ${rankTitle(rec.rank)}</small></div></div>
-        <div class="lb-side r">${side('achGo', '🏆', 'Trophies', '')}${side('heroesGo', '👥', 'Heroes', '')}${side('help', '❔', 'Help', '')}</div>
+        <div class="lb-side r">${side('storyGo', '👑', 'Story', '')}${side('achGo', '🏆', 'Trophies', '')}${side('heroesGo', '👥', 'Heroes', '')}</div>
       </div>
       ${teaser}
       <div class="lb-play">
@@ -181,6 +183,60 @@ const UI = {
     App.menuHeroCanvas = document.getElementById('menu-hero');
     if (!d.seenIntro) { d.seenIntro = true; Save.save(); this.showHelp(); }
     else if (dailyReady && this._dailyPopped !== Daily.dayKey() + d.hero.name) { this._dailyPopped = Daily.dayKey() + d.hero.name; setTimeout(() => { if (this.cur === 'menu' && !this.root.querySelector('.modal')) this.showDaily(); }, 450); }
+  },
+  // ---------------- ONLINE (build 17) ----------------
+  titleAccount() {
+    const O = Online;
+    if (O.state === 'in') return `<button class="title-acct on" data-act="account">☁ Signed in as <b>${esc(O.label())}</b></button>`;
+    if (O.state === 'out') return `<div class="title-login"><button class="google" data-act="signIn"><b>G</b> Sign in with Google</button><button class="ghost" data-act="guest">Play as guest</button><small>Sign in to join the global rank and keep your heroes on every device.</small></div>`;
+    if (O.state === 'loading') return '<p class="hint">Connecting…</p>';
+    return '';
+  },
+  showAccount() {
+    const O = Online; let body;
+    if (O.state === 'in') {
+      const ago = O.lastSync ? Math.max(0, Math.round((Date.now() - O.lastSync) / 60000)) : null;
+      body = `<div class="acct-card"><span class="acct-av">${O.user.guest ? '👤' : '✦'}</span><div><b>${esc(O.label())}</b><small>${O.user.guest ? 'Guest account: progress is kept on this browser\'s account only' : 'Google account'}</small></div></div>
+        <p class="hint">☁ Cloud save ${O.synced ? (ago === null ? 'on' : `synced ${ago ? ago + ' min ago' : 'just now'}`) : 'waiting for your choice'} · 🌍 your best hero is on the global rank.</p>
+        <div class="row"><button data-act="syncNow">☁ Save now</button><button data-act="ranks">🌍 Global rank</button></div>
+        ${O.user.guest ? '<button class="google wide" data-act="signIn"><b>G</b> Link a Google account <small>keep this progress and play on any device</small></button>' : ''}
+        <button class="danger wide" data-act="signOut">Sign out</button>`;
+    } else if (O.state === 'out') {
+      body = `<p>Sign in to <b>join the global rank</b> and keep your heroes in the cloud, so you can continue on any device.</p>
+        <button class="google wide" data-act="signIn"><b>G</b> Sign in with Google</button><button class="wide" data-act="guest">Play as guest <small>rank now, link Google later</small></button>`;
+    } else if (O.state === 'loading') body = '<p class="hint">Connecting…</p>';
+    else body = `<p class="hint">${O.reason === 'unreachable' ? 'The online service can\'t be reached right now. Your progress is still saved on this device.' : 'Online features aren\'t set up on this copy of the game.'}</p>`;
+    this.closeModals();
+    this.modal(`<h3>👤 Account</h3>${body}<button data-act="noop" data-close>Close</button>`, 'account-modal');
+  },
+  async showRanks(by) {
+    const O = Online, tabs = [['floor', '🏰 Best floor'], ['cp', '⚔ Power']];
+    const head = `<h3>🌍 Global Rank</h3><div class="seg rank-tabs">${tabs.map(([k, l]) => `<button class="${k === by ? 'sel' : ''}" data-act="ranks" data-arg="${k}">${l}</button>`).join('')}</div>`;
+    const foot = O.state === 'out' ? '<button class="google wide" data-act="signIn"><b>G</b> Sign in to join the rank</button>' : '';
+    this.closeModals();
+    if (!O.api) { this.modal(`${head}<p class="hint">${O.state === 'loading' ? 'Connecting…' : O.reason === 'unreachable' ? 'The rank can\'t be reached right now.' : 'The global rank isn\'t set up on this copy of the game.'}</p><button data-act="noop" data-close>Close</button>`, 'rank-modal'); return; }
+    this.modal(`${head}<div class="rank-list"><p class="hint">Loading…</p></div>${foot}<button data-act="noop" data-close>Close</button>`, 'rank-modal');
+    const box = () => this.root.querySelector('.rank-modal .rank-list');
+    let rows = [], mine = null, myRank = null;
+    try {
+      await O.submit();
+      rows = await O.top(by);
+      mine = O.best; if (mine && O.user) myRank = await O.rankOf(by, mine[by] | 0);
+    } catch (e) { console.warn(e); if (box()) box().innerHTML = '<p class="hint">The rank can\'t be loaded right now. Try again later.</p>'; return; }
+    if (!box()) return; // closed meanwhile
+    const uid = O.user && O.user.uid, medal = ['🥇', '🥈', '🥉'];
+    const line = (r, i) => { const K = CLASSES[r.cls], v = by === 'cp' ? fmt(r.cp | 0) : `F${r.floor | 0}`;
+      return `<div class="rk ${r.id === uid ? 'me' : ''}"><span class="pos">${medal[i] || i + 1}</span><div class="who"><b>${esc(String(r.name || 'Hero'))}</b><small style="color:${K ? TIER_COLORS[K.tier] : '#aaa'}">${K ? esc(K.name) : '?'} · Lv ${r.level | 0}${r.guest ? ' · guest' : ''}</small></div><span class="val">${v}</span></div>`; };
+    box().innerHTML = rows.length ? rows.map(line).join('') : '<p class="hint">No heroes on the rank yet. Be the first!</p>';
+    if (mine && myRank) box().insertAdjacentHTML('afterend', `<div class="rk me mine"><span class="pos">#${myRank}</span><div class="who"><b>You · ${esc(mine.name)}</b><small>${by === 'cp' ? 'Power' : 'Best floor'}</small></div><span class="val">${by === 'cp' ? fmt(mine.cp | 0) : 'F' + (mine.floor | 0)}</span></div>`);
+  },
+  showSyncChoice(cloud, local) {
+    Online._choice = cloud;
+    const s = cloud.summary || {}, when = (t) => t ? new Date(t).toLocaleString() : '?';
+    const card = (title, x, t, act, label) => `<div class="sync-card"><b>${title}</b><small>${x.heroes | 0} hero${(x.heroes | 0) === 1 ? '' : 'es'} · best floor ${x.best | 0}</small><small>${(x.names || []).map((n) => esc(String(n))).join(', ')}</small><small>Saved ${when(t)}</small><button class="${act === 'useCloud' ? 'gold' : ''}" data-act="${act}">${label}</button></div>`;
+    this.closeModals();
+    this.modal(`<h3>☁ Two saves found</h3><p class="hint">This device and your account have different progress. Pick the one to keep: the other is replaced.</p>
+      <div class="sync-choice">${card('Cloud save', s, cloud.savedAt, 'useCloud', 'Use cloud save')}${card('This device', local, Save.data.savedAt, 'keepLocal', 'Keep this device')}</div>`, 'sync-modal');
   },
   showDaily() {
     const D = Daily.state(), ready = Daily.canClaim(), cur = ready ? Daily.nextDay() : D.streak;
@@ -228,6 +284,14 @@ const UI = {
     go(id) { this.closeModals(); ({ play: () => this.showPlay(), character: () => this.showCharacter(), classes: () => this.showClasses(), skills: () => this.showSkills(), armory: () => this.showArmory(), equipment: () => this.showEquipment(), achievements: () => this.showAchievements(), story: () => this.showStoryScreen(), heroes: () => this.showHeroes(), settings: () => this.showSettings() })[id](); },
     help() { this.showHelp(); },
     daily() { this.showDaily(); },
+    account() { this.showAccount(); },
+    ranks(by) { this.showRanks(by || 'floor'); },
+    signIn() { Online.signIn(); },
+    guest() { Online.guest(); },
+    signOut() { Online.signOut(); this.closeModals(); },
+    syncNow() { Online.pushNow().then(() => { this.toast('☁ Saved to the cloud', '#60d0ff'); if (this.root.querySelector('.account-modal')) this.showAccount(); }); },
+    useCloud() { if (Online._choice) Online.useCloud(Online._choice); },
+    keepLocal() { Online.keepLocal(); },
     quests() { this.showQuests(); },
     storyGo() { this.showStoryScreen(); },
     achGo() { this.showAchievements(); },
@@ -707,7 +771,7 @@ const UI = {
     const slider = (k, label) => `<label class="slider"><span>${label}</span><input type="range" min="0" max="1" step="0.05" value="${s[k]}" data-set="${k}"><b>${Math.round(s[k] * 100)}</b></label>`;
     const tog = (k, label, desc) => `<button class="toggle ${s[k] ? 'on' : ''}" data-act="toggle" data-arg="${k}"><span>${label}<small>${desc || ''}</small></span><i></i></button>`;
     const seg = (k, label, opts) => `<div class="setrow"><span>${label}</span><div class="seg small">${opts.map(([v, l]) => `<button class="${String(s[k]) === String(v) ? 'sel' : ''}" data-act="setOpt" data-arg="${k}|${v}">${l}</button>`).join('')}</div></div>`;
-    return `<section><h3>Audio</h3>${slider('master', 'Master volume')}${slider('music', 'Music')}${slider('sfx', 'Sound effects')}</section>
+    return `${inGame ? '' : '<section><div class="row"><button data-act="help">❔ How to play</button></div></section>'}<section><h3>Audio</h3>${slider('master', 'Master volume')}${slider('music', 'Music')}${slider('sfx', 'Sound effects')}</section>
       <section><h3>Gameplay</h3>${tog('autoFire', 'Auto attack', 'Attack automatically (recommended on mobile)')}${tog('autoAim', 'Auto target', 'Lock onto enemies automatically (🎯 button or T to switch)')}${seg('targetPri', 'Target priority', [['smart', 'Smart'], ['nearest', 'Nearest'], ['weakest', 'Weakest'], ['strongest', 'Strongest']])}${tog('shake', 'Screen shake')}${tog('dmgNumbers', 'Damage numbers')}</section>
       <section><h3>Touch controls</h3>${seg('btnSize', 'Button size', [[0.85, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Huge']])}${tog('leftHanded', 'Left-handed layout', 'Buttons on the left, joystick on the right')}${tog('aimDrag', 'Drag to aim skills', 'Tap a skill to auto-target · drag from it to aim · drag back to cancel')}${tog('haptics', 'Vibration', 'Buzz on button press and when skills are ready')}</section>
       <section><h3>Performance</h3>${seg('quality', 'Graphics', [['auto', 'Auto'], ['low', 'Low'], ['med', 'Medium'], ['high', 'High']])}${seg('maxEnemies', 'Max enemies', [[0, 'Auto'], [120, '120'], [200, '200'], [300, '300']])}${tog('showFps', 'Show FPS')}</section>
