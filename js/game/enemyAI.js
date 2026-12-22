@@ -17,10 +17,11 @@ Object.assign(Game.prototype, {
     const tot = this.totalDamage || 0, sample = (tot - T.last) / T.t; T.last = tot; T.t = 0;
     if (this.enemies.length > 3 && !this.traveling) T.dps += (sample - T.dps) * (sample > T.dps ? 0.15 : 0.05);
     const w = this.wave, s = p.stats;
-    const hpT = Math.pow(clamp(T.dps / (200 * this.hpScale(w)), 1, 1e8), 0.85);
+    // light safety net only (build 12): getting stronger must be felt, so the horde catches up slowly
+    const hpT = Math.pow(clamp(T.dps / (260 * this.hpScale(w)), 1, 1e8), 0.6);
     T.hp = Math.max(hpT, T.hp * 0.99);
     const ehp = s.maxHp * (1 + s.armor / 100) / Math.max(0.2, 1 - s.dr) + (s.maxShield || 0);
-    T.dmg = Math.pow(clamp(ehp / (100 * (1 + 0.1 * (w - 1))), 1, 1e5), 0.7);
+    T.dmg = Math.pow(clamp(ehp / (120 * (1 + 0.1 * (w - 1))), 1, 1e5), 0.55);
   },
   speedScale(w) { return 1 + Math.min(0.35, 0.008 * (w - 1)); },
   spawnEnemy(type, x, y, o = {}) {

@@ -8,6 +8,8 @@
 const TIER_NAMES = ['', 'Basic', 'Advanced', 'Elite', 'Legendary', 'Mythical'];
 const TIER_COLORS = ['', '#b8c0cc', '#5ad06a', '#4aa0ff', '#c060ff', '#ff9a20'];
 const TIER_MULT = [1, 1, 1.25, 1.55, 1.95, 2.5];
+// power budget: per-level and per-rank growth of the hero's base stats
+const LEVEL_ATK_BONUS = 0.01, LEVEL_HP_BONUS = 0.015, RANK_BONUS = 0.015;
 
 const SKIN = { warrior: '#f0c8a0', archer: '#e8bc94', mage: '#f6d8bc', assassin: '#d8a880' };
 const HAIR = { warrior: '#7a4a28', archer: '#c8702a', mage: '#e8e8f8', assassin: '#2a2038' };
@@ -443,7 +445,7 @@ const EVO_REQ = {
   4: { level: 32, rank: 9, bosses: 6, kills: 500, skillLvl: 3, mats: { shard: 60, core: 6, scale: 2 }, coins: 18000 },
   5: { level: 50, rank: 12, bosses: 10, kills: 1500, skillLvl: 5, mats: { shard: 150, core: 20, scale: 12, essence: 5 }, coins: 90000, special: 'dragonEvo' },
 };
-// cumulative class-rank XP. Ranks 11-30 are the long climb (+3% HP/attack and 1 SP each).
+// cumulative class-rank XP. Ranks 11-30 are the long climb (+1.5% HP/attack and 1 SP each).
 const CLASS_RANK_XP = [0, 0, 400, 1100, 2200, 3800, 6000, 9000, 13000, 18500, 26000];
 for (let r = 11; r <= 30; r++) CLASS_RANK_XP[r] = Math.round(CLASS_RANK_XP[r - 1] + (CLASS_RANK_XP[r - 1] - CLASS_RANK_XP[r - 2]) * 1.08);
 const MAX_RANK = 30;

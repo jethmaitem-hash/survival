@@ -5,7 +5,9 @@
 // weapon levels and evolutions. Data lives in data/classKit.js.
 // =====================================================================
 // Upgrades that may keep stacking past their cap at diminishing strength ("Limit Break"): cards with lb:true
-function limitBreakMult(beyond) { return 0.5 / (1 + beyond * 0.25); }
+// Limit Break: at most LB_MAX extra ranks past a card's cap, each at half value
+const LB_MAX = 3;
+function limitBreakMult(beyond) { return 0.5; }
 const PROJ_KINDS = new Set(['bullet', 'shotgun', 'rocket', 'grenade', 'meteor', 'laser']);
 const ROMAN = ['', 'I', 'II', 'III'];
 Object.assign(Game.prototype, {
@@ -109,7 +111,7 @@ Object.assign(Game.prototype, {
       if (c.tier !== 'spec' && !this.tierOpen(c.path, c.tier)) continue;
       if (!this.upgradeUseful(c)) continue;
       if (have >= c.max) {
-        if (c.lb) pool.push({ w: c.spoils ? 1 : 3, c: { type: 'card', id: c.id, rarity: this.rollUpRarity(minR), lb: true } });
+        if (c.lb && have - c.max < LB_MAX) pool.push({ w: c.spoils ? 1 : 3, c: { type: 'card', id: c.id, rarity: this.rollUpRarity(minR), lb: true } });
         continue;
       }
       let w = c.tier === 1 ? (c.spoils ? 2.5 : 6) : c.tier === 2 ? 11 : c.tier === 3 ? 16 : 10;
@@ -135,7 +137,7 @@ Object.assign(Game.prototype, {
         const C = CARD_BY_ID[c.id], have = p.upgrades[c.id] || 0, P = pathOf(C.arch, C.path);
         const tierLbl = C.tier === 'spec' ? `${CLASSES[C.branch].name} Specialization` : C.spoils ? 'Spoils' : `${P.name} · Tier ${ROMAN[C.tier]}`;
         const mult = c.lb ? limitBreakMult(have - C.max) : 1;
-        return { title: (c.lb ? 'Limit Break: ' : '') + C.name, desc: cardText(C, c.rarity, mult) + (c.lb ? ' (no cap)' : ''), icon: C.icon, color: C.tier === 1 ? RARITY[c.rarity].color : P.color, rarity: c.rarity, tag: tierLbl, lvl: c.lb ? `${have} → ${have + 1}` : `${have} → ${have + 1} / ${C.max}`, pathColor: P.color, keystone: C.tier === 3 };
+        return { title: (c.lb ? 'Limit Break: ' : '') + C.name, desc: cardText(C, c.rarity, mult) + (c.lb ? ` (Limit Break ${have - C.max + 1}/${LB_MAX})` : ''), icon: C.icon, color: C.tier === 1 ? RARITY[c.rarity].color : P.color, rarity: c.rarity, tag: tierLbl, lvl: c.lb ? `${have} → ${have + 1}` : `${have} → ${have + 1} / ${C.max}`, pathColor: P.color, keystone: C.tier === 3 };
       }
       case 'weapon': { const W = WEAPONS[c.id]; return { title: W.name, desc: W.desc, icon: 'w:' + c.id, color: RARITY[c.rarity].color, rarity: c.rarity, tag: 'New Weapon', lvl: 'NEW' }; }
       case 'wlevel': { const W = WEAPONS[c.w.id]; return { title: W.name, desc: WEAPON_LEVELS[c.w.level + 1].t, icon: 'w:' + c.w.id, color: RARITY[c.w.rarity].color, rarity: c.w.rarity, tag: 'Weapon Upgrade', lvl: `Lv ${c.w.level} → ${c.w.level + 1}` }; }

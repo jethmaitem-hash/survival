@@ -11,11 +11,14 @@ Object.assign(Game.prototype, {
     const p = this.player, s = p.stats;
     let d = base;
     if (!o.raw) d *= s.dmgMult;
-    if (s.rage) d *= 1 + s.rage * (1 - p.hp / s.maxHp);
-    if (s.execute && e.hp < e.maxHp * 0.3) d *= 1 + s.execute;
-    if ((e.boss || e.elite) && p.flags.eliteBonus) d *= 1 + p.flags.eliteBonus;
-    if (e.markT > 0) d *= 1 + e.markAmp;
-    if (p.flags.shatter) { if (e.frozenT > 0) d *= 1 + p.flags.shatter; else if (e.slowT > 0) d *= 1 + p.flags.shatter * 0.5; }
+    // SITUATIONAL bucket: rage, execute, elite hunter, marks and shatter ADD together, then multiply once
+    let sit = 0;
+    if (s.rage) sit += s.rage * (1 - p.hp / s.maxHp);
+    if (s.execute && e.hp < e.maxHp * 0.3) sit += s.execute;
+    if ((e.boss || e.elite) && p.flags.eliteBonus) sit += p.flags.eliteBonus;
+    if (e.markT > 0) sit += e.markAmp;
+    if (p.flags.shatter) { if (e.frozenT > 0) sit += p.flags.shatter; else if (e.slowT > 0) sit += p.flags.shatter * 0.5; }
+    if (sit) d *= 1 + sit;
     if (o.far) d *= o.far;
     let crit = false;
     if (!o.noCrit) {

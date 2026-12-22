@@ -141,13 +141,14 @@ const Prog = {
   },
   finalStats(classId, mods) {
     const d = Save.data, C = CLASSES[classId], tm = TIER_MULT[C.tier], L = d.level;
-    // class rank: +3% HP and attack per rank for the class you play
-    const rk = 1 + 0.03 * (((d.classes[classId] || {}).rank || 1) - 1);
+    // POWER BUDGET (build 12): base power comes mainly from class tier and gear/cards.
+    // Hero level (+1% ATK, +1.5% HP per level) and class rank (+1.5% HP and ATK per rank) are progress markers, not the engine.
+    const rk = 1 + RANK_BONUS * (((d.classes[classId] || {}).rank || 1) - 1);
     const m = (k) => mods[k] || 0;
-    const maxHp = Math.max(30, (100 + m('hp')) * (1 + m('hpPct')) * tm * (1 + 0.025 * (L - 1)) * rk);
+    const maxHp = Math.max(30, (100 + m('hp')) * (1 + m('hpPct')) * tm * (1 + LEVEL_HP_BONUS * (L - 1)) * rk);
     const s = {
       maxHp,
-      atk: (10 + m('atk')) * tm * (1 + 0.02 * (L - 1)) * rk,
+      atk: (10 + m('atk')) * tm * (1 + LEVEL_ATK_BONUS * (L - 1)) * rk,
       dmgMult: 1 + m('atkPct'),
       atkSpd: Math.max(0.3, 1 + m('atkSpd')),
       speed: 205 * Math.max(0.4, 1 + m('speedPct')),

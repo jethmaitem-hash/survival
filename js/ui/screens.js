@@ -366,7 +366,7 @@ const UI = {
     this.screen('character', 'Character', `
       <div class="char-top"><img src="${this.heroImg(id, true)}"><div>
         <h3>Survivor · Level ${d.level}</h3><div class="xpbar"><i style="width:${d.level >= MAX_LEVEL ? 100 : d.xp / need * 100}%"></i><span>${d.level >= MAX_LEVEL ? 'MAX' : fmt(d.xp) + ' / ' + fmt(need) + ' XP'}</span></div>
-        <h4 style="color:${TIER_COLORS[C.tier]}">${esc(C.name)} — Rank ${rec.rank}/${MAX_RANK} <small>${rankTitle(rec.rank)} · +${(rec.rank - 1) * 3}% HP &amp; ATK</small></h4><div class="xpbar rank"><i style="width:${rankNeed ? rec.rxp / rankNeed * 100 : 100}%"></i><span>${rankNeed ? fmt(rec.rxp) + ' / ' + fmt(rankNeed) + ' class XP' : 'MAX RANK'}</span></div>
+        <h4 style="color:${TIER_COLORS[C.tier]}">${esc(C.name)} — Rank ${rec.rank}/${MAX_RANK} <small>${rankTitle(rec.rank)} · +${+((rec.rank - 1) * RANK_BONUS * 100).toFixed(1)}% HP &amp; ATK</small></h4><div class="xpbar rank"><i style="width:${rankNeed ? rec.rxp / rankNeed * 100 : 100}%"></i><span>${rankNeed ? fmt(rec.rxp) + ' / ' + fmt(rankNeed) + ' class XP' : 'MAX RANK'}</span></div>
         <p class="pass"><b>${esc(C.passive.name)}:</b> ${esc(C.passive.desc)}</p>${(() => { const SP = specialtyOf(id); return SP ? `<p class="pass"><b>Specialty · ${esc(SP.name)}:</b> ${esc(SP.desc)}</p>` : ''; })()}
       </div></div>
       <section><h3>Attributes <small>(permanent, before run upgrades)</small></h3><div class="stat-grid">${rows.map((r) => `<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')}</div></section>
