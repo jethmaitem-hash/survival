@@ -185,9 +185,17 @@ const UI = {
     else if (dailyReady && this._dailyPopped !== Daily.dayKey() + d.hero.name) { this._dailyPopped = Daily.dayKey() + d.hero.name; setTimeout(() => { if (this.cur === 'menu' && !this.root.querySelector('.modal')) this.showDaily(); }, 450); }
   },
   // ---------------- ONLINE (build 17) ----------------
+  avatarBtn(cls) {
+    const u = Online.user || {}, name = u.guest ? '' : (u.name || ''), ch = name.trim().charAt(0).toUpperCase();
+    const cols = ['#1a73e8', '#d93025', '#188038', '#e37400', '#8430ce', '#007b83', '#c5221f', '#3c4043'];
+    let h = 0; for (const c of String(u.uid || name || 'x')) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    const face = ch ? esc(ch) : '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c.8-4.6 4.2-7 8.5-7s7.7 2.4 8.5 7z"/></svg>';
+    return `<button class="${cls}" style="--av:${cols[h % cols.length]}" data-act="account" aria-label="Account">${face}</button>`;
+  },
   titleAccount() {
     const O = Online;
-    if (O.state === 'in') return `<button class="title-acct on" data-act="account">☁ Signed in as <b>${esc(O.label())}</b></button>`;
+    // signed in: a plain round avatar in the corner (like Gmail); the name shows only in the account panel
+    if (O.state === 'in') return this.avatarBtn('title-avatar');
     if (O.state === 'out') return `<div class="title-login"><button class="google" data-act="signIn"><b>G</b> Sign in with Google</button><button class="ghost" data-act="guest">Play as guest</button><small>Sign in to join the global rank and keep your heroes on every device.</small></div>`;
     if (O.state === 'loading') return '<p class="hint">Connecting…</p>';
     return '';

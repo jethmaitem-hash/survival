@@ -653,3 +653,6 @@ button.google small { flex-basis: 100%; color: #555; font-weight: 500; }
 .lo-card.locked{opacity:.55;filter:grayscale(.6)}
 .lo-card i{position:absolute;left:8px;bottom:4px;line-height:1;font-style:normal;font-size:10px;color:#60ff90}
 .lo-card i.own{color:#999}
+
+/* home screen account avatar (build 26): generic round avatar like Gmail, no name shown */
+button.title-avatar.title-avatar { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 5; width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 50% !important; border: 2px solid rgba(255,255,255,.85) !important; background: var(--av) !important; background-image: none !important; color: #fff; font: 600 18px/1 "Trebuchet MS", sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,.45); }
