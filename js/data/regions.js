@@ -1,10 +1,10 @@
 'use strict';
 // =====================================================================
-// THE HOLLOW TOWER — Endless mode is a 1000-floor climb. Every floor is
+// THE HOLLOW TOWER — Endless mode is a 300-floor climb. Every floor is
 // its own stage: slay enough foes to reveal the stairway up. The tower is
 // built in 10-floor sections themed after six lands that repeat (stronger
 // each time) on the way up. A guardian holds every 10th floor, and the
-// Hollow King waits at the very top, on floor 1000.
+// Hollow King waits at the very top, on floor 300.
 // =====================================================================
 const REGIONS = [
   { id: 'fields', arena: 'grassland', name: 'The Verdant Fields', boss: 'golem', color: '#8ee060',
@@ -26,7 +26,7 @@ const REGIONS = [
     ids: ['voidm', 'stalker', 'reaper', 'darkknight', 'necro', 'firedemon'], mod: 'shielded',
     line: 'Beyond the last gate there is no ground, only the King\'s hunger.' },
 ];
-const REGION_WAVES = 10, TOWER_FLOORS = 1000;
+const REGION_WAVES = 10, TOWER_FLOORS = 300;
 // section (land) index 0..5 and loop number for a floor; the last section is always the Throne
 function regionOf(w) {
   w = Math.max(1, w);
@@ -34,10 +34,59 @@ function regionOf(w) {
   const idx = w > TOWER_FLOORS - REGION_WAVES ? REGIONS.length - 1 : n % REGIONS.length;
   return { idx, loop, R: REGIONS[idx], section: n + 1 };
 }
-// kills needed to clear a regular floor
-function floorNeed(w) { return Math.min(160, Math.round(26 + w * 2)); }
+// ---------------------------------------------------------------------
+// FLOOR PLANS — every floor of a section is its own place on the road up:
+// a named location, a map layout, a floor type and a time of day (each
+// section runs from dawn on its first floor to night at its guardian).
+// Plans are fixed per floor number, so a retried floor looks the same.
+// ---------------------------------------------------------------------
+const REGION_PLACES = {
+  fields: ['Old Farmstead', 'Mill Crossing', 'Scarecrow Rows', 'Bandit Camp', 'Flooded Meadow', "Shepherd's Ruins", 'Standing Stones', 'Burned Village', 'Barrow Hills', "Golem's Barrow"],
+  forest: ['Forest Edge', "Hunter's Lodge", 'Mossy Ruins', 'Silk Thicket', 'Witch Pond', 'Fallen Oak', 'Spider Hollow', 'Moonlit Glade', 'Webbed Shrine', "The Queen's Nest"],
+  ashen: ['Cinder Road', 'Slag Fields', 'Broken Forge', 'Lava Crossing', 'Bone Dunes', 'Imp Warrens', 'Obsidian Gate', 'Ember Shrine', 'Smoking Pits', 'The Demon Forge'],
+  frost: ['Snowbound Pass', 'Frozen Camp', 'Ice Cave Mouth', 'Glacier Bridge', "Soldiers' Grave", 'Whiteout Ridge', 'Rime Chapel', 'Crystal Hollow', 'The Death March', "The Lich's Throne"],
+  citadel: ['Outer Gate', 'Market Ruins', 'Burned Barracks', 'Cathedral Steps', "Knights' Graves", 'Royal Gardens', 'Inner Wall', 'Dragon Scars', 'Throne Road', "The Dragon's Roost"],
+  throne: ['Edge of Nothing', 'Floating Stairs', 'Mirror Hall', 'Shattered Sky', 'Hungering Dark', 'Echo Chamber', 'Starless Bridge', 'Crown Vault', 'The Last Gate', 'The Hollow Throne'],
+};
+// map layouts: how the floor is built and where the stairway waits
+const FLOOR_LAYOUTS = {
+  road: { name: 'Road', hint: 'Follow the road east: the stairway waits at its end' },
+  open: { name: 'Open ground', hint: 'The stairway is marked on your map' },
+  grove: { name: 'Thickets', hint: 'Paths wind between thickets toward the stairway' },
+  ruins: { name: 'Ruins', hint: 'Broken walls hide the way: follow the marker' },
+  clearing: { name: 'Clearing', hint: 'A wide clearing: the stairway lies at its edge' },
+  arena: { name: 'Arena', hint: '' },
+};
+// floor types: what the floor asks of you
+const FLOOR_KINDS = {
+  battle: { name: 'Battle', need: 1, pop: 1, rate: 1, hp: 1, elite: 0, color: '#ffd84a', desc: 'Slay the foes, then the Floor Captain' },
+  elite: { name: 'Elite Hunt', need: 0.6, pop: 0.6, rate: 0.7, hp: 1, elite: 0.3, color: '#ff9040', desc: 'Fewer, deadlier foes. Elites count triple' },
+  horde: { name: 'Horde', need: 1.4, pop: 1.5, rate: 1.7, hp: 0.65, elite: 0, color: '#ff5060', desc: 'A flood of weaker foes. Keep moving' },
+  guardian: { name: 'Guardian', need: 0, pop: 0, rate: 0, hp: 1, elite: 0, color: '#ff3030', desc: 'Defeat the guardian' },
+};
+function floorHash(w) { let h = (w * 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; return h >>> 0; }
+function floorPlan(w) {
+  w = Math.max(1, w);
+  const r = regionOf(w), i = (w - 1) % REGION_WAVES, h = floorHash(w);
+  const place = (REGION_PLACES[r.R.id] || [])[i] || r.R.name;
+  if (w % REGION_WAVES === 0) return { w, i, place, layout: 'arena', kind: 'guardian', dark: 0.36, R: r.R };
+  // the first floor of every section is the road into the new land
+  // each section shuffles its own order of layouts, so neighbouring floors never look alike
+  // the road leads into the land (1st floor) and through its heart (6th floor)
+  const order = ['open', 'grove', 'ruins', 'clearing'].map((k, j) => [k, floorHash(r.section * 7 + j)]).sort((x, y) => x[1] - y[1]).map((x) => x[0]);
+  const layout = i === 0 || i === 5 ? 'road' : order[(i - 1 - (i > 5 ? 1 : 0)) % order.length];
+  // floors 1-3 teach the basics; then about 1 in 4 floors is an Elite Hunt and 1 in 5 a Horde, never twice in a row
+  let kind = 'battle';
+  if (w > 3) { const k = (h >>> 8) % 100; kind = k < 25 ? 'elite' : k < 45 ? 'horde' : 'battle'; if (kind !== 'battle' && w > 4 && floorPlanKind(w - 1) === kind) kind = 'battle'; }
+  return { w, i, place, layout, kind, dark: 0.02 + i * 0.035, R: r.R };
+}
+function floorPlanKind(w) { if (w % REGION_WAVES === 0 || w <= 3) return w % REGION_WAVES === 0 ? 'guardian' : 'battle'; const k = (floorHash(w) >>> 8) % 100; return k < 25 ? 'elite' : k < 45 ? 'horde' : 'battle'; }
+// kills needed to clear a regular floor: grows quickly early, then levels off (26 on floor 1, ~40 on 10,
+// ~60 on 50, capped at 80) so high floors stay brisk; the floor type scales it. Elites count 3, champions 5.
+function floorBaseNeed(w) { return Math.min(80, Math.round(22 + 9 * Math.log2(1 + w / 3))); }
+function floorNeed(w) { const K = FLOOR_KINDS[floorPlan(w).kind]; return Math.max(8, Math.round(floorBaseNeed(w) * K.need)); }
 // guardian of a 10th floor: the land's guardian; the Throne sections (until the top) send
-// a past guardian back, and floor 1000 is the Hollow King himself
+// a past guardian back, and floor 300 is the Hollow King himself
 function floorGuardian(w) {
   const r = regionOf(w);
   if (w >= TOWER_FLOORS) return { id: 'hollowking', slot: 5, cycle: r.loop, evo: false };
@@ -47,6 +96,6 @@ function floorGuardian(w) {
 }
 function towerData() {
   const d = Save.data; d.tower = d.tower || {};
-  const t = d.tower; t.best = t.best || 0; t.checkpoint = t.checkpoint || 1;
+  const t = d.tower; t.best = Math.min(TOWER_FLOORS, t.best || 0); t.checkpoint = clamp(t.checkpoint || 1, 1, TOWER_FLOORS);
   return t;
 }

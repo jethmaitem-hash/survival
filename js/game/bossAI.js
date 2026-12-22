@@ -13,10 +13,10 @@ Object.assign(Game.prototype, {
     // a guardian is a wall: it always takes a real fight, however strong you are
     // (measured DPS counts area damage on every enemy, so a guardian only "receives" a share of it)
     const minFight = (25 + (slot || 0) * 7 + Math.min(cycle, 10) * 4 + affixes.length * 6) * (B.final ? 2 : 1) * 0.8;
-    const hp = Math.max(baseHp * this.hpScale(w) * 0.6 * (1 + cycle * 0.5) * (evo ? 1.6 : 1) * (1 + this.diff.hp) * (1 + affixes.length * 0.12) * th.hp, th.dps * minFight);
+    const hp = Math.max(baseHp * this.hpScale(w) * 0.6 * (1 + cycle * 0.5) * (evo ? 1.6 : 1) * (1 + this.diff.hp) * (1 + affixes.length * 0.12) * th.hp * (w <= 10 ? 0.55 : w <= 20 ? 0.75 : 1), th.dps * minFight * (w <= 20 ? 0.7 : 1)); // the first guardians are fought by base / advanced classes
     const e = {
       id: uid(), type: id, def: { ...B, look: B.look, xp: B.xp }, boss: true, bdef: B, evo, name: evo ? B.evoName : B.name,
-      x, y, r: B.r, hp, maxHp: hp, dmg: B.dmg * this.dmgScale(w) * (1 + this.diff.dmg) * (evo ? 1.25 : 1) * th.dmg * (w <= 10 ? 0.55 : w <= 20 ? 0.8 : 1), speed: B.speed * (evo ? 1.1 : 1), scale: 1, mods: [], elite: true,
+      x, y, r: B.r, hp, maxHp: hp, dmg: B.dmg * this.dmgScale(w) * (1 + this.diff.dmg) * (evo ? 1.25 : 1) * th.dmg * (w <= 10 ? 0.38 : w <= 20 ? 0.6 : w <= 40 ? 0.85 : 1), speed: B.speed * (evo ? 1.1 : 1), scale: 1, mods: [], elite: true,
       kx: 0, ky: 0, anim: 'walk', animT: 0, hurtT: 0, atkT: 0, facing: 1, slowT: 0, slowAmt: 0, frozenT: 0, stunT: 0, burn: { dps: 0, t: 0 }, poison: { dps: 0, t: 0 }, dotT: 0, markT: 0, markAmp: 0, contactCd: 0, modT: 99,
       ai: { t: 0, cd: 2.5, cd2: 0, state: 'move', st: 0 }, phase: 1, actT: 0, last: null, stance: 0, sheet: enemySheet(B.look, evo), alpha: 1, entering: 1.2,
       affixes, affT: 4, slot: slot || 0, duel: !!this.journey,

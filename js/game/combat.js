@@ -117,7 +117,7 @@ Object.assign(Game.prototype, {
     e.dead = true; e.deathT = 0;
     if (!e.noCorpse) { this.corpses.push(e); if (this.corpses.length > 70) this.corpses.shift(); }
     const p = this.player;
-    if (!e.summoned || e.def.xp >= 1) { this.kills++; if (!e.objective) this.floorKills = (this.floorKills || 0) + 1; this.killsBy[e.type] = (this.killsBy[e.type] || 0) + 1; }
+    if (!e.summoned || e.def.xp >= 1) { this.kills++; if (!e.objective) this.floorKills = (this.floorKills || 0) + (e.champion ? 5 : e.elite ? 3 : 1); this.killsBy[e.type] = (this.killsBy[e.type] || 0) + 1; }
     if (src) this.weaponKills[src] = (this.weaponKills[src] || 0) + 1;
     p.combo++; p.comboT = 2.5; this.maxCombo = Math.max(this.maxCombo, p.combo);
     p.ult = Math.min(100, p.ult + (e.boss ? 40 : e.elite ? 4 : 0.6) * p.stats.ultCharge);
@@ -138,10 +138,10 @@ Object.assign(Game.prototype, {
   },
   dropLoot(e) {
     const p = this.player, w = this.wave;
-    const xpv = e.def.xp * (1 + (w - 1) * 0.12) * (e.elite ? 4 : 1) * (e.mods && e.mods.length ? 1 + e.mods.length * 0.6 : 1);
+    const xpv = e.def.xp * (1 + (w - 1) * 0.07) * (e.elite ? 4 : 1) * (e.mods && e.mods.length ? 1 + e.mods.length * 0.6 : 1);
     if (xpv > 0) this.spawnXp(e.x, e.y, xpv * (this.journey && this.boss && !e.boss ? 0.4 : 1));
     if (chance(0.22 + (e.elite ? 1 : 0))) this.spawnPickup('coin', e.x + rand(-8, 8), e.y + rand(-8, 8), Math.ceil((1 + w * 0.15) * (e.elite ? 6 : 1) * p.stats.goldMult));
-    const rd = 1 + p.stats.rareDrop;
+    const rd = 1 + Math.min(1, p.stats.rareDrop); // luck helps, but at most doubles drop chances
     if (e.objective) return; // trial targets have their own rewards
     if (chance(0.008 * rd)) this.spawnPickup('potion', e.x, e.y);
     if (chance(0.004 * rd)) this.spawnPickup(pick(['shieldorb', 'dmgboost', 'speedboost', 'magnet']), e.x, e.y);
@@ -149,13 +149,14 @@ Object.assign(Game.prototype, {
     if (chance((e.elite ? 0.3 : e.mods && e.mods.length ? 0.08 : 0.003) * rd)) this.spawnPickup('ultorb', e.x + rand(-10, 10), e.y);
     if (e.elite || (e.mods && e.mods.length)) {
       if (e.elite) this.spawnPickup('shard', e.x + 10, e.y, 1 + (e.mods.length > 1 ? 1 : 0));
-      if (chance((e.elite ? 0.3 : 0.08) * rd)) this.spawnPickup('goldchest', e.x, e.y);
-      if (chance((e.elite ? 0.16 : 0.04) * rd)) this.spawnPickup('item', e.x - 10, e.y, genItem(w, p.stats.rareDrop, null, null, this.lootArch()));
+      // chests (an extra upgrade pick) and gear are rewards, not confetti: the Floor Captain is the floor's sure chest
+      if (!e.captain && chance((e.elite ? 0.12 : 0.015) * rd)) this.spawnPickup('goldchest', e.x, e.y);
+      if (chance((e.elite ? 0.07 : 0.012) * rd)) this.spawnPickup('item', e.x - 10, e.y, genItem(w, p.stats.rareDrop, null, null, this.lootArch()));
       if (e.captain) { this.spawnPickup(this.wave % 5 === 0 ? 'legendchest' : 'goldchest', e.x, e.y); this.spawnPickup('shard', e.x, e.y + 12, 1); }
       else if (e.champion) { this.spawnPickup('legendchest', e.x, e.y); this.spawnPickup('shard', e.x, e.y + 12, 3); this.spawnPickup('ultorb', e.x - 14, e.y); }
       if (e.bounty) this.spawnPickup('item', e.x - 10, e.y + 10, genItem(w + 2, p.stats.rareDrop + 0.5, chance(0.3) ? 'epic' : 'rare', null, this.lootArch()));
     }
-    if (chance(0.0022 * rd)) this.spawnPickup('item', e.x, e.y, genItem(w, p.stats.rareDrop, null, null, this.lootArch()));
+    if (chance(0.0008 * rd)) this.spawnPickup('item', e.x, e.y, genItem(w, p.stats.rareDrop, null, null, this.lootArch()));
   },
   spawnXp(x, y, v) {
     let xpCount = 0, merge = null;

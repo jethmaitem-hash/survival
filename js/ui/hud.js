@@ -105,7 +105,11 @@ const HUD = {
     let ty = pad + 44 * k;
     const thr = g.threat && g.threat.hp >= 1.3 ? `Horde adapts ×${g.threat.hp < 10 ? g.threat.hp.toFixed(1) : Math.round(g.threat.hp)}` : '';
     if (g.activeDiffMods.length || thr) { this.text(ctx, g.activeDiffMods.map((id) => DIFFICULTY_MODS.find((m) => m.id === id).name).concat(thr ? [thr] : []).join(' · '), cx, ty, 8.5 * k, '#ff9070', 'center'); ty += 12; }
-    if (info.theme || info.goal) { this.text(ctx, [info.theme && info.theme.name, info.goal].filter(Boolean).join(' · '), cx, ty, 9 * k, info.theme ? info.theme.color : '#ffc0a0', 'center'); ty += 13; }
+    if (info.step !== undefined) {
+      // tower: where you are, and the one thing to do next
+      this.text(ctx, [info.place, info.theme && info.theme.name].filter(Boolean).join(' · '), cx, ty, 9 * k, info.theme ? info.theme.color : '#ffc0a0', 'center'); ty += 13;
+      if (info.step) { this.text(ctx, info.step, cx, ty, 10 * k, '#fff4c8', 'center'); ty += 14; }
+    } else if (info.theme || info.goal) { this.text(ctx, [info.theme && info.theme.name, info.goal].filter(Boolean).join(' · '), cx, ty, 9 * k, info.theme ? info.theme.color : '#ffc0a0', 'center'); ty += 13; }
     const at = g.ascTrialHud();
     if (at) { this.text(ctx, `✦ ${at.name} · ${at.prog}`, cx, ty, 9 * k, '#ffd84a', 'center'); ty += 13; }
     const th = g.trialHud();
@@ -186,6 +190,13 @@ const HUD = {
     if (g.boss && !g.inView(g.boss.x, g.boss.y, -20)) this.offArrow(ctx, g, g.boss, W, H, '#ff3030');
     if (g.gate && !g.inView(g.gate.x, g.gate.y, -20)) this.offArrow(ctx, g, g.gate, W, H, g.gate.color);
     if (g.captain && !g.captain.dead && !g.inView(g.captain.x, g.captain.y, -20)) this.offArrow(ctx, g, g.captain, W, H, '#ffb040');
+    // the sealed stairway is always pointed at (dim), so you know which way the floor leads
+    if (g.journey && !g.gate && g.stairPos && !g.floorCleared && !g.boss && !g.inView(g.stairPos.x, g.stairPos.y, -20)) { ctx.globalAlpha = 0.45; this.offArrow(ctx, g, g.stairPos, W, H, '#c8c0e0'); ctx.globalAlpha = 1; }
+    // nobody in sight but the quota is not met: point at the nearest foes
+    if (g.journey && !g.floorCleared && !g.boss && !(g.captain && !g.captain.dead)) {
+      if ((g._seekT = (g._seekT || 0) + 1) % 20 === 0) { const n = g.nearestEnemy(g.player.x, g.player.y, 4000); g._seek = n && !g.inView(n.x, n.y, 40) ? n : null; }
+      if (g._seek && !g._seek.dead) { ctx.globalAlpha = 0.7; this.offArrow(ctx, g, g._seek, W, H, '#ff7060'); ctx.globalAlpha = 1; }
+    }
     const tt = g.trialTarget();
     if (tt && !g.inView(tt.x, tt.y, -20)) this.offArrow(ctx, g, tt, W, H, g.trial ? TRIALS[g.trial.type].color : '#ffd84a');
     ctx.restore();
@@ -234,6 +245,8 @@ const HUD = {
     for (const e of g.enemies) { if (e.boss || n++ > 160) continue; ctx.fillRect(x + e.x * sc - 0.75, y + e.y * sc - 0.75, e.elite ? 2.5 : 1.5, e.elite ? 2.5 : 1.5); }
     for (const k of g.pickups) if (k.type.endsWith('chest') || k.type === 'item') { ctx.fillStyle = '#ffd84a'; ctx.fillRect(x + k.x * sc - 1.5, y + k.y * sc - 1.5, 3, 3); }
     if (g.gate) { ctx.fillStyle = g.gate.color; ctx.fillRect(x + g.gate.x * sc - 3, y + g.gate.y * sc - 3, 6, 6); }
+    else if (g.stairPos && g.journey && !g.floorCleared) { ctx.strokeStyle = '#d8d0f0'; ctx.lineWidth = 1.5; ctx.strokeRect(x + g.stairPos.x * sc - 3, y + g.stairPos.y * sc - 3, 6, 6); }
+    if (g.captain && !g.captain.dead) { ctx.fillStyle = '#ffb040'; ctx.beginPath(); ctx.arc(x + g.captain.x * sc, y + g.captain.y * sc, 3, 0, TAU); ctx.fill(); }
     const tt = g.trialTarget(); if (tt) { ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.arc(x + tt.x * sc, y + tt.y * sc, 3, 0, TAU); ctx.fill(); }
     if (g.boss) { ctx.fillStyle = '#ff2020'; ctx.beginPath(); ctx.arc(x + g.boss.x * sc, y + g.boss.y * sc, 3.5, 0, TAU); ctx.fill(); }
     ctx.fillStyle = '#60ff90'; ctx.beginPath(); ctx.arc(x + g.player.x * sc, y + g.player.y * sc, 2.5, 0, TAU); ctx.fill();

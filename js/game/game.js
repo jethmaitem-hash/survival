@@ -199,8 +199,10 @@ class Game {
   }
   ambientDark() {
     // day/night cycle by wave: every 8 waves a night falls; boss fights are dark
-    const phase = ((this.wave - 1) + this.waveT / Math.max(1, this.waveDur)) / 8 * TAU;
-    let d = 0.12 + 0.3 * (0.5 - 0.5 * Math.cos(phase));
+    // tower: each section runs from dawn (its first floor) to night (its guardian)
+    let d;
+    if (this.journey && this.plan) d = 0.08 + this.plan.dark;
+    else { const phase = ((this.wave - 1) + this.waveT / Math.max(1, this.waveDur)) / 8 * TAU; d = 0.12 + 0.3 * (0.5 - 0.5 * Math.cos(phase)); }
     if (this.arenaId === 'forest') d += 0.1;
     d += (ARENAS[this.arenaId] && ARENAS[this.arenaId].dark0) || 0;
     if (this.boss) d += 0.15;

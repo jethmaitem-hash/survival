@@ -7,32 +7,64 @@ const PROP_DEF = {
   wall: { r: 14, oy: 22, scale: 1, wall: true }, crystal: { r: 15, oy: 34, scale: 1 }, torch: { r: 7, oy: 28, scale: 1 }, bush: { r: 0, oy: 4, scale: 1, decor: true },
 };
 Object.assign(Game.prototype, {
-  buildWorld() {
+  // build the floor's map from its plan (see floorPlan in data/regions.js): layout decides where
+  // props stand, where you arrive and where the (sealed) stairway waits
+  buildWorld(floor) {
     const A = ARENAS[this.arenaId];
+    const plan = this.journey ? floorPlan(floor || this.wave || this.startFloor || 1) : { layout: 'open', kind: 'battle', dark: 0, place: '' };
+    this.plan = plan;
     const ctx = document.createElement('canvas').getContext('2d');
     this.groundPattern = ctx.createPattern(Art.img['ground_' + this.arenaId] || (Art.img['ground_' + this.arenaId] = WorldArt.ground(this.arenaId)), 'repeat');
     this.obstacles = []; this.decals = []; this._visibleObstacles = [];
     this.sgrid = new Grid(this.W, this.H, 160);
-    const cx = this.W / 2, cy = this.H / 2, M = 140;
+    const W = this.W, H = this.H, cx = W / 2, cy = H / 2, M = 140, L = plan.layout;
+    // arrival point and stairway point
+    let start = { x: cx, y: cy }, stair = null;
+    if (L === 'road') { start = { x: 430, y: cy }; stair = { x: W - 430, y: cy + rand(-60, 60) }; }
+    else if (this.journey && L !== 'arena') {
+      const a = rand(0, TAU), d = L === 'clearing' ? 1000 : rand(950, 1250);
+      stair = { x: clamp(cx + Math.cos(a) * d, 300, W - 300), y: clamp(cy + Math.sin(a) * d, 300, H - 300) };
+    }
+    this.floorStart = start; this.stairPos = stair;
+    // cluster centres for thickets and ruined rooms
+    const centers = [];
+    if (L === 'grove' || L === 'ruins') for (let i = 0; i < (L === 'grove' ? 9 : 7); i++) centers.push({ x: rand(400, W - 400), y: rand(400, H - 400) });
     const ok = (x, y, r) => {
-      if (dist2(x, y, cx, cy) < 340 * 340) return false;
+      if (dist2(x, y, start.x, start.y) < 340 * 340) return false;
+      if (stair && dist2(x, y, stair.x, stair.y) < 230 * 230) return false;
+      if (L === 'road' && Math.abs(y - cy) < 230) return false; // keep the road open
+      if (L === 'clearing' && dist2(x, y, cx, cy) < 820 * 820) return false;
+      if (L === 'arena' && dist2(x, y, cx, cy) < 900 * 900) return false;
       for (const o of this.obstacles) { const rr = (o.cr || 40) + r + 30; if (dist2(x, y, o.x, o.y) < rr * rr) return false; }
       return true;
     };
-    for (const [kind, count] of Object.entries(A.props)) {
-      const def = PROP_DEF[kind];
+    const posFor = (kind) => {
+      if (L === 'grove' && kind !== 'wall' && chance(0.8)) { const c = pick(centers); return { x: c.x + rand(-1, 1) * rand(0, 230), y: c.y + rand(-1, 1) * rand(0, 200) }; }
+      if (L === 'ruins' && ['wall', 'pillar', 'statue', 'torch'].includes(kind)) {
+        // walls run along the top/bottom of a ruined room, pillars stand at its sides
+        const c = pick(centers), hw = 210, hh = 150;
+        return kind === 'wall' ? { x: c.x + rand(-hw, hw), y: c.y + (chance(0.5) ? -hh : hh) } : { x: c.x + (chance(0.5) ? -hw : hw), y: c.y + rand(-hh, hh) };
+      }
+      if (L === 'road' && kind !== 'bush' && chance(0.7)) return { x: rand(M, W - M), y: cy + (chance(0.5) ? -1 : 1) * rand(250, 560) };
+      return { x: rand(M, W - M), y: rand(M, H - M) };
+    };
+    const mult = { grove: { tree: 1.5, deadtree: 1.5, snowtree: 1.5, bush: 1.4, wall: 0.3 }, ruins: { wall: 4, pillar: 2, statue: 1.5, tree: 0.6, deadtree: 0.6, snowtree: 0.6 }, clearing: { tree: 1.2, deadtree: 1.2, snowtree: 1.2 }, road: { torch: 0.4 }, arena: { wall: 0, torch: 1.5 } }[L] || {};
+    for (const [kind, count0] of Object.entries(A.props)) {
+      const def = PROP_DEF[kind], count = Math.round(count0 * (mult[kind] !== undefined ? mult[kind] : 1));
       for (let i = 0; i < count; i++) {
         let placed = false;
         for (let tries = 0; tries < 20 && !placed; tries++) {
-          const x = rand(M, this.W - M), y = rand(M, this.H - M);
+          const q = posFor(kind), x = clamp(q.x, M, W - M), y = clamp(q.y, M, H - M);
           const cr = def.wall ? 70 : def.r || 20;
           if (!ok(x, y, cr)) continue;
-          const imgs = WorldArt.props[kind];
-          const o = { isObstacle: true, kind, x, y, img: imgs[Math.floor(Math.random() * imgs.length)], flip: Math.random() < 0.5, r: def.r, cr, oy: def.oy, decor: def.decor };
-          if (def.wall) o.circles = [-56, -28, 0, 28, 56].map((dx) => ({ x: x + dx, y: y + 2, r: 15, parent: o }));
-          this.obstacles.push(o); placed = true;
+          this.addProp(kind, x, y);
+          placed = true;
         }
       }
+    }
+    // the road: a dirt track lined with torches from your arrival to the stairway
+    if (L === 'road' && PROP_DEF.torch && WorldArt.props.torch) {
+      for (let x = 620; x < W - 600; x += 380) for (const sgn of [-1, 1]) if (ok(x, cy + sgn * 215, 7) || true) this.addProp('torch', x, cy + sgn * 205);
     }
     for (const o of this.obstacles) {
       if (o.decor) continue;
@@ -41,11 +73,20 @@ Object.assign(Game.prototype, {
     }
     // ground decals
     const dirt = WorldArt.dirtPatch(A.dirt);
-    for (let i = 0; i < 55; i++) this.decals.push({ x: rand(0, this.W), y: rand(0, this.H), img: dirt, s: rand(0.8, 2.2), rot: rand(0, TAU) });
-    if (!A.noDecor) for (let i = 0; i < 90; i++) this.decals.push({ x: rand(0, this.W), y: rand(0, this.H), img: WorldArt.props.mush[0], s: rand(0.8, 1.3), rot: 0 });
-    if (A.lava) { const lava = WorldArt.dirtPatch('#ff5010'); for (let i = 0; i < 40; i++) this.decals.push({ x: rand(0, this.W), y: rand(0, this.H), img: lava, s: rand(0.6, 1.6), rot: rand(0, TAU), glow: true }); }
+    for (let i = 0; i < 55; i++) this.decals.push({ x: rand(0, W), y: rand(0, H), img: dirt, s: rand(0.8, 2.2), rot: rand(0, TAU) });
+    if (L === 'road') for (let x = 300; x < W - 260; x += 60) this.decals.push({ x: x + rand(-15, 15), y: cy + Math.sin(x / 260) * 30 + rand(-20, 20), img: dirt, s: rand(1.8, 2.6), rot: rand(0, TAU) });
+    if (stair && L !== 'road') for (let i = 0; i < 14; i++) { const a = rand(0, TAU), d = rand(0, 170); this.decals.push({ x: stair.x + Math.cos(a) * d, y: stair.y + Math.sin(a) * d * 0.6, img: dirt, s: rand(1.2, 2), rot: rand(0, TAU) }); }
+    if (!A.noDecor) for (let i = 0; i < 90; i++) this.decals.push({ x: rand(0, W), y: rand(0, H), img: WorldArt.props.mush[0], s: rand(0.8, 1.3), rot: 0 });
+    if (A.lava) { const lava = WorldArt.dirtPatch('#ff5010'); for (let i = 0; i < 40; i++) { const x = rand(0, W), y = rand(0, H); if (L === 'road' && Math.abs(y - cy) < 200) continue; this.decals.push({ x, y, img: lava, s: rand(0.6, 1.6), rot: rand(0, TAU), glow: true }); } }
     this.decals.sort((a, b) => a.y - b.y);
     this._oq = [];
+  },
+  addProp(kind, x, y) {
+    const def = PROP_DEF[kind], imgs = WorldArt.props[kind]; if (!def || !imgs) return;
+    const cr = def.wall ? 70 : def.r || 20;
+    const o = { isObstacle: true, kind, x, y, img: imgs[Math.floor(Math.random() * imgs.length)], flip: Math.random() < 0.5, r: def.r, cr, oy: def.oy, decor: def.decor };
+    if (def.wall) o.circles = [-56, -28, 0, 28, 56].map((dx) => ({ x: x + dx, y: y + 2, r: 15, parent: o }));
+    this.obstacles.push(o);
   },
   // push a circle entity out of obstacles and keep inside arena
   collideWorld(e) {

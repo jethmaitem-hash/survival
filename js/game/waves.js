@@ -66,9 +66,10 @@ Object.assign(Game.prototype, {
     }
     // continuous spawning towards a target population
     const w = this.wave, isBossWave = !!(this.boss || this.bossWarn);
-    const tMul = (this.trial && this.trial.spawnMul || 1) * (this.journey && (this.floorCleared || (this.captain && this.floorKills >= floorNeed(w))) ? 0.3 : 1);
+    const K = this.journey && this.floorKind || FLOOR_KINDS.battle;
+    const tMul = (this.trial && this.trial.spawnMul || 1) * (this.journey && (this.floorCleared || (this.captain && this.floorKills >= floorNeed(w))) ? 0.3 : 1) * (K.pop || 1);
     const target = Math.min(this.maxEnemies, Math.floor((12 + w * 3 + Math.pow(w, 1.25)) * tMul * (1 + this.diff.spawn) * (isBossWave ? (this.journey ? 0 : 0.35) : 1)));
-    const rate = (1.8 + w * 0.35) * tMul * (1 + this.diff.spawn) * (isBossWave ? 0.4 : 1) * (this.waveT < 3 && w > 1 ? 2.5 : 1);
+    const rate = (1.8 + w * 0.35) * tMul * ((K.rate || 1) / (K.pop || 1)) * (1 + this.diff.spawn) * (isBossWave ? 0.4 : 1) * (this.waveT < 3 && w > 1 ? 2.5 : 1);
     const alive = this.enemies.length;
     if (alive < target) {
       this.spawnAcc += dt * rate * (alive < target * 0.5 ? 2 : 1);
@@ -99,7 +100,11 @@ Object.assign(Game.prototype, {
       AudioSys.play('warning'); this.addShake(4);
       this.banner('WARNING', BOSSES[id].intro, '#ff3030', 3.2);
     } else {
-      if (this.journey) this.banner('FLOOR ' + w, `Slay ${floorNeed(w)} foes and the Floor Captain`, this.theme.color, 2.2);
+      if (this.journey) {
+        this.applyFloorKind(); const pl = floorPlan(w), K = FLOOR_KINDS[pl.kind];
+        this.banner(`FLOOR ${w} · ${pl.place.toUpperCase()}`, `${K.name} · slay ${floorNeed(w)}${pl.kind === 'elite' ? ' (elites ×3)' : ''} and the Floor Captain`, pl.kind === 'battle' ? this.theme.color : K.color, 2.6);
+        this.after(2.8, () => this.floorBrief());
+      }
       else this.banner(this.theme ? this.theme.name.toUpperCase() : 'WAVE ' + w, this.theme ? `Wave ${w} — ${this.themeSubtitle()}` : this.waveSubtitle(w), this.theme ? this.theme.color : '#ffd84a', 2.2);
       AudioSys.play('levelup');
       this.maybeStartTrial(w);
@@ -212,14 +217,16 @@ Object.assign(Game.prototype, {
     const pos = this.spawnPos(); if (!pos) return;
     const D = ENEMIES[type];
     const evo = chance(this.evoChance(w));
+    const K = this.journey && this.floorKind;
+    const huntMods = (mods) => { if (K && K.elite && w >= 3 && !mods.includes('elite') && chance(K.elite)) mods.push('elite'); return mods; };
     const themed = (mods) => { if (this.theme && this.theme.mod && this.theme.ids.includes(type) && !mods.includes(this.theme.mod) && w >= MODIFIERS[this.theme.mod].minWave && chance(0.2)) mods.push(this.theme.mod); return mods; };
     if (D.group) {
       const n = randi(D.group[0], D.group[1]) + Math.floor(w / 15);
-      const mods = themed(this.rollMods(w));
+      const mods = themed(huntMods(this.rollMods(w)));
       for (let i = 0; i < n; i++) this.spawnEnemy(type, pos.x + rand(-40, 40), pos.y + rand(-40, 40), { evo, mods: i === 0 ? mods : [] });
       return;
     }
-    this.spawnEnemy(type, pos.x, pos.y, { evo, mods: themed(this.rollMods(w)) });
+    this.spawnEnemy(type, pos.x, pos.y, { evo, mods: themed(huntMods(this.rollMods(w))) });
     this.fx.p(pos.x, pos.y, 0, 0, 0.1, 1, '#000');
   },
   hordeRing() {
@@ -258,7 +265,9 @@ Object.assign(Game.prototype, {
     const hold = this.boss || this.bossWarn;
     if (this.journey) {
       const need = floorNeed(this.wave), toG = 10 - (this.wave % 10);
-      return { label: 'FLOOR ' + this.wave, time: hold ? 'BOSS' : this.floorCleared ? 'CLEARED ▲' : `${Math.min(this.floorKills, need)}/${need}`, sub: fmtTime(this.time), theme: this.theme, goal: hold ? (this.boss ? 'Guardian' : null) : this.floorCleared ? 'Find the stairway' : this.captain && !this.captain.dead ? 'Slay the Floor Captain!' : this.floorKills >= need && !this.captainDown ? 'The Captain is coming...' : toG === 10 ? null : `Guardian in ${toG} floor${toG > 1 ? 's' : ''}` };
+      const left = Math.max(0, need - this.floorKills);
+      const step = hold ? null : this.floorCleared ? '③ Take the stairway ▲' : this.captain && !this.captain.dead ? '② Slay the Floor Captain!' : left > 0 ? `① Slay ${left} more → Captain → Stairway` : '② The Captain approaches…';
+      return { label: 'FLOOR ' + this.wave, step, place: this.plan && this.plan.place, time: hold ? 'BOSS' : this.floorCleared ? 'CLEARED ▲' : `${Math.min(this.floorKills, need)}/${need}`, sub: fmtTime(this.time), theme: this.theme, goal: hold ? (this.boss ? 'Guardian' : null) : this.floorCleared ? 'Find the stairway' : this.captain && !this.captain.dead ? 'Slay the Floor Captain!' : this.floorKills >= need && !this.captainDown ? 'The Captain is coming...' : toG === 10 ? null : `Guardian in ${toG} floor${toG > 1 ? 's' : ''}` };
     }
     const toBoss = 10 - (this.wave % 10), next = this.bossOrder[Math.floor(this.wave / 10) % this.bossOrder.length];
     return { label: 'WAVE ' + this.wave, time: hold ? 'BOSS' : fmtTime(Math.max(0, this.waveDur - this.waveT)), sub: fmtTime(this.time), theme: this.theme, goal: hold ? null : toBoss === 10 ? null : `${BOSSES[next].name} in ${toBoss} wave${toBoss > 1 ? 's' : ''}` };

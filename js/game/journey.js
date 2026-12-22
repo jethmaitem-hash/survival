@@ -28,20 +28,29 @@ Object.assign(Game.prototype, {
   floorGoal() { return this.wave % REGION_WAVES === 0 ? 0 : floorNeed(this.wave); },
   // called once the run is set up
   startJourney() {
-    const R = this.region(), w = this.wave;
+    const R = this.region(), w = this.wave, pl = floorPlan(w);
     this.theme = this.regionTheme();
-    this.after(0.4, () => this.banner(`FLOOR ${w}`, `${R.name} · ${this.sectionLabel()}`, R.color, 3));
+    this.applyFloorKind();
+    this.after(0.4, () => this.banner(`FLOOR ${w} · ${pl.place.toUpperCase()}`, `${R.name} · ${this.sectionLabel()}`, R.color, 3));
     this.after(3.6, () => this.notify(R.line, R.color));
+    if (w % REGION_WAVES) this.after(5.2, () => this.floorBrief());
     if (w > 1) this.headStart(w);
     if (w % REGION_WAVES === 0) this.queueGuardian(w);
     const st = storyData();
     if (!st.seenIntro) { st.seenIntro = true; Save.save(); this.after(0.2, () => UI.showStory && UI.showStory(this, 'prologue')); }
   },
+  // floor type effects (Elite Hunt / Horde) for the current floor
+  applyFloorKind() { const K = FLOOR_KINDS[floorPlan(this.wave).kind]; this.floorKind = K; this.floorHpMul = K.hp; },
+  // one line telling you what this floor asks of you and where to go
+  floorBrief() {
+    const pl = floorPlan(this.wave), K = FLOOR_KINDS[pl.kind], Lh = FLOOR_LAYOUTS[pl.layout];
+    this.notify(pl.kind === 'battle' ? `${Lh.hint}.` : `${K.name}: ${K.desc}.`, K.color, pl.kind === 'elite' ? 'crown' : pl.kind === 'horde' ? 'skull' : 'star');
+  },
   sectionLabel() { const r = regionOf(this.wave); return `Section ${r.section}${r.loop ? ' · Ascent ' + (r.loop + 1) : ''}`; },
   // starting from a checkpoint: catch the hero up to the floor with an automatic build,
   // then hand over a few picks to make it your own
   headStart(floor) {
-    const p = this.player, target = Math.min(150, Math.round(3 + floor * 0.85));
+    const p = this.player, target = Math.min(120, Math.round(floor <= 30 ? 3 + floor * 0.95 : 31 + 7 * Math.log2(floor / 30)));
     const play = AudioSys.play; AudioSys.play = () => {};
     const score = (c) => c.type === 'wevo' ? 9 : c.type === 'weapon' ? 8 : c.type === 'wlevel' ? 6 : c.type === 'card' ? ((t) => (t === 3 ? 8 : t === 2 ? 6 : t === 'spec' ? 5.5 : 3))(CARD_BY_ID[c.id].tier) + (CARD_BY_ID[c.id].spoils ? -2 : 0) + ({ dmg: 3, maxhp: 2.5, atkspd: 2 }[CARD_BY_ID[c.id].key] || 0) + Math.random() : 1;
     try {
@@ -142,7 +151,8 @@ Object.assign(Game.prototype, {
   openGate() {
     if (this.over || this.gate) return;
     const p = this.player;
-    let pt = null;
+    // the stairway was placed (sealed) when the floor was built: it opens where you have seen it all along
+    let pt = this.stairPos && !this.pointBlocked(this.stairPos.x, this.stairPos.y, 40) ? { ...this.stairPos } : null;
     for (let i = 0; i < 30 && !pt; i++) {
       const a = rand(0, TAU), d = rand(380, 640), x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
       if (x < 160 || y < 160 || x > this.W - 160 || y > this.H - 160 || this.pointBlocked(x, y, 60)) continue;
@@ -151,7 +161,8 @@ Object.assign(Game.prototype, {
     pt = pt || { x: clamp(p.x + 420, 160, this.W - 160), y: p.y };
     const next = regionOf(this.wave + 1), newLand = next.R !== this.region() || next.loop !== this.loop;
     this.gate = { x: pt.x, y: pt.y, t: 0, r: 56, color: next.R.color, label: newLand ? `To ${next.R.name}` : `Floor ${this.wave + 1}` };
-    this.notify(newLand ? `Stairway to a new section: ${next.R.name}` : 'Follow the arrow to the stairway up', next.R.color);
+    const nextPlan = floorPlan(this.wave + 1);
+    this.notify(newLand ? `Stairway to a new land: ${next.R.name}` : `The stairway is open. Next: ${nextPlan.place} (${FLOOR_KINDS[nextPlan.kind].name})`, next.R.color);
     AudioSys.play('evolve');
     this.fx.explosion(pt.x, pt.y, 120, next.R.color, true);
   },
@@ -179,8 +190,8 @@ Object.assign(Game.prototype, {
     const r = regionOf(this.wave + 1);
     this.regionIdx = r.idx; this.loop = r.loop;
     this.arenaId = r.R.arena;
-    this.buildWorld();
-    p.x = this.W / 2; p.y = this.H / 2; p.vx = 0; p.vy = 0;
+    this.buildWorld(this.wave + 1);
+    p.x = this.floorStart.x; p.y = this.floorStart.y; p.vx = 0; p.vy = 0;
     this.cam.x = p.x; this.cam.y = p.y;
     for (const a of this.allies) { a.x = p.x + rand(-60, 60); a.y = p.y + rand(-60, 60); }
     for (const k of keep) { k.x = p.x + rand(-90, 90); k.y = p.y + rand(-90, 90); this.pickups.push(k); }
@@ -224,8 +235,26 @@ Object.assign(Game.prototype, {
     for (let i = 0; i < 16; i++) { const an = i / 16 * TAU + this.time * 0.2; ctx.fillStyle = rgba('#ffffff', 0.5 + pulse * 0.4); ctx.fillRect(R.x + Math.cos(an) * R.r - 3, R.y + Math.sin(an) * R.r - 3, 6, 6); }
     ctx.restore();
   },
+  // the sealed stairway: visible from the start of the floor so you always know where you are heading
+  drawSealedStair(ctx) {
+    const s = this.stairPos; if (!s || this.gate || !this.journey || this.floorCleared) return;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(s.x, s.y + 4, 66, 22, 0, 0, TAU); ctx.fill();
+    for (let i = 0; i < 6; i++) { const y = s.y - i * 14, w = 46 - i * 5; P.rr(ctx, s.x - w, y - 6, w * 2, 9, 3, shade('#5a5468', i * 0.05), { line: 1.6 }); }
+    // rune seal
+    const pulse = 0.5 + 0.5 * Math.sin(this.time * 2), R = this.plan ? this.plan.R : null, c = R ? R.color : '#a090ff';
+    ctx.strokeStyle = rgba(c, 0.35 + pulse * 0.25); ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(s.x, s.y - 60, 30, 48, 0, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(s.x - 20, s.y - 95); ctx.lineTo(s.x + 20, s.y - 25); ctx.moveTo(s.x + 20, s.y - 95); ctx.lineTo(s.x - 20, s.y - 25); ctx.stroke();
+    const need = floorNeed(this.wave), left = Math.max(0, need - this.floorKills);
+    const txt = left > 0 ? `SEALED · slay ${left} more` : this.captainDown ? 'Opening…' : 'SEALED · slay the Floor Captain';
+    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#e8e0ff'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 3;
+    ctx.strokeText(txt, s.x, s.y - 120); ctx.fillText(txt, s.x, s.y - 120);
+    ctx.restore();
+  },
   drawGate(ctx) {
     this.drawDuel(ctx);
+    this.drawSealedStair(ctx);
     const gt = this.gate; if (!gt) return;
     const t = this.time, c = gt.color, pulse = 0.5 + 0.5 * Math.sin(t * 3);
     ctx.save();

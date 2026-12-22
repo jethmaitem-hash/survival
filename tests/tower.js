@@ -1,5 +1,5 @@
 // The Hollow Tower: floor clearing, stairway travel, sections, guardians,
-// checkpoints, starting from a checkpoint, story cards, the floor-1000 king,
+// checkpoints, starting from a checkpoint, story cards, the floor-300 king,
 // adaptive threat and the no-XP-loss pickup cap.
 module.exports = { viewport: { width: 400, height: 800 }, clear: true, story: true, async run(pg, shot, log) {
   await pg.evaluate(() => { UI.closeModals(); UI.hide(); });
@@ -82,11 +82,11 @@ module.exports = { viewport: { width: 400, height: 800 }, clear: true, story: tr
   });
   log('checkpoint start', JSON.stringify(s7));
   await free();
-  // ---- the summit: floor 1000 is the Hollow King ----
+  // ---- the summit: floor 300 is the Hollow King ----
   const s8 = await pg.evaluate(() => {
     const g = App.game; g.addBuff('invuln', 1e5, null, { invuln: true });
-    const G = floorGuardian(1000), G6 = floorGuardian(60), r = regionOf(995);
-    g.wave = 1000; g.queueGuardian(1000);
+    const G = floorGuardian(TOWER_FLOORS), G6 = floorGuardian(60), r = regionOf(TOWER_FLOORS - 5);
+    g.wave = TOWER_FLOORS; g.queueGuardian(TOWER_FLOORS);
     for (let i = 0; i < 60 * 5; i++) { g.update(1 / 60); if (UI.cur === 'levelup') UI.pickChoice(0); }
     const b = g.boss; const card = g.bossCard && g.bossCard.title;
     for (const a of b.bdef.attacks) { g.bossAttack(b, a, 0, 200); for (let i = 0; i < 100; i++) { g.update(1 / 60); if (UI.cur === 'levelup') UI.pickChoice(0); } b.state = 'move'; }
@@ -106,7 +106,7 @@ module.exports = { viewport: { width: 400, height: 800 }, clear: true, story: tr
   // ---- unique guardians: every guardian floor 60..990 is different ----
   const u = await pg.evaluate(() => {
     const names = new Set(), sets = new Set(), looks = {}, els = {}; let summons = 0, n = 0;
-    for (let f = 60; f < 1000; f += 10) { const G = floorGuardian(f), B = BOSSES[G.id]; n++; names.add(B.name); sets.add(B.attacks.slice().sort().join() + '|' + B.evoAttacks.slice().sort().join()); looks[ENEMY_LOOKS[G.id].p.name] = (looks[ENEMY_LOOKS[G.id].p.name] || 0) + 1; els[B.element] = (els[B.element] || 0) + 1; if (B.attacks.concat(B.evoAttacks).some((a) => SUMMON_ATTACKS.has(a)) || B.affixes.includes('summoner')) summons++; }
+    for (let f = 60; f < TOWER_FLOORS; f += 10) { const G = floorGuardian(f), B = BOSSES[G.id]; n++; names.add(B.name); sets.add(B.attacks.slice().sort().join() + '|' + B.evoAttacks.slice().sort().join()); looks[ENEMY_LOOKS[G.id].p.name] = (looks[ENEMY_LOOKS[G.id].p.name] || 0) + 1; els[B.element] = (els[B.element] || 0) + 1; if (B.attacks.concat(B.evoAttacks).some((a) => SUMMON_ATTACKS.has(a)) || B.affixes.includes('summoner')) summons++; }
     return { n, names: names.size, sets: sets.size, looks, els, summons, sample: [60, 70, 80, 90].map((f) => BOSSES[floorGuardian(f).id].name) };
   });
   log('unique guardians', JSON.stringify(u));

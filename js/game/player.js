@@ -8,7 +8,7 @@ Object.assign(Game.prototype, {
     const perm = Prog.permanentMods(this.classId);
     const opts = [C.attack]; if (C.parents.length) { const rec0 = Save.data.classes[this.classId], par = (rec0 && rec0.from) || C.parents[0]; if (CLASSES[par]) opts.push(CLASSES[par].attack); }
     const p = this.player = {
-      x: this.W / 2, y: this.H / 2, r: 13, vx: 0, vy: 0, cls: C, perm, flags: { ...perm.flags },
+      x: this.floorStart ? this.floorStart.x : this.W / 2, y: this.floorStart ? this.floorStart.y : this.H / 2, r: 13, vx: 0, vy: 0, cls: C, perm, flags: { ...perm.flags },
       attack: opts[clamp(this.attackOpt, 0, opts.length - 1)], runMods: {}, upgrades: {}, buffs: [], armory: [],
       level: 1, xp: 0, xpNext: this.xpForLevel(1), aim: 0, facing: 1, moving: false, anim: 'idle', animT: 0,
       atkT: 0, hurtT: 0, iframes: 1.5, dashT: 0, dashCd: 0, abilityCd: 0, ult: 35, atkCd: 0.3, attackCount: 0, castCount: 0,
@@ -33,7 +33,8 @@ Object.assign(Game.prototype, {
     if (n > p.reviveCap) { p.revives += n - p.reviveCap; p.reviveCap = n; }
   },
   // past level 35 each level costs 7% more than the curve, so levels soft-cap instead of running away
-  xpForLevel(l) { return Math.floor((7 + l * 7 + Math.pow(l, 1.75) * 1.4) * (l > 35 ? Math.pow(1.07, l - 35) : 1)); },
+  // run level curve: about Lv 13 by floor 10 and Lv 32 by floor 30, then slower (each level is a real milestone)
+  xpForLevel(l) { return Math.floor((10 + l * 8 + Math.pow(l, 2.4)) * (l > 22 ? Math.pow(1.08, l - 22) : 1)); },
   recomputeStats(first) {
     const p = this.player, mods = { ...p.perm.mods };
     for (const k in p.runMods) mods[k] = (mods[k] || 0) + p.runMods[k];

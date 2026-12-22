@@ -1,4 +1,6 @@
 'use strict';
+// the class lines this hero follows (one for a normal hero; a migrated legacy hero may own several)
+function heroLines() { const d = Save.data, set = new Set((d.unlockedClasses || []).map((c) => CLASSES[c] && CLASSES[c].arch).filter(Boolean)); if (d.hero && CLASSES[d.hero.base]) set.add(CLASSES[d.hero.base].arch); return BASE_CLASSES.filter((a) => set.has(a)); }
 // =====================================================================
 // UI SCREENS — DOM menus (mobile-first): main menu, play setup, character,
 // class development + evolution, skill tree, armory, equipment,
@@ -141,7 +143,7 @@ const UI = {
       <div class="help">
       <p><b>Phone / tablet:</b> drag anywhere on the left half to move (floating joystick). Your hero <b>auto-aims and auto-attacks</b> the nearest enemy. Buttons on the right: <b>Dash</b>, <b>Ability</b>, <b>Ultimate</b> (charges as you fight). Hold <b>Attack</b> to attack even with auto-fire off.</p>
       <p><b>Keyboard &amp; mouse:</b> WASD move · mouse aims · left click attacks · Space dash · E ability · Q ultimate · Esc pause.</p>
-      <p>Collect XP gems to level up and choose upgrades. Climb the Hollow Tower: clear each floor, duel a unique guardian every 10th floor, and face the Hollow King on floor 1000. Coins, materials and class XP are kept after each run — use them to evolve classes, learn skills, unlock weapons and upgrade equipment.</p>
+      <p>Collect XP gems to level up and choose upgrades. Climb the Hollow Tower: clear each floor, duel a unique guardian every 10th floor, and face the Hollow King on floor 300. Coins, materials and class XP are kept after each run — use them to evolve classes, learn skills, unlock weapons and upgrade equipment.</p>
       </div><button class="big" data-act="noop" data-close>Got it</button>`);
   },
   acts: {
@@ -231,6 +233,11 @@ const UI = {
       d.equipment.inv = d.equipment.inv.filter((it) => { if (ITEM_RARITY_ORDER.indexOf(it.rarity) <= max && !it.unique && !it.set && !it.locked) { v += itemSalvage(it); n++; return false; } return true; });
       d.coins += v; Save.save(); AudioSys.play('coin'); this.toast(`Salvaged ${n} items for ${fmt(v)} coins`); this.showEquipment();
     },
+    salvageForeign() {
+      const d = Save.data, lines = heroLines(); let v = 0, n = 0;
+      d.equipment.inv = d.equipment.inv.filter((it) => { if (!lines.includes(it.arch)) { v += itemSalvage(it); n++; return false; } return true; });
+      d.coins += v; Save.save(); AudioSys.play('coin'); this.toast(`Salvaged ${n} items for ${fmt(v)} coins`); this.showEquipment();
+    },
     lockItem(id) { const it = this.findItem(id); if (!it) return; it.locked = !it.locked; Save.save(); this.showItem(id); },
     // settings
     toggle(k) { const s = Save.data.settings; s[k] = !s[k]; Save.save(); this.applySettings(); this.showSettings(); },
@@ -316,7 +323,7 @@ const UI = {
           ${atkOpts.length > 1 ? `<div class="seg">${atkOpts.map((a, i) => `<button class="${pa === i ? 'sel' : ''}" data-act="atkOpt" data-arg="${i}">${esc(a.name)}</button>`).join('')}</div>` : `<p><b>Attack:</b> ${esc(C.attack.name)}</p>`}
           <div class="mini-stats"><span>❤ ${Math.round(stats.maxHp)}</span><span>⚔ ${stats.atk.toFixed(0)}</span><span>✦ ${Math.round(stats.crit * 100)}%</span><span>🛡 ${Math.round(stats.armor)}</span></div>
           <p class="abil"><b>E</b> ${esc(ABILITIES[C.active].name)} · <b>Q</b> ${esc(ABILITIES[C.ult].name)}</p>
-          ${C.children.length && ASCEND_LEVELS[C.tier] ? `<p class="asc-note">✦ Ascension at run level ${ASCEND_LEVELS[C.tier]} or floor ${ASCEND_WAVES[C.tier]}: ${C.children.map((c) => `<span style="color:${TIER_COLORS[CLASSES[c].tier]}">${esc(CLASSES[c].name)}${d.unlockedClasses.includes(c) ? '' : ' 🔒'}</span>`).join(' / ')}</p>` : ''}</div>
+          ${C.children.length && ASCEND_LEVELS[C.tier] ? `<p class="asc-note">✦ Ascension at run level ${ASCEND_LEVELS[C.tier]} and floor ${ASCEND_WAVES[C.tier]}: ${C.children.map((c) => `<span style="color:${TIER_COLORS[CLASSES[c].tier]}">${esc(CLASSES[c].name)}${d.unlockedClasses.includes(c) ? '' : ' 🔒'}</span>`).join(' / ')}</p>` : ''}</div>
         </div></section>
       <button class="big play sticky" data-act="start">▶ ENTER THE HOLLOW TOWER</button>`);
   },
@@ -411,7 +418,7 @@ const UI = {
       const P = K.parents.filter((p) => d.unlockedClasses.includes(p)), best = (d.ascBest && d.ascBest[id]) || 0, need = 3 + K.tier;
       const lv = ASCEND_LEVELS[K.tier - 1], wv = ASCEND_WAVES[K.tier - 1];
       reqHtml = `<div class="evo-path asc-path"><h4>Ascend in a run <small>free</small></h4>
-        <p>Start a run as ${K.parents.map((p) => esc(CLASSES[p].name)).join(' or ')}. At run level ${lv} or tower floor ${wv} the Ascension screen appears — choose <b>${esc(K.name)}</b>, then clear ${need} more floors to unlock it forever.${best ? ` <b>Best attempt: ${best}/${need} floors.</b>` : ''}</p>
+        <p>Start a run as ${K.parents.map((p) => esc(CLASSES[p].name)).join(' or ')}. Once you reach run level ${lv} and tower floor ${wv}, the Ascension screen appears — choose <b>${esc(K.name)}</b>, then clear ${need} more floors to unlock it forever.${best ? ` <b>Best attempt: ${best}/${need} floors.</b>` : ''}</p>
         ${P.length ? P.map((p) => `<button class="big gold" data-act="ascendFrom" data-arg="${p}">▶ Play as ${esc(CLASSES[p].name)}</button>`).join('') : `<p class="hint">Unlock ${K.parents.map((p) => esc(CLASSES[p].name)).join(' or ')} first.</p>`}</div>
         <h4 class="or">— or evolve instantly —</h4>` + K.parents.map((p) => {
         const has = d.unlockedClasses.includes(p), reqs = Prog.evoRequirements(id, p), can = Prog.canEvolve(id, p);
@@ -548,7 +555,7 @@ const UI = {
       </div>`;
     };
     const myArch = CLASSES[d.currentClass].arch;
-    const order = [myArch].concat(BASE_CLASSES.filter((a) => a !== myArch));
+    const order = [myArch].concat(heroLines().filter((a) => a !== myArch)); // only this hero's class lines
     const guns = order.map((a) => `<section><h3>${ARCH_NAMES[a]} weapons${a === myArch ? ' <small>(your class)</small>' : ''}</h3><div class="wgrid">${weaponsForArch(a).map(card).join('')}</div></section>`).join('');
     // class weapon masteries
     const keys = Array.from(new Set(d.unlockedClasses.map((c) => CLASSES[c].attack.mastery)));
@@ -568,7 +575,8 @@ const UI = {
   showEquipment() {
     const d = Save.data, f = this.eqFilter || 'all';
     const slots = SLOTS.map((s) => { const it = d.equipment.slots[s]; return `<div class="eslot">${it ? this.itemCard(it, true) : `<div class="item empty">${this.icon('slot:' + s, '#555')}<span><b>${SLOT_NAMES[s]}</b><small>Empty</small></span></div>`}</div>`; }).join('');
-    const inv = d.equipment.inv.filter((it) => f === 'all' || it.slot === f).sort((a, b) => ITEM_RARITY_ORDER.indexOf(b.rarity) - ITEM_RARITY_ORDER.indexOf(a.rarity) || b.ilvl - a.ilvl);
+    const lines = heroLines(), foreign = d.equipment.inv.filter((it) => !lines.includes(it.arch));
+    const inv = d.equipment.inv.filter((it) => lines.includes(it.arch) && (f === 'all' || it.slot === f)).sort((a, b) => ITEM_RARITY_ORDER.indexOf(b.rarity) - ITEM_RARITY_ORDER.indexOf(a.rarity) || b.ilvl - a.ilvl);
     const filt = ['all'].concat(SLOTS).map((s) => `<button class="${f === s ? 'sel' : ''}" data-act="eqFilter" data-arg="${s}">${s === 'all' ? 'All' : SLOT_NAMES[s].split(' ')[0]}</button>`).join('');
     // summary of equipment stats
     const tot = {}; for (const s of SLOTS) { const it = d.equipment.slots[s]; if (!it) continue; if (!itemFits(it, CLASSES[d.currentClass].arch)) continue; for (const k in it.stats) tot[k] = (tot[k] || 0) + it.stats[k] * itemStatMult(it); }
@@ -579,7 +587,8 @@ const UI = {
       <section><h3>Inventory <small>${d.equipment.inv.length}/${INVENTORY_MAX}</small></h3><div class="seg tabs small">${filt}</div>
       <div class="inv">${inv.map((it) => this.itemCard(it)).join('') || '<p class="hint">No items yet.</p>'}</div>
       <div class="row">${['common', 'rare', 'epic'].map((r) => `<button class="${d.equipment.inv.some((it) => ITEM_RARITY_ORDER.indexOf(it.rarity) <= ITEM_RARITY_ORDER.indexOf(r) && !it.unique && !it.set && !it.locked) ? '' : 'disabled'}" data-act="salvageCommons" data-arg="${r}">Salvage ≤ ${RARITY[r].name}</button>`).join('')}</div>
-      <p class="hint">Bulk salvage keeps locked 🔒, unique and set items.</p></section>`);
+      <p class="hint">Bulk salvage keeps locked 🔒, unique and set items.</p>
+      ${foreign.length ? `<p class="hint">${foreign.length} old item${foreign.length > 1 ? 's' : ''} from other class lines are hidden: this hero can't use them. <button class="small" data-act="salvageForeign">Salvage them (+${fmt(foreign.reduce((a, it) => a + itemSalvage(it), 0))}c)</button></p>` : ''}</section>`);
   },
   showItem(id) {
     const d = Save.data, it = this.findItem(id); if (!it) return;
@@ -687,7 +696,8 @@ const UI = {
   },
   // PATH GUIDE — the whole class-unique hierarchy of the hero's class line in one place
   showKit(arch) {
-    arch = arch || CLASSES[Save.data.currentClass].arch;
+    const lines = heroLines();
+    arch = lines.includes(arch) ? arch : CLASSES[Save.data.currentClass].arch;
     const R = ['', 'I', 'II', 'III'];
     const cols = PATH_IDS.map((pid) => {
       const P = CLASS_PATHS[arch][pid], cards = RUN_CARDS[arch].filter((c) => c.path === pid);
@@ -700,9 +710,9 @@ const UI = {
         <h5 class="sec">Skill tree</h5>${SKILL_PATHS[arch][pid].map((n) => `<p>${esc(n[0])}</p>`).join('')}<p class="hint">+ the ♛ capstone of each class whose passive belongs here</p>
         <h5 class="sec">Gear</h5>${uq}${st ? `<p><b>${esc(st.name)} set</b> 2: ${esc(st.b2.desc)} · 4: ${esc(st.b4.desc)}</p>` : ''}</div>`;
     }).join('');
-    const tabs = BASE_CLASSES.map((a) => `<button class="${a === arch ? 'sel' : ''}" data-act="kit" data-arg="${a}">${esc(CLASSES[a].name)} line</button>`).join('');
-    this.screen('kit', 'Path Guide', `<div class="seg tabs">${tabs}</div>
-      <p class="hint">Every class line has three paths. The same paths shape your <b>in-run upgrades</b>, your <b>skill tree</b> and your <b>gear</b>. Nothing is shared between lines.</p>
+    const tabs = lines.length < 2 ? '' : `<div class="seg tabs">${lines.map((a) => `<button class="${a === arch ? 'sel' : ''}" data-act="kit" data-arg="${a}">${esc(CLASSES[a].name)} line</button>`).join('')}</div>`;
+    this.screen('kit', 'Path Guide', `${tabs}
+      <p class="hint">${esc(Save.data.hero ? Save.data.hero.name : 'Your hero')} follows the <b>${esc(CLASSES[arch].name)} line</b>. Its three paths shape your <b>in-run upgrades</b>, your <b>skill tree</b> and your <b>gear</b>.</p>
       <div class="kitgrid">${cols}</div>`);
   },
   setHtml(sid) {

@@ -3,9 +3,11 @@
 // ENEMY AI — spawning, per-type behaviours, modifiers, status effects.
 // =====================================================================
 Object.assign(Game.prototype, {
-  // base curves (polynomial so the 1000-floor tower stays finite), multiplied by the adaptive threat
-  hpScale(w) { return (1 + 0.2 * (w - 1)) * Math.pow(1 + 0.03 * (w - 1), 1.5); },
-  dmgScale(w) { return (1 + 0.09 * (w - 1)) * Math.pow(1 + 0.012 * (w - 1), 1.4); },
+  // base curves (polynomial so the 300-floor tower stays finite), multiplied by the adaptive threat
+  // floors 1-14 ease in (a base class climbs them before its first ascension at floor 11)
+  earlyEase(w) { return 0.72 + 0.28 * Math.min(1, (w - 1) / 14); },
+  hpScale(w) { return (1 + 0.2 * (w - 1)) * Math.pow(1 + 0.03 * (w - 1), 1.5) * this.earlyEase(w); },
+  dmgScale(w) { return (1 + 0.09 * (w - 1)) * Math.pow(1 + 0.012 * (w - 1), 1.4) * this.earlyEase(w); },
   // The horde adapts: enemies get extra HP when your damage outgrows the floor, and extra damage
   // when your toughness does. Exponents < 1 keep your growth meaningful.
   initThreat() { this.threat = { hp: 1, dmg: 1, dps: 0, t: 0, last: 0 }; },
@@ -31,6 +33,7 @@ Object.assign(Game.prototype, {
     for (const m of mods) { const M = MODIFIERS[m]; hp *= M.hp; dmg *= M.dmg; speed *= M.speed || 1; scale *= M.scale || 1; }
     if (o.champion) { hp *= 3; scale *= 1.1; }
     if (o.summoned) hp *= 0.8;
+    if (!o.champion && !o.force && this.floorHpMul && this.floorHpMul !== 1) hp *= this.floorHpMul; // Horde floors: weaker foes
     const e = {
       id: uid(), type, def: D, x, y, r: D.r * scale, hp, maxHp: hp, dmg, speed, scale, mods, elite: mods.includes('elite') || !!o.champion, evo: !!o.evo, summoned: !!o.summoned, champion: !!o.champion,
       kx: 0, ky: 0, vx: 0, vy: 0, anim: 'walk', animT: Math.random(), hurtT: 0, atkT: 0, facing: 1, slowT: 0, slowAmt: 0, frozenT: 0, stunT: 0,

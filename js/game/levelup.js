@@ -59,8 +59,9 @@ Object.assign(Game.prototype, {
     }
   },
   rollUpRarity(minR) {
-    const luck = this.player.stats.rareDrop;
-    const w = { common: 62, rare: 26 + luck * 20, epic: 9 + luck * 10, legendary: 2.5 + luck * 4 };
+    // rarer cards are rarer: luck shifts the odds a little, never makes epics the norm
+    const luck = Math.min(1, this.player.stats.rareDrop);
+    const w = { common: 64, rare: 26 + luck * 10, epic: 7 + luck * 5, legendary: 1.5 + luck * 2 };
     const ids = RARITY_ORDER.slice(RARITY_ORDER.indexOf(minR || 'common'));
     return weightedPick(ids, (r) => w[r]);
   },

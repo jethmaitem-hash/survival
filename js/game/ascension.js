@@ -6,9 +6,10 @@
 // starts: survive a few more floors to unlock it
 // permanently. The menu evolution path still works as an alternative.
 // =====================================================================
-const ASCEND_LEVELS = { 1: 6, 2: 14, 3: 24, 4: 36 };
-// ...or on reaching this wave, whichever comes first
-const ASCEND_WAVES = { 1: 4, 2: 12, 3: 22, 4: 34 };
+// Ascension is a milestone of the climb: it needs BOTH the run level and the floor
+// (just past a guardian), so the highest forms are long-term goals, not floor-10 rewards.
+const ASCEND_LEVELS = { 1: 10, 2: 22, 3: 34, 4: 45 };
+const ASCEND_WAVES = { 1: 11, 2: 31, 3: 61, 4: 101 };
 Object.assign(Game.prototype, {
   initAscension() {
     this.ascOffered = {}; this.ascTrial = null; this.ascUnlocked = []; this.ascPath = [];
@@ -22,12 +23,12 @@ Object.assign(Game.prototype, {
     const p = this.player, C = p.cls, lvl = ASCEND_LEVELS[C.tier];
     if (!lvl || !C.children.length || this.ascOffered[C.tier] || this.ascTrial) return null;
     const wv = `${this.journey ? 'floor' : 'wave'} ${ASCEND_WAVES[C.tier]}`;
-    return `✦ Next class at LV ${lvl} or ${wv}: ${C.children.map((c) => CLASSES[c].name).join(' / ')}`;
+    return `✦ Next class at LV ${lvl} and ${wv}: ${C.children.map((c) => CLASSES[c].name).join(' / ')}`;
   },
   canAscend() {
     const p = this.player, C = p.cls, lvl = ASCEND_LEVELS[C.tier];
     const waveOk = this.wave >= ASCEND_WAVES[C.tier];
-    return !!lvl && (p.level >= lvl || waveOk) && C.children.length > 0 && !this.ascOffered[C.tier] && !this.ascTrial && !p.dead && !this.over;
+    return !!lvl && p.level >= lvl && waveOk && C.children.length > 0 && !this.ascOffered[C.tier] && !this.ascTrial && !p.dead && !this.over;
   },
   ascendOptions() {
     const d = Save.data, C = this.player.cls;

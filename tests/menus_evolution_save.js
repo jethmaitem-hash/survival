@@ -1,7 +1,7 @@
 module.exports = { device: 'iPhone 13', async run(pg, shot, log) {
   await pg.evaluate(() => { UI.closeModals();
     const d = Save.data; d.level = 8; d.coins = 5000; d.sp = 6; d.mats.shard = 12;
-    const r = Prog.classRec('warrior'); r.rank = 4; r.bestWave = 9; r.killsBy = { zombie: 100, skeleton: 100, orc: 100, goblin: 100, slime: 100 };
+    const r = Prog.classRec('warrior'); r.rank = 4; r.bestWave = 11; r.bosses = 1; r.killsBy = { zombie: 100, skeleton: 100, orc: 100, goblin: 100, slime: 100 };
     const knight = CLASSES[CLASSES.warrior.children[0]]; r.skills[knight.reqSkill] = 3;
     for (let i = 0; i < 6; i++) d.equipment.inv.push(genItem(10, 1));
     Save.save(); UI.showMenu(); });

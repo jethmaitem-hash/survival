@@ -1,7 +1,7 @@
 'use strict';
 // =====================================================================
 // GUARDIANS — every 10th floor of the tower holds a unique guardian.
-// Floors 10-50 are the five hand-made story bosses and floor 1000 is the
+// Floors 10-50 are the five hand-made story bosses and floor 300 is the
 // Hollow King. Every other guardian is forged from its floor number: its
 // own name, body, colours, size, speed, element, attack set and affixes,
 // and no two share a name or an attack set. Guardian fights are duels:

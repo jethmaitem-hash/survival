@@ -98,5 +98,5 @@ const BOSS_AFFIX_IDS = Object.keys(BOSS_AFFIXES);
 for (const id in BOSSES) BOSSES[id].id = id;
 
 const GAME_MODES = {
-  endless: { name: 'The Hollow Tower', desc: 'Climb 1000 floors. Clear each floor, beat a guardian every 10th, and face the Hollow King at the top.', icon: 'skull' },
+  endless: { name: 'The Hollow Tower', desc: 'Climb 300 floors. Clear each floor, beat a guardian every 10th, and face the Hollow King at the top.', icon: 'skull' },
 };
