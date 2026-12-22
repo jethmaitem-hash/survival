@@ -35,8 +35,10 @@ Object.assign(Game.prototype, {
       }
       this.slashes.push({ x: ox + Math.cos(ang) * range * 0.35, y: oy + Math.sin(ang) * range * 0.35, ang, arc: A.arc, r: range * 0.8, color: heavy ? '#ffd060' : A.color, t: 0, dur: 0.18 });
       if (heavy) {
-        this.damageArea(ox + Math.cos(ang) * range * 0.6, oy + Math.sin(ang) * range * 0.6, range * 0.9, base * 1.2, { knock: 60, noCrit: true, el: A.el });
-        this.fx.ring(ox + Math.cos(ang) * range * 0.6, oy + Math.sin(ang) * range * 0.6, range * 0.9, '#ffd060', 0.35, 6); this.addShake(4); AudioSys.play('heavy');
+        // Heavy Strike shockwave scales with blast stats (Steel path)
+        const sr = range * 0.9 * s.explRad;
+        this.damageArea(ox + Math.cos(ang) * range * 0.6, oy + Math.sin(ang) * range * 0.6, sr, base * 1.2 * s.explDmg, { knock: 60, noCrit: true, el: A.el });
+        this.fx.ring(ox + Math.cos(ang) * range * 0.6, oy + Math.sin(ang) * range * 0.6, sr, '#ffd060', 0.35, 6); this.addShake(4); AudioSys.play('heavy');
         this.fx.text(p.x, p.y - 50, 'HEAVY STRIKE', '#ffd060', 12);
       } else AudioSys.play('swing');
       if (A.wave) {
@@ -57,7 +59,7 @@ Object.assign(Game.prototype, {
         const a = ang + (i - (n - 1) / 2) * spread + (n === 1 ? 0 : rand(-0.02, 0.02));
         this.spawnProj({
           x: ox + Math.cos(a) * 14, y: oy + Math.sin(a) * 14, vx: Math.cos(a) * A.speed, vy: Math.sin(a) * A.speed, r: (A.r || 6) * size,
-          dmg, pierce, life: (A.range * s.range) / A.speed, img, glowImg: glow, size, el, splash: A.splash ? A.splash * s.area : 0, homing: A.homing || 0,
+          dmg, pierce, life: (A.range * s.range) / A.speed, img, glowImg: glow, size, el, splash: A.splash ? A.splash * s.area * s.explRad : 0, splashMult: s.explDmg, homing: A.homing || 0,
           chain: A.chain, knock: A.knock, critBonus: A.crit, src: A.mastery, fromAttack: true, ox: p.x, oy: p.y, farBonus: p.flags.farBonus, spinV: A.spin ? 16 : 0,
           color, light: glow ? 70 : 0, echo: echo && i === 0, trail: glow ? color : null,
         });
@@ -232,7 +234,7 @@ Object.assign(Game.prototype, {
   },
   canEvolveWeapon(w) {
     const D = WEAPONS[w.id];
-    return !!(D.evo && w.level >= MAX_WEAPON_LEVEL && (this.player.upgrades[D.evo.need] || 0) > 0 && Prog.masteryLevel(D.id) >= 3);
+    return !!(D.evo && w.level >= MAX_WEAPON_LEVEL && this.hasUpgradeKey(D.evo.need) && Prog.masteryLevel(D.id) >= 3);
   },
   evolveWeapon(w) {
     const into = WEAPONS[w.id].evo.into;

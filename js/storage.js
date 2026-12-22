@@ -34,7 +34,7 @@ function defaultSave() {
     arena: 'grassland',
     lastMode: 'endless',
     seenIntro: false,
-    settings: { master: 0.8, sfx: 0.7, music: 0.45, shake: true, dmgNumbers: true, autoFire: true, autoAim: false, quality: 'auto', showFps: false, maxEnemies: 0 },
+    settings: { master: 0.8, sfx: 0.7, music: 0.45, shake: true, dmgNumbers: true, autoFire: true, autoAim: false, quality: 'auto', showFps: false, maxEnemies: 0, btnSize: 1, leftHanded: false, haptics: true, aimDrag: true },
   };
 }
 function defaultClassRecord() { return { rank: 1, rxp: 0, bestWave: 0, kills: 0, bosses: 0, runs: 0, skills: {}, from: null, killsBy: {} }; }
@@ -100,8 +100,17 @@ const Save = {
     d.unlockedWeapons = d.unlockedWeapons.filter((w) => WEAPONS[w]);
     for (const k of ARMORY_IDS) if (!WEAPONS[k].unlock && !d.unlockedWeapons.includes(k)) d.unlockedWeapons.push(k);
     if (!ARENAS[d.arena]) d.arena = 'grassland';
+    d.lastMode = 'endless';
     for (const s of SLOTS) if (d.equipment.slots[s] && !d.equipment.slots[s].stats) d.equipment.slots[s] = null;
     d.equipment.inv = (d.equipment.inv || []).filter((i) => i && i.stats && SLOTS.includes(i.slot));
+    // gear is class-bound: older items get a class line; unknown powers are dropped
+    const homeArch = d.hero && CLASSES[d.hero.base] ? CLASSES[d.hero.base].arch : 'warrior';
+    for (const it of d.equipment.inv.concat(SLOTS.map((s) => d.equipment.slots[s]).filter(Boolean))) {
+      if (!BASE_CLASSES.includes(it.arch)) it.arch = BASE_CLASSES.includes(it.focus) ? it.focus : homeArch;
+      if (!PATH_IDS.includes(it.path)) it.path = 'off';
+      if (it.unique && (!UNIQUES[it.unique] || UNIQUES[it.unique].arch !== it.arch)) it.unique = null;
+      if (it.set && (!EQ_SETS[it.set] || EQ_SETS[it.set].arch !== it.arch)) it.set = null;
+    }
     ['coins', 'sp', 'level', 'xp'].forEach((k) => { if (!Number.isFinite(d[k])) d[k] = k === 'level' ? 1 : 0; });
   },
   save() {

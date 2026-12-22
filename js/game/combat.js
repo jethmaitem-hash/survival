@@ -231,8 +231,8 @@ Object.assign(Game.prototype, {
     }
   },
   itemPower(it) { return it ? ITEM_RARITY_ORDER.indexOf(it.rarity) * 12 + it.ilvl + it.up * 3 + (it.unique ? 10 : 0) : -1; },
-  itemUsable(it) { return !(it.slot === 'weapon' && it.arch && it.arch !== this.player.cls.arch); },
-  itemIsUpgrade(it) { const cur = Save.data.equipment.slots[it.slot]; return this.itemUsable(it) && (!cur || (cur.slot === 'weapon' && cur.arch && cur.arch !== this.player.cls.arch) || this.itemPower(it) > this.itemPower(cur)); },
+  itemUsable(it) { return itemFits(it, this.player.cls.arch); },
+  itemIsUpgrade(it) { const cur = Save.data.equipment.slots[it.slot]; return this.itemUsable(it) && (!cur || !itemFits(cur, this.player.cls.arch) || this.itemPower(it) > this.itemPower(cur)); },
   // equip gear found during the run without leaving it
   equipFound(itemId) {
     const d = Save.data, inv = d.equipment.inv;
@@ -249,7 +249,8 @@ Object.assign(Game.prototype, {
     return true;
   },
   // weapon-slot drops are for your own archetype 85% of the time
-  lootArch() { return chance(0.85) ? this.player.cls.arch : pick(BASE_CLASSES); },
+  // gear always drops for your own class line
+  lootArch() { return this.player.cls.arch; },
   addItem(it) {
     this.itemsFound.push(it); this.itemsPending.push(it);
     if (it.rarity === 'legendary' || it.rarity === 'mythic') Save.data.stats.flags.legendary = true;
@@ -300,7 +301,7 @@ Object.assign(Game.prototype, {
         pr.hit.push(e.id);
         const far = pr.farBonus && dist2(pr.ox, pr.oy, e.x, e.y) > 300 * 300 ? 1 + pr.farBonus : 0;
         this.dealDamage(e, pr.dmg, { el: pr.el, critBonus: pr.critBonus, knock: pr.knock, kAng: Math.atan2(pr.vy, pr.vx), src: pr.src, proj: true, direct: true, fromX: pr.ox, fromY: pr.oy, fromAttack: pr.fromAttack, chain: pr.chain, critExplode: pr.critExplode, burnMul: pr.burnMul, far, raw: pr.raw });
-        if (pr.splash) { this.damageArea(pr.x, pr.y, pr.splash, pr.dmg * 0.6, { el: pr.el, exclude: [e.id], src: pr.src, noCrit: true }); this.fx.ring(pr.x, pr.y, pr.splash, pr.color || '#fff', 0.25, 3); this.fx.burst(pr.x, pr.y, pr.color || '#fff', 6, 140, 3, 0.35); }
+        if (pr.splash) { this.damageArea(pr.x, pr.y, pr.splash, pr.dmg * 0.6 * (pr.splashMult || 1), { el: pr.el, exclude: [e.id], src: pr.src, noCrit: true }); this.fx.ring(pr.x, pr.y, pr.splash, pr.color || '#fff', 0.25, 3); this.fx.burst(pr.x, pr.y, pr.color || '#fff', 6, 140, 3, 0.35); }
         if (pr.explode) { this.explode(pr.x, pr.y, pr.explode, pr.dmg, pr.color || '#ff8020', { src: pr.src, el: pr.el }); if (pr.burnZone) this.addZone({ x: pr.x, y: pr.y, r: pr.explode * 0.6, dur: 3, dmg: pr.dmg * 0.25, el: 'fire', owner: 'p', kind: 'fire', color: '#ff6020' }); }
         if (pr.echo) { pr.echo = false; this.explode(pr.x, pr.y, 95 * this.player.stats.area, this.player.stats.atk * 2.6, '#80c0ff', { el: 'arcane', noCrit: true }); }
         if (!pr.splash && !pr.explode) this.fx.spark(pr.x, pr.y, Math.atan2(pr.vy, pr.vx) + Math.PI, pr.color || '#fff', 3);

@@ -1,4 +1,11 @@
 'use strict';
+// touch buttons: icon from what the skill does (and its element), and whether it can be aimed by dragging
+function abilityIcon(Ab) {
+  const p = Ab.parts.find((q) => q.k !== 'buff') || Ab.parts[0], el = Ab.parts.map((q) => q.el).find(Boolean);
+  if (el === 'fire') return 'burn'; if (el === 'frost' || el === 'ice') return 'freeze'; if (el === 'poison') return 'poison';
+  return { nova: 'expl', rain: 'explRad', spin: 'area', zone: 'area', charge: 'speed', cone: 'burn', barrage: 'proj', snipe: 'pierce', blink: 'dashDist', chain: 'crit', mark: 'execute', summon: 'spirit', heal: 'heal', shield: 'shield', buff: 'rage' }[p.k] || 'ability';
+}
+function abilityAimable(Ab) { return Ab.parts.some((q) => q.at === 'aim' || ['charge', 'cone', 'barrage', 'snipe', 'blink', 'chain'].includes(q.k)); }
 // =====================================================================
 // HUD — drawn on the game canvas in CSS pixels. Mobile-first layout:
 // TL portrait/HP/shield/level · TC wave/timer/boss · TR kills/coins/score
@@ -256,13 +263,22 @@ const HUD = {
     const acd = Ab.cd * (1 - s.abilityCdr);
     set('tb-ability', p.abilityCd > 0 ? p.abilityCd / acd : 0, p.abilityCd > 0 ? Math.ceil(p.abilityCd) + '' : '', p.abilityCd <= 0);
     set('tb-ult', 1 - p.ult / 100, p.ult < 100 ? Math.floor(p.ult) + '%' : '', p.ult >= 100);
+    // a light buzz + flash the moment the skill / ultimate comes back
+    const rdy = [p.abilityCd <= 0, p.ult >= 100];
+    if (this._rdy) for (const i of [0, 1]) if (rdy[i] && !this._rdy[i]) { Input.haptic(i ? [15, 30, 15] : 12); const el = document.getElementById(i ? 'tb-ult' : 'tb-ability'); if (el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } }
+    this._rdy = rdy;
   },
   // set icons on touch buttons for the current class
   setupTouch(g) {
     const p = g.player, Ab = ABILITIES[p.cls.active], Ul = ABILITIES[p.cls.ult];
     const put = (id, key, color) => { const el = document.getElementById(id); if (!el) return; const ic = el.querySelector('.ic'); if (ic) ic.style.backgroundImage = `url(${Icons.get(key, color, 48)})`; };
-    put('tb-ability', 'ability', Ab.color); put('tb-ult', 'ult', Ul.color); put('tb-dash', 'dash', '#80d0ff');
+    put('tb-ability', abilityIcon(Ab), Ab.color); put('tb-ult', abilityIcon(Ul), Ul.color); put('tb-dash', 'dash', '#80d0ff');
     put('tb-attack', 'cw:' + g.classId, TIER_COLORS[p.cls.tier]);
-    this._last = {};
+    // the class's own skill names on the buttons
+    const nm = (id, txt) => { const el = document.getElementById(id); const b = el && el.querySelector('.nm'); if (b) b.textContent = txt; };
+    nm('tb-ability', Ab.name); nm('tb-ult', Ul.name);
+    Input.st.aimable = { KeyE: abilityAimable(Ab), KeyQ: abilityAimable(Ul) };
+    Input.st.canCast = (code) => code === 'KeyE' ? g.player.abilityCd <= 0 : code === 'KeyQ' ? g.player.ult >= 100 : code === 'Space' ? g.player.dashCd <= 0 : true;
+    this._last = {}; this._rdy = null;
   },
 };

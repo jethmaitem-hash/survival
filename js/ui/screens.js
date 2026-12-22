@@ -6,7 +6,7 @@
 // =====================================================================
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // screens that belong to the active hero (their header shows the hero's name)
-const HERO_SCREENS = ['classes', 'skills', 'equipment', 'armory', 'character', 'story', 'achievements', 'play'];
+const HERO_SCREENS = ['kit', 'classes', 'skills', 'equipment', 'armory', 'character', 'story', 'achievements', 'play'];
 const UI = {
   root: null, cur: null, stack: [],
   heroCache: {},
@@ -149,6 +149,7 @@ const UI = {
     back() { this.closeModals(); this.showMenu(); },
     go(id) { this.closeModals(); ({ play: () => this.showPlay(), character: () => this.showCharacter(), classes: () => this.showClasses(), skills: () => this.showSkills(), armory: () => this.showArmory(), equipment: () => this.showEquipment(), achievements: () => this.showAchievements(), story: () => this.showStoryScreen(), heroes: () => this.showHeroes(), settings: () => this.showSettings() })[id](); },
     help() { this.showHelp(); },
+    kit(a) { this.showKit(a); },
     pickBase(id) { const n = document.getElementById('hero-name'); this.createName = n ? n.value : ''; this.createBase = id; this.showCreate(!Save.data.hero); },
     createHero() {
       const n = document.getElementById('hero-name'), base = this.createBase || 'warrior';
@@ -161,7 +162,6 @@ const UI = {
     deleteHero(id) { const h = Save.heroes().find((x) => x.id === id); if (!h) return; this.modal(`<h3>Delete ${esc(h.name)}?</h3><p>This hero's level, classes, skills, gear, coins and tower record are lost forever.</p><div class="row"><button data-act="noop" data-close>Cancel</button><button class="danger" data-act="doDeleteHero" data-arg="${id}" data-close>Delete</button></div>`); },
     doDeleteHero(id) { Save.deleteHero(id); this.closeModals(); if (Save.data.hero) this.showHeroes(); else this.showCreate(true); },
     // play setup
-    mode(id) { Save.data.lastMode = id; this.showPlay(); },
     arena(id) { Save.data.arena = id; this.showPlay(); },
     pickClass(id) { Save.data.currentClass = id; this.playAttack = 0; this.showPlay(); },
     atkOpt(i) { this.playAttack = +i; this.showPlay(); },
@@ -301,14 +301,6 @@ const UI = {
     const d = Save.data, best = d.stats.bestWave;
     if (!d.unlockedClasses.includes(d.currentClass)) d.currentClass = d.unlockedClasses[0];
     const C = CLASSES[d.currentClass];
-    const modes = Object.entries(GAME_MODES).map(([id, M]) => {
-      const locked = M.unlock && best < M.unlock;
-      return `<button class="opt ${d.lastMode === id ? 'sel' : ''} ${locked ? 'disabled locked' : ''}" data-act="mode" data-arg="${id}">${this.icon(M.icon, '#ffd84a')}<b>${M.name}</b><small>${locked ? `Reach wave or floor ${M.unlock} to unlock` : M.desc}</small></button>`;
-    }).join('');
-    const arenas = Object.entries(ARENAS).map(([id, A]) => {
-      const locked = best < A.unlock;
-      return `<button class="opt arena ${d.arena === id ? 'sel' : ''} ${locked ? 'disabled locked' : ''}" data-act="arena" data-arg="${id}"><i class="swatch" style="background:linear-gradient(135deg,${A.light},${A.dark})"></i><b>${A.name}</b><small>${locked ? `Reach floor ${A.unlock} to unlock` : A.desc}</small></button>`;
-    }).join('');
     const classes = d.unlockedClasses.map((id) => {
       const K = CLASSES[id];
       return `<button class="cls ${id === d.currentClass ? 'sel' : ''}" data-act="pickClass" data-arg="${id}" style="--tc:${TIER_COLORS[K.tier]}"><img src="${this.heroImg(id)}"><b>${esc(K.name)}</b><small>T${K.tier} · Rank ${Prog.classRec(id).rank}</small></button>`;
@@ -317,8 +309,7 @@ const UI = {
     const pa = this.playAttack || 0;
     const stats = Prog.finalStats(d.currentClass, Prog.permanentMods(d.currentClass).mods);
     this.screen('play', 'Prepare for Battle', `
-      <section><h3>Game Mode</h3><div class="opts">${modes}</div></section>
-      ${d.lastMode === 'endless' ? this.towerStartHtml() : `<section><h3>Arena</h3><div class="opts">${arenas}</div></section>`}
+      ${this.towerStartHtml()}
       <section><h3>Hero</h3><div class="cls-row">${classes}</div>
         <div class="hero-preview"><img src="${this.heroImg(d.currentClass, true)}">
           <div><h4 style="color:${TIER_COLORS[C.tier]}">${esc(C.name)} <small>${TIER_NAMES[C.tier]}</small></h4><p>${esc(C.desc)}</p>
@@ -327,7 +318,7 @@ const UI = {
           <p class="abil"><b>E</b> ${esc(ABILITIES[C.active].name)} · <b>Q</b> ${esc(ABILITIES[C.ult].name)}</p>
           ${C.children.length && ASCEND_LEVELS[C.tier] ? `<p class="asc-note">✦ Ascension at run level ${ASCEND_LEVELS[C.tier]} or floor ${ASCEND_WAVES[C.tier]}: ${C.children.map((c) => `<span style="color:${TIER_COLORS[CLASSES[c].tier]}">${esc(CLASSES[c].name)}${d.unlockedClasses.includes(c) ? '' : ' 🔒'}</span>`).join(' / ')}</p>` : ''}</div>
         </div></section>
-      <button class="big play sticky" data-act="start">▶ START ${esc(GAME_MODES[d.lastMode].name.toUpperCase())}</button>`);
+      <button class="big play sticky" data-act="start">▶ ENTER THE HOLLOW TOWER</button>`);
   },
   // ===================================================================
   // CHARACTER
@@ -382,7 +373,7 @@ const UI = {
       const reach = !un && K.parents.some((p) => d.unlockedClasses.includes(p));
       return `<button class="cnode ${un ? 'un' : 'locked'} ${cur ? 'cur' : ''} ${can ? 'can' : ''} ${reach ? 'reach' : ''}" data-cid="${id}" data-act="classInfo" data-arg="${id}" style="--tc:${TIER_COLORS[K.tier]}"><img src="${this.heroImg(id)}"><b>${esc(K.name)}</b>${can ? '<i class="badge">EVOLVE!</i>' : un ? (cur ? '<i class="badge cur">ACTIVE</i>' : '') : '<i class="lock">🔒</i>'}</button>`;
     }).join('')}</div></div>` : '').join('');
-    this.screen('classes', 'Class Development', `<div class="seg tabs">${tabs}</div>
+    this.screen('classes', 'Class Development', `<button class="wide" data-act="kit">📖 Path Guide · upgrades, skills &amp; gear of your class line</button><div class="seg tabs">${tabs}</div>
       <p class="hint">Two ways to unlock the next class: <b>Ascend in a run</b> (free — pick a branch at the Ascension screen, then survive the trial) or <b>Evolve here</b> instantly by meeting the requirements and paying the cost. Tap a class to see both.</p>
       <div class="class-tree"><svg class="links"></svg>${rows}</div>`);
     requestAnimationFrame(() => this.drawClassLinks(set));
@@ -493,9 +484,9 @@ const UI = {
     const id = this.treeClass, T = getSkillTree(id), K = CLASSES[id];
     const choices = Array.from(new Set(lin.concat(d.unlockedClasses.filter((c) => c === id))));
     const tabs = choices.map((c) => `<button class="${c === id ? 'sel' : ''}" data-act="treeOf" data-arg="${c}">${esc(CLASSES[c].name)}</button>`).join('');
-    const cols = BRANCHES.map((B, bi) => {
+    const cols = T.branches.map((B, bi) => {
       const nodes = T.nodes.filter((n) => n.bi === bi).sort((a, b) => a.row - b.row);
-      return `<div class="branch" style="--bc:${B.color}"><h4>${B.name}</h4>${nodes.map((n) => {
+      return `<div class="branch" style="--bc:${B.color}"><h4>${B.name}<small>${esc(B.desc)}</small></h4>${nodes.map((n) => {
         const lvl = Prog.skillLevel(id, n.id), can = Prog.canLearn(id, n.id);
         const locked = d.level < n.reqLevel || (n.req && Prog.skillLevel(id, n.req.node) < n.req.lvl);
         return `<button class="snode ${lvl >= n.max ? 'max' : lvl > 0 ? 'has' : ''} ${can.ok ? 'can' : ''} ${locked ? 'locked' : ''}" data-nid="${n.id}" data-act="node" data-arg="${n.id}">${this.icon(n.icon, B.color)}<b>${esc(n.name)}</b><span class="lv">${lvl}/${n.max}</span></button>`;
@@ -503,7 +494,7 @@ const UI = {
     }).join('');
     const cost = Prog.respecCost(id);
     this.screen('skills', 'Skill Tree', `<div class="seg tabs">${tabs}</div>
-      <p class="hint">Skill trees of every class in your evolution line stack together. Points: <b>${d.sp}</b> · Spent here: <b>${Prog.pointsSpent(id)}</b>. Earn points from character levels, class ranks and achievements.</p>
+      <p class="hint">Branches are your class line's paths: <b>${T.branches.slice(0, 3).map((b) => `<span style="color:${b.color}">${b.name}</span>`).join(' · ')}</b> (the same paths as your in-run upgrades and gear). The ♛ capstone grows ${esc(K.name)}'s own passive. Trees of your whole evolution line stack. Points: <b>${d.sp}</b> · Spent here: <b>${Prog.pointsSpent(id)}</b>. Earn points from character levels, class ranks and achievements.</p>
       <div class="skill-tree"><svg class="links"></svg>${cols}</div>
       <button class="wide ${cost > 0 ? '' : 'disabled'}" data-act="respec">Reset ${esc(K.name)} tree (${fmt(cost)} coins)</button>`);
     requestAnimationFrame(() => this.drawSkillLinks(T));
@@ -520,14 +511,14 @@ const UI = {
     svg.innerHTML = h;
   },
   showNode(nid) {
-    const id = this.treeClass, T = getSkillTree(id), n = T.byId[nid], lvl = Prog.skillLevel(id, nid), can = Prog.canLearn(id, nid), B = BRANCHES[n.bi];
+    const id = this.treeClass, T = getSkillTree(id), n = T.byId[nid], lvl = Prog.skillLevel(id, nid), can = Prog.canLearn(id, nid), B = T.branches[n.bi];
     const fmtV = (v) => (FLAT_STATS.has(n.stat) || n.stat === 'spirits' ? '+' + (+v.toFixed(2)) : '+' + (+(v * 100).toFixed(1)) + '%');
     this.closeModals();
     this.modal(`<div class="ndetail">${this.icon(n.icon, B.color, 'ico lg')}<div><h3>${esc(n.name)}</h3><p class="tier" style="color:${B.color}">${B.name} branch · ${esc(CLASSES[id].name)}</p></div></div>
       <p>${esc(n.desc)}</p>
       <ul class="reqs">
         <li><span>Level</span><b>${lvl} / ${n.max}</b></li>
-        <li><span>Per level</span><b>${fmtV(n.val)} ${esc(STAT_LABEL[n.stat] || n.stat)}</b></li>
+        <li><span>Per level</span><b>${n.stat ? fmtV(n.val) + ' ' + esc(STAT_LABEL[n.stat] || n.stat) : esc(n.desc)}</b></li>
         <li><span>Current bonus</span><b>${lvl ? fmtV(n.val * lvl) : '—'}</b></li>
         <li><span>Cost</span><b>${n.cost} skill point${n.cost > 1 ? 's' : ''}</b></li>
         <li class="${Save.data.level >= n.reqLevel ? 'ok' : ''}"><span>Unlock: character level ${n.reqLevel}</span><b>${Save.data.level >= n.reqLevel ? '✔' : '✖'}</b></li>
@@ -551,7 +542,7 @@ const UI = {
         ${un ? `<div class="xpbar"><i style="width:${next ? (xp - prev) / (next - prev) * 100 : 100}%"></i><span>Mastery ${ml}/${MAX_MASTERY}${next ? ` · ${fmt(xp)}/${fmt(next)}` : ''}</span></div>
           <p class="wfx">Mastery: +5% dmg per level${ml >= 6 ? ' · -15% cooldown' : ' · Lv6: -15% cooldown'}</p>
           <p class="wfx">Starts as <b style="color:${RARITY[ref].color}">${RARITY[ref].name}</b></p>
-          <p class="wfx evo">Evolution → <b>${esc(evo.name)}</b>: Lv ${MAX_WEAPON_LEVEL} + "${esc(UPGRADES[W.evo.need].name)}" upgrade + Mastery 3 ${ml >= 3 ? '✔' : '✖'}</p>
+          <p class="wfx evo">Evolution → <b>${esc(evo.name)}</b>: Lv ${MAX_WEAPON_LEVEL} + "${esc((cardForKey(W.arch, W.evo.need) || { name: W.evo.need }).name)}" upgrade + Mastery 3 ${ml >= 3 ? '✔' : '✖'}</p>
           ${rc ? `<button class="${Object.entries(rc).every(([k, v]) => (k === 'coins' ? d.coins : d.mats[k] || 0) >= v) ? 'gold' : 'disabled'}" data-act="refine" data-arg="${id}">Refine to ${RARITY[nr].name}: ${Object.entries(rc).map(([k, v]) => k === 'coins' ? fmt(v) + ' coins' : v + ' ' + MAT_NAMES[k]).join(', ')}</button>` : '<p class="ok-note">Fully refined</p>'}`
         : `<button class="${d.coins >= W.unlock ? 'gold' : 'disabled'}" data-act="unlockWeapon" data-arg="${id}">Unlock — ${fmt(W.unlock)} coins</button>`}
       </div>`;
@@ -571,8 +562,8 @@ const UI = {
   // ===================================================================
   findItem(id) { const d = Save.data; return d.equipment.inv.find((x) => x.id === id) || Object.values(d.equipment.slots).find((x) => x && x.id === id); },
   itemCard(it, equipped) {
-    const C = CLASSES[Save.data.currentClass], incompat = it.slot === 'weapon' && it.arch && it.arch !== C.arch;
-    return `<button class="item ${incompat ? 'incompat' : ''}" data-act="item" data-arg="${it.id}" style="--rc:${RARITY[it.rarity].color}">${this.icon('slot:' + it.slot, RARITY[it.rarity].color)}<span><b>${it.locked ? '🔒 ' : ''}${esc(it.name)}${it.up ? ' +' + it.up : ''}</b><small>${RARITY[it.rarity].name} ${SLOT_NAMES[it.slot]}${it.arch ? ' · ' + CLASSES[it.arch].name : ''}${equipped ? ' · equipped' : ''}</small></span></button>`;
+    const C = CLASSES[Save.data.currentClass], incompat = !itemFits(it, C.arch), P = it.arch && it.path && CLASS_PATHS[it.arch][it.path];
+    return `<button class="item ${incompat ? 'incompat' : ''}" data-act="item" data-arg="${it.id}" style="--rc:${RARITY[it.rarity].color}">${this.icon('slot:' + it.slot, RARITY[it.rarity].color)}<span><b>${it.locked ? '🔒 ' : ''}${esc(it.name)}${it.up ? ' +' + it.up : ''}</b><small>${RARITY[it.rarity].name} ${SLOT_NAMES[it.slot]}${P ? ` · <i style="color:${P.color}">${esc(P.name)}</i>` : ''}${incompat ? ' · ' + CLASSES[it.arch].name + ' only' : ''}${equipped ? ' · equipped' : ''}</small></span></button>`;
   },
   showEquipment() {
     const d = Save.data, f = this.eqFilter || 'all';
@@ -580,10 +571,10 @@ const UI = {
     const inv = d.equipment.inv.filter((it) => f === 'all' || it.slot === f).sort((a, b) => ITEM_RARITY_ORDER.indexOf(b.rarity) - ITEM_RARITY_ORDER.indexOf(a.rarity) || b.ilvl - a.ilvl);
     const filt = ['all'].concat(SLOTS).map((s) => `<button class="${f === s ? 'sel' : ''}" data-act="eqFilter" data-arg="${s}">${s === 'all' ? 'All' : SLOT_NAMES[s].split(' ')[0]}</button>`).join('');
     // summary of equipment stats
-    const tot = {}; for (const s of SLOTS) { const it = d.equipment.slots[s]; if (!it) continue; if (it.slot === 'weapon' && it.arch && it.arch !== CLASSES[d.currentClass].arch) continue; for (const k in it.stats) tot[k] = (tot[k] || 0) + it.stats[k] * itemStatMult(it); }
+    const tot = {}; for (const s of SLOTS) { const it = d.equipment.slots[s]; if (!it) continue; if (!itemFits(it, CLASSES[d.currentClass].arch)) continue; for (const k in it.stats) tot[k] = (tot[k] || 0) + it.stats[k] * itemStatMult(it); }
     const gs = SLOTS.reduce((a, s) => a + (d.equipment.slots[s] ? Game.prototype.itemPower(d.equipment.slots[s]) : 0), 0);
     this.screen('equipment', 'Equipment', `<p class="gs">Gear Score <b>${fmt(gs)}</b> · Combat Power <b>${fmt(Prog.power(d.currentClass))}</b></p><div class="eslots">${slots}</div>
-      <p class="hint">${Object.keys(tot).length ? 'Total: ' + Object.entries(tot).map(([k, v]) => statText(k, v)).join(' · ') : 'Equip items found in runs (chests, elites, bosses). Weapons only work for their class archetype.'}</p>
+      <p class="hint">${Object.keys(tot).length ? 'Total: ' + Object.entries(tot).map(([k, v]) => statText(k, v)).join(' · ') : 'Equip items found in runs (chests, elites, bosses). All gear is made for one class line and drops only for yours.'}</p>
       ${Object.keys(EQ_SETS).filter((sid) => setPieces(d.equipment.slots, sid) > 0).map((sid) => this.setHtml(sid)).join('')}
       <section><h3>Inventory <small>${d.equipment.inv.length}/${INVENTORY_MAX}</small></h3><div class="seg tabs small">${filt}</div>
       <div class="inv">${inv.map((it) => this.itemCard(it)).join('') || '<p class="hint">No items yet.</p>'}</div>
@@ -593,15 +584,16 @@ const UI = {
   showItem(id) {
     const d = Save.data, it = this.findItem(id); if (!it) return;
     const equipped = d.equipment.slots[it.slot] && d.equipment.slots[it.slot].id === it.id, cur = d.equipment.slots[it.slot];
-    const C = CLASSES[d.currentClass], incompat = it.slot === 'weapon' && it.arch && it.arch !== C.arch;
+    const C = CLASSES[d.currentClass], incompat = !itemFits(it, C.arch), P = it.arch && it.path && CLASS_PATHS[it.arch][it.path];
     const c = itemUpgradeCost(it), canUp = it.up < MAX_ITEM_UP && d.coins >= c.coins && (d.mats.shard || 0) >= c.shard;
-    const stats = Object.entries(it.stats).map(([k, v]) => `<li><span>${statText(k, v * itemStatMult(it))}</span>${!equipped && cur && cur.stats[k] !== undefined ? `<b class="${v * itemStatMult(it) >= cur.stats[k] * itemStatMult(cur) ? 'up' : 'down'}">${v * itemStatMult(it) >= cur.stats[k] * itemStatMult(cur) ? '▲' : '▼'}</b>` : ''}</li>`).join('');
+    const stats = Object.entries(it.stats).map(([k, v]) => `<li class="${k === it.implicit ? 'implicit' : ''}"><span>${k === it.implicit ? '◆ ' : ''}${statText(k, v * itemStatMult(it))}</span>${!equipped && cur && cur.stats[k] !== undefined ? `<b class="${v * itemStatMult(it) >= cur.stats[k] * itemStatMult(cur) ? 'up' : 'down'}">${v * itemStatMult(it) >= cur.stats[k] * itemStatMult(cur) ? '▲' : '▼'}</b>` : ''}</li>`).join('');
     this.closeModals();
-    this.modal(`<div class="ndetail">${this.icon('slot:' + it.slot, RARITY[it.rarity].color, 'ico lg')}<div><h3 style="color:${RARITY[it.rarity].color}">${esc(it.name)}${it.up ? ' +' + it.up : ''}</h3><p class="tier">${RARITY[it.rarity].name} ${SLOT_NAMES[it.slot]} · item level ${it.ilvl}${it.arch ? ' · ' + CLASSES[it.arch].name + ' line only' : ''}</p></div></div>
+    this.modal(`<div class="ndetail">${this.icon('slot:' + it.slot, RARITY[it.rarity].color, 'ico lg')}<div><h3 style="color:${RARITY[it.rarity].color}">${esc(it.name)}${it.up ? ' +' + it.up : ''}</h3><p class="tier">${RARITY[it.rarity].name} ${SLOT_NAMES[it.slot]} · Tier ${ITEM_TIER_NAMES[it.tier || 0]} · item level ${it.ilvl}</p><p class="tier">${it.arch ? CLASSES[it.arch].name + ' line only' : ''}${P ? ` · <b style="color:${P.color}">${esc(P.name)} path</b> <small>${esc(P.desc)}</small>` : ''}</p></div></div>
       <ul class="reqs">${stats}</ul>
-      ${it.unique ? `<p class="unique"><b>${esc(UNIQUES[it.unique].name)}:</b> ${esc(UNIQUES[it.unique].desc)}</p>` : ''}
+      ${it.implicit ? '<p class="hint">◆ main stat of this class and slot · the rest lean toward the item\'s path</p>' : ''}
+      ${it.unique && UNIQUES[it.unique] ? `<p class="unique"><b>${esc(UNIQUES[it.unique].name)}</b> <small>(${esc(CLASS_PATHS[UNIQUES[it.unique].arch][UNIQUES[it.unique].path].name)})</small>: ${esc(UNIQUES[it.unique].desc)}</p>` : ''}
       ${it.set ? this.setHtml(it.set) : ''}
-      ${incompat ? `<p class="warn">Incompatible with ${esc(C.name)} — no effect while equipped.</p>` : ''}
+      ${incompat ? `<p class="warn">Made for the ${esc(CLASSES[it.arch].name)} line: no effect on ${esc(C.name)}. Salvage it or keep it for a hero of that line.</p>` : ''}
       <div class="row">
         ${equipped ? `<button data-act="unequip" data-arg="${it.slot}">Unequip</button>` : `<button class="gold" data-act="equip" data-arg="${it.id}">Equip</button>`}
         ${it.up < MAX_ITEM_UP ? `<button class="${canUp ? '' : 'disabled'}" data-act="upgradeItem" data-arg="${it.id}">Upgrade +${it.up + 1}<small>${fmt(c.coins)}c${c.shard ? ' · ' + c.shard + ' shards' : ''}</small></button>` : '<button class="disabled">Max +10</button>'}
@@ -627,6 +619,7 @@ const UI = {
     const seg = (k, label, opts) => `<div class="setrow"><span>${label}</span><div class="seg small">${opts.map(([v, l]) => `<button class="${String(s[k]) === String(v) ? 'sel' : ''}" data-act="setOpt" data-arg="${k}|${v}">${l}</button>`).join('')}</div></div>`;
     return `<section><h3>Audio</h3>${slider('master', 'Master volume')}${slider('music', 'Music')}${slider('sfx', 'Sound effects')}</section>
       <section><h3>Gameplay</h3>${tog('autoFire', 'Auto attack', 'Attack automatically (recommended on mobile)')}${tog('autoAim', 'Auto aim (desktop)', 'Aim at the nearest enemy instead of the mouse')}${tog('shake', 'Screen shake')}${tog('dmgNumbers', 'Damage numbers')}</section>
+      <section><h3>Touch controls</h3>${seg('btnSize', 'Button size', [[0.85, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Huge']])}${tog('leftHanded', 'Left-handed layout', 'Buttons on the left, joystick on the right')}${tog('aimDrag', 'Drag to aim skills', 'Tap a skill to auto-target · drag from it to aim · drag back to cancel')}${tog('haptics', 'Vibration', 'Buzz on button press and when skills are ready')}</section>
       <section><h3>Performance</h3>${seg('quality', 'Graphics', [['auto', 'Auto'], ['low', 'Low'], ['med', 'Medium'], ['high', 'High']])}${seg('maxEnemies', 'Max enemies', [[0, 'Auto'], [120, '120'], [200, '200'], [300, '300']])}${tog('showFps', 'Show FPS')}</section>
       ${inGame ? '' : `<section><h3>Save data</h3><div class="row"><button data-act="exportSave">Export</button><button data-act="importSave">Import</button><button class="danger" data-act="resetSave">Reset</button></div><p class="hint">Progress saves automatically to this browser after every run and purchase.</p></section>`}`;
   },
@@ -668,7 +661,10 @@ const UI = {
   },
   buildSummary(g) {
     const p = g.player;
-    const ups = Object.entries(p.upgrades).map(([id, n]) => `<span title="${esc(UPGRADES[id].label)}">${this.icon(UPGRADES[id].icon, '#8a7ab0', 'ico sm')}${n}</span>`).join('');
+    // build by path: ranks per path, keystones highlighted
+    const arch = p.cls.arch, paths = PATH_IDS.map((pid) => { const P = CLASS_PATHS[arch][pid], n = [1, 2, 3].reduce((a, t) => a + g.pathRanks(pid, t), 0); return n ? `<span class="pathchip" style="--pc:${P.color}">${esc(P.name)} ${n}</span>` : ''; }).join('');
+    const keys = Object.keys(p.upgrades).filter((id) => CARD_BY_ID[id] && (CARD_BY_ID[id].tier === 3 || CARD_BY_ID[id].tier === 'spec')).map((id) => `<span class="pathchip key" title="${esc(CARD_BY_ID[id].text)}">${CARD_BY_ID[id].tier === 3 ? '♛ ' : ''}${esc(CARD_BY_ID[id].name)}</span>`).join('');
+    const ups = paths + keys;
     const ws = p.armory.map((w) => `<span>${this.icon('w:' + w.id, RARITY[w.rarity].color, 'ico sm')}${w.level}</span>`).join('');
     return ups || ws ? `<div class="build">${ws}${ups}</div>` : '';
   },
@@ -684,14 +680,34 @@ const UI = {
         const K = CLASSES[o.id], Ab = ABILITIES[K.active], Ul = ABILITIES[K.ult], col = TIER_COLORS[K.tier];
         return `<button class="card asc" data-act="ascend" data-arg="${o.id}" style="--rc:${col}"><small class="tag">${TIER_NAMES[K.tier]} · Tier ${K.tier}</small><img class="asc-hero" src="${this.heroImg(o.id)}"><b>${esc(K.name)}</b><span>${esc(K.desc)}</span>
           <span class="asc-kit"><i>Passive</i> ${esc(K.passive.name)}<br><i>Ability</i> ${esc(Ab.name)}<br><i>Ultimate</i> ${esc(Ul.name)}</span>
-          <em>${o.unlocked ? 'Already unlocked' : `Trial: survive ${o.need} ${g.mode === 'bossrush' ? 'rounds' : g.journey ? 'floors' : 'waves'} to unlock forever`}</em></button>`;
+          <em>${o.unlocked ? 'Already unlocked' : `Trial: survive ${o.need} ${g.journey ? 'floors' : 'waves'} to unlock forever`}</em></button>`;
       }).join('')}</div>
       <div class="row"><button data-act="ascend" data-arg="stay">Stay ${esc(C.name)} (take a legendary reward)</button></div></div>`;
     this.root.classList.add('on');
   },
+  // PATH GUIDE — the whole class-unique hierarchy of the hero's class line in one place
+  showKit(arch) {
+    arch = arch || CLASSES[Save.data.currentClass].arch;
+    const R = ['', 'I', 'II', 'III'];
+    const cols = PATH_IDS.map((pid) => {
+      const P = CLASS_PATHS[arch][pid], cards = RUN_CARDS[arch].filter((c) => c.path === pid);
+      const tiers = [1, 2, 3].map((t) => `<h5>Tier ${R[t]} · ${['', 'Basics', 'Techniques', 'Keystone'][t]}<small>${['', 'always', 'Advanced class + 3 Tier I ranks', 'Elite class + 2 Tier II ranks'][t]}</small></h5>` + cards.filter((c) => c.tier === t).map((c) => `<p><b>${esc(c.name)}</b> ${esc(c.tier === 1 ? cardText(c, 'common') : c.text)}${c.tier === 1 ? ` <small>(max ${c.max})</small>` : ''}</p>`).join('')).join('');
+      const spec = BRANCH_CARDS.filter((c) => c.arch === arch && c.path === pid).map((c) => `<p><b>${esc(c.name)}</b> <small>${esc(CLASSES[c.branch].name)}</small> ${esc(c.text)}</p>`).join('');
+      const uq = UNIQUE_IDS.filter((u) => UNIQUES[u].arch === arch && UNIQUES[u].path === pid).map((u) => `<p><b>${esc(UNIQUES[u].name)}</b> ${esc(UNIQUES[u].desc)}</p>`).join('');
+      const st = EQ_SETS[setFor(arch, pid)];
+      return `<div class="kitpath" style="--pc:${P.color}"><h4>${esc(P.name)}</h4><p class="hint">${esc(P.desc)}</p>
+        <h5 class="sec">In-run upgrades</h5>${tiers}${spec ? `<h5>Specializations</h5>${spec}` : ''}
+        <h5 class="sec">Skill tree</h5>${SKILL_PATHS[arch][pid].map((n) => `<p>${esc(n[0])}</p>`).join('')}<p class="hint">+ the ♛ capstone of each class whose passive belongs here</p>
+        <h5 class="sec">Gear</h5>${uq}${st ? `<p><b>${esc(st.name)} set</b> 2: ${esc(st.b2.desc)} · 4: ${esc(st.b4.desc)}</p>` : ''}</div>`;
+    }).join('');
+    const tabs = BASE_CLASSES.map((a) => `<button class="${a === arch ? 'sel' : ''}" data-act="kit" data-arg="${a}">${esc(CLASSES[a].name)} line</button>`).join('');
+    this.screen('kit', 'Path Guide', `<div class="seg tabs">${tabs}</div>
+      <p class="hint">Every class line has three paths. The same paths shape your <b>in-run upgrades</b>, your <b>skill tree</b> and your <b>gear</b>. Nothing is shared between lines.</p>
+      <div class="kitgrid">${cols}</div>`);
+  },
   setHtml(sid) {
     const S = EQ_SETS[sid], n = setPieces(Save.data.equipment.slots, sid);
-    return `<p class="unique set" style="color:${S.color}"><b>${esc(S.name)} set (${n} equipped)</b><br>${n >= 2 ? '✔' : '·'} 2 pieces: ${esc(S.b2.desc)}<br>${n >= 4 ? '✔' : '·'} 4 pieces: ${esc(S.b4.desc)}</p>`;
+    return `<p class="unique set" style="color:${S.color}"><b>${esc(S.name)} set · ${esc(CLASS_PATHS[S.arch][S.path].name)} path (${n} equipped)</b><br>${n >= 2 ? '✔' : '·'} 2 pieces: ${esc(S.b2.desc)}<br>${n >= 4 ? '✔' : '·'} 4 pieces: ${esc(S.b4.desc)}</p>`;
   },
   lootHtml(g) {
     const d = Save.data, inInv = new Set(d.equipment.inv.map((x) => x.id)), pend = new Set(g.itemsPending.map((x) => x.id));
@@ -747,7 +763,7 @@ const UI = {
       ...(R.sp ? [['Skill points earned', '+' + R.sp]] : []),
     ];
     this.root.innerHTML = `<div class="overlay gameover ${g.victory ? 'victory' : ''}"><h2>${g.victory ? 'VICTORY!' : 'YOU HAVE FALLEN'}</h2>
-      <p>${g.victory ? (g.storyComplete ? 'You conquered the Hollow Tower!' : 'You survived the challenge!') : `Your last stand ended on ${g.journey ? "floor" : "wave"} ${g.wave}.`}</p>
+      <p>${g.victory ? 'You conquered the Hollow Tower!' : `Your last stand ended on ${g.journey ? "floor" : "wave"} ${g.wave}.`}</p>
       <div class="go-grid"><section><h3>Run</h3><ul class="reqs">${lines.map((l) => `<li><span>${l[0]}</span><b>${l[1]}</b></li>`).join('')}</ul></section>
       <section><h3>Rewards</h3><ul class="reqs">${rew.map((l) => `<li><span>${l[0]}</span><b>${l[1]}</b></li>`).join('')}</ul></section></div>
       ${R.achievements.length ? `<section class="ach-new"><h3>Achievements unlocked</h3>${R.achievements.map((a) => `<div class="ach got">${this.icon(a.icon, '#ffd84a')}<span><b>${esc(a.name)}</b><small>${esc(a.desc)}</small></span></div>`).join('')}</section>` : ''}

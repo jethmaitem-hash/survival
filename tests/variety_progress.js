@@ -51,14 +51,25 @@ module.exports = { viewport: { width: 1280, height: 800 }, clear: true, async ru
   }
   await pg.evaluate(() => { App.startRun({ mode: 'endless', classId: 'mage', arena: 'ruins' }); const g = App.game; g.addBuff('invuln', 1e5, null, { invuln: true }); g.wave = 20; const b = g.spawnBoss('lich', false, 0, 0, ['warded']); for (let i = 0; i < 100; i++) g.update(1 / 60); g.dealDamage(b, b.maxHp * 0.45, { raw: true }); for (let i = 0; i < 40; i++) g.update(1 / 60); g.render(App.ctx, App.W, App.H, App.dpr); });
   await shot('v_lich_warded');
-  // ---- level-up: ability mastery + limit break ----
+  // ---- level-up: class card hierarchy + limit break ----
   log('levelup', JSON.stringify(await pg.evaluate(() => {
-    App.startRun({ mode: 'endless', classId: 'warrior', arena: 'grassland' }); const g = App.game, p = g.player;
-    for (const id in UPGRADES) p.upgrades[id] = UPGRADES[id].max;
-    const types = {}; for (let i = 0; i < 300; i++) for (const c of g.rollChoices('level')) { const k = c.lb ? 'limitbreak' : c.type; types[k] = (types[k] || 0) + 1; }
-    const before = p.stats.abilityDmg, dm = p.stats.dmgMult;
-    g.applyChoice({ type: 'abil', rarity: 'epic' }); g.applyChoice({ type: 'ultup', rarity: 'epic' }); g.applyChoice({ type: 'up', id: 'dmg', rarity: 'common', lb: true });
-    return { types, abilityDmg: [before, p.stats.abilityDmg], ultDmg: p.stats.ultDmg, dmgMult: [dm, p.stats.dmgMult], info: g.choiceInfo({ type: 'abil' }).title };
+    const tiersSeen = (g) => { const t = {}; for (let i = 0; i < 300; i++) for (const c of g.rollChoices('level')) if (c.type === 'card') { const C = CARD_BY_ID[c.id]; const k = c.lb ? 'limitbreak' : String(C.tier); t[k] = (t[k] || 0) + 1; } return t; };
+    App.startRun({ mode: 'endless', classId: 'warrior', arena: 'grassland' }); let g = App.game, p = g.player;
+    const basic = tiersSeen(g);
+    for (const c of RUN_CARDS.warrior) if (c.tier === 1) p.upgrades[c.id] = c.max;
+    const maxed = tiersSeen(g); // tier-1 warrior: still no Tier II (needs an Advanced class)
+    App.startRun({ mode: 'endless', classId: 'knight', arena: 'grassland' }); g = App.game; p = g.player;
+    const hv0 = p.flags.heavyEvery || 0;
+    for (const id of ['w_edge', 'w_tempo', 'w_crush']) g.applyChoice({ type: 'card', id, rarity: 'common' });
+    const knight = tiersSeen(g);
+    const dm = p.stats.dmgMult; g.applyChoice({ type: 'card', id: 'w_shatter', rarity: 'epic' });
+    const hv1 = p.flags.heavyEvery;
+    g.applyChoice({ type: 'card', id: 'w_execute', rarity: 'epic' }); g.applyChoice({ type: 'card', id: 'w_execute', rarity: 'epic' });
+    const knightT3 = tiersSeen(g); // knight is tier 2: keystones stay closed
+    App.startRun({ mode: 'endless', classId: 'paladin', arena: 'grassland' }); g = App.game; p = g.player;
+    for (const id of ['w_edge', 'w_tempo', 'w_crush', 'w_shatter', 'w_execute']) g.applyChoice({ type: 'card', id, rarity: 'common' });
+    const pal = tiersSeen(g); g.applyChoice({ type: 'card', id: 'w_titan', rarity: 'legendary' });
+    return { basic, maxed, knight, heavy: [hv0, hv1], knightT3, paladin: pal, paladinHeavy: p.flags.heavyEvery, info: g.choiceInfo({ type: 'card', id: 'w_titan', rarity: 'legendary' }), dmgMult: [dm, p.stats.dmgMult] };
   })));
   // ---- loot equip mid-run ----
   log('equip', JSON.stringify(await pg.evaluate(() => {
@@ -119,11 +130,4 @@ module.exports = { viewport: { width: 1280, height: 800 }, clear: true, async ru
     return { cur: UI.cur, text: document.querySelector('.gameover') ? document.querySelector('.gameover').innerText.slice(0, 400).replace(/\n+/g, ' | ') : null };
   })));
   await shot('v_gameover');
-  // ---- boss rush still works with shuffled order / affixes ----
-  log('bossrush', JSON.stringify(await pg.evaluate(() => {
-    App.startRun({ mode: 'bossrush', classId: 'assassin', arena: 'grassland' }); const g = App.game; g.addBuff('invuln', 1e5, null, { invuln: true });
-    const names = [];
-    for (let r = 0; r < 3; r++) { for (let i = 0; i < 60 * 12 && !g.boss; i++) { g.update(1 / 60); if (UI.cur) { UI.hide(); g.paused = false; } } if (!g.boss) return { err: 'no boss', r }; names.push(g.boss.name); g.dealDamage(g.boss, g.boss.hp + 1, { raw: true }); for (let i = 0; i < 60 * 4; i++) { g.update(1 / 60); if (UI.cur) { UI.hide(); g.paused = false; } } }
-    return { names };
-  })));
 }};

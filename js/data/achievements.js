@@ -25,8 +25,6 @@ const ACHIEVEMENTS = [
   { id: 'rich', name: 'Treasure Hunter', desc: 'Earn 50,000 coins in total.', icon: 'gold', test: (s) => s.totalCoins >= 50000, reward: { sp: 1 } },
   { id: 'legendary', name: 'Legendary Find', desc: 'Find a legendary item.', icon: 'rare', test: (s) => s.flags.legendary, reward: { coins: 1000 } },
   { id: 'evoweapon', name: 'Weapon Smith', desc: 'Evolve an armory weapon during a run.', icon: 'expl', test: (s) => s.flags.evoWeapon, reward: { coins: 1500, sp: 1 } },
-  { id: 'challenge', name: 'Ten Minute Hero', desc: 'Win the Survival Challenge.', icon: 'clock', test: (s) => s.flags.challengeWin, reward: { coins: 3000, sp: 2 } },
-  { id: 'bossrush5', name: 'Gauntlet', desc: 'Defeat 5 bosses in a single Boss Rush.', icon: 'crown', test: (s) => s.bestBossRush >= 5, reward: { coins: 5000, sp: 2 } },
   { id: 'mastery5', name: 'Weapon Master', desc: 'Reach mastery 5 with any weapon.', icon: 'atk', test: (s, d) => Object.values(d.mastery).some((m) => masteryLevel(m) >= 5), reward: { coins: 2000, sp: 1 } },
 ];
 function maxTier(d) { return Math.max(...d.unlockedClasses.map((c) => CLASSES[c] ? CLASSES[c].tier : 1)); }

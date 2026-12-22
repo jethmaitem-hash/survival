@@ -11,18 +11,33 @@ const ALLY_TYPES = {
   allywhelp: { look: 'whelp', hp: 2, dmg: 1.0, speed: 230, r: 14, ranged: { cd: 1.2, color: '#ff6020', fire: true }, flying: true },
 };
 Object.assign(Game.prototype, {
+  // drag-to-aim guide while a touch skill button is held and dragged
+  drawAimGuide(ctx) {
+    const A = Input.st.aimDrag, p = this.player; if (!A || !A.active || !p) return;
+    const Ab = ABILITIES[A.code === 'KeyQ' ? p.cls.ult : p.cls.active], col = A.cancel ? '#ff5050' : Ab.color;
+    const d = 90 + A.frac * 330, tx = p.x + Math.cos(A.ang) * d, ty = p.y + Math.sin(A.ang) * d, area = Ab.parts.find((q) => q.at === 'aim' && q.r);
+    ctx.save(); ctx.globalAlpha = 0.85; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.setLineDash([10, 8]);
+    ctx.beginPath(); ctx.moveTo(p.x, p.y - 12); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalAlpha = 0.25; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(tx, ty, area ? area.r * (A.code === 'KeyQ' ? this.player.stats.ultArea : this.player.stats.abilityArea) : 22, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 0.9; ctx.stroke();
+    if (A.cancel) { ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = col; ctx.fillText('CANCEL', p.x, p.y - 60); }
+    ctx.restore();
+  },
   castAbility(ult) {
     const p = this.player, s = p.stats;
     if (p.dead) return;
     const id = ult ? p.cls.ult : p.cls.active, Ab = ABILITIES[id];
     if (ult) { if (p.ult < 100) { if (!this._ultWarn || this.time - this._ultWarn > 1) { this.fx.text(p.x, p.y - 50, 'ULTIMATE NOT READY', '#aaa', 11); this._ultWarn = this.time; } return; } p.ult = 0; }
-    else { if (p.abilityCd > 0) return; p.abilityCd = Ab.cd * (1 - s.abilityCdr); }
+    else { if (p.abilityCd > 0) { Input.st.manualAim = null; return; } p.abilityCd = Ab.cd * (1 - s.abilityCdr); }
     const ctx = {
       ult, power: s.atk * (ult ? s.ultDmg : s.abilityDmg), area: ult ? s.ultArea * Math.sqrt(s.area) : s.abilityArea * Math.sqrt(s.area),
       aimX: p.x + Math.cos(p.aim) * 260, aimY: p.y + Math.sin(p.aim) * 260, color: Ab.color, endX: p.x, endY: p.y,
     };
     // aim point: on desktop use cursor position (clamped), on touch use nearest enemy cluster
-    if (!Input.st.touch && !this.settings.autoAim) { const w = this.screenToWorld(Input.st.mx, Input.st.my); const d = Math.min(420, dist(p.x, p.y, w.x, w.y)); const a = Math.atan2(w.y - p.y, w.x - p.x); ctx.aimX = p.x + Math.cos(a) * d; ctx.aimY = p.y + Math.sin(a) * d; }
+    const man = Input.st.manualAim; Input.st.manualAim = null;
+    if (man) { // dragged from the touch button: aim exactly where the player pointed
+      const d = 90 + man.frac * 330; p.aim = man.ang; ctx.aimX = p.x + Math.cos(man.ang) * d; ctx.aimY = p.y + Math.sin(man.ang) * d;
+    } else if (!Input.st.touch && !this.settings.autoAim) { const w = this.screenToWorld(Input.st.mx, Input.st.my); const d = Math.min(420, dist(p.x, p.y, w.x, w.y)); const a = Math.atan2(w.y - p.y, w.x - p.x); ctx.aimX = p.x + Math.cos(a) * d; ctx.aimY = p.y + Math.sin(a) * d; }
     else { const t = this.pickTarget('densest', 450); if (t) { ctx.aimX = t.x; ctx.aimY = t.y; } }
     for (const part of Ab.parts) {
       if (part.delay) this.after(part.delay, () => this.runPart(part, ctx)); else this.runPart(part, ctx);

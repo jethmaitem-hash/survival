@@ -97,29 +97,38 @@ const Prog = {
   // ---- stat compilation ----
   // Returns { mods, flags } aggregated from all permanent sources for a class
   permanentMods(classId) {
-    const d = Save.data, C = CLASSES[classId], mods = {}, flags = {};
+    const d = Save.data, C = CLASSES[classId], mods = {}, flags = {}, mins = {};
     const add = (o, mult = 1) => { if (o) for (const k in o) mods[k] = (mods[k] || 0) + o[k] * mult; };
+    const addMin = (o) => { if (o) for (const k in o) mins[k] = Math.min(mins[k] || 99, o[k]); };
     const addF = (o) => { if (o) for (const k in o) { const v = o[k]; if (typeof v === 'number') flags[k] = (flags[k] || 0) + v; else flags[k] = v; } };
     add(C.stats);
     if (C.passive) { add(C.passive.mods); addF(C.passive.flags); }
     // skill trees of the full lineage stack
     for (const cid of this.lineage(classId)) {
       const t = getSkillTree(cid), rec = d.classes[cid] || { skills: {} }; // never create records for locked classes
-      for (const [nid, lvl] of Object.entries(rec.skills)) { const n = t.byId[nid]; if (n && lvl > 0) mods[n.stat] = (mods[n.stat] || 0) + n.val * lvl; }
+      for (const [nid, lvl] of Object.entries(rec.skills)) {
+        const n = t.byId[nid]; if (!n || lvl <= 0) continue;
+        if (n.stat) mods[n.stat] = (mods[n.stat] || 0) + n.val * lvl;
+        else if (n.flagKind === 'min') mins[n.flag] = Math.min(mins[n.flag] || 99, n.val);
+        else if (n.flag) flags[n.flag] = (flags[n.flag] || 0) + n.val * lvl;
+      }
     }
     // equipment
     for (const s of SLOTS) {
       const it = d.equipment.slots[s]; if (!it) continue;
-      if (it.slot === 'weapon' && it.arch && it.arch !== C.arch) continue; // incompatible
+      if (!itemFits(it, C.arch)) continue; // gear is bound to its class line
       add(it.stats, itemStatMult(it));
-      if (it.unique) { add(UNIQUES[it.unique].mods); addF(UNIQUES[it.unique].flags); }
+      const U = it.unique && UNIQUES[it.unique];
+      if (U) { add(U.mods); addF(U.flags); addMin(U.min); }
     }
     // set bonuses (2 and 4 pieces)
     for (const sid in EQ_SETS) {
       const n = setPieces(d.equipment.slots, sid), S = EQ_SETS[sid];
-      if (n >= 2) { add(S.b2.mods); addF(S.b2.flags); }
-      if (n >= 4) { add(S.b4.mods); addF(S.b4.flags); }
+      if (n >= 2) { add(S.b2.mods); addF(S.b2.flags); addMin(S.b2.min); }
+      if (n >= 4) { add(S.b4.mods); addF(S.b4.flags); addMin(S.b4.min); }
     }
+    // "every Nth attack" counters: a capstone can only lower them (never below 2)
+    for (const k in mins) flags[k] = Math.max(2, Math.min(flags[k] || 99, mins[k]));
     return { mods, flags };
   },
   // Combat Power: one number for how strong a hero is (offense x defense)

@@ -7,11 +7,13 @@ module.exports = { clear: true, async run(pg, shot, log) {
       App.startRun({ mode: 'endless', classId: cls, arena: 'grassland' });
       const g = App.game, arch = g.player.cls.arch, seen = {}, wrong = [];
       for (let i = 0; i < 400; i++) for (const c of g.rollChoices('level')) {
-        const key = c.type === 'up' ? c.id : c.type === 'weapon' ? 'W:' + c.id : c.type; seen[key] = (seen[key] || 0) + 1;
+        const key = c.type === 'card' ? c.id : c.type === 'weapon' ? 'W:' + c.id : c.type; seen[key] = (seen[key] || 0) + 1;
         if (c.type === 'weapon' && WEAPONS[c.id].arch !== arch) wrong.push(c.id);
+        if (c.type === 'card' && CARD_BY_ID[c.id].arch !== arch) wrong.push(c.id);
+        if (c.type === 'card' && CARD_BY_ID[c.id].tier === 'spec' && !Prog.lineage(cls).includes(CARD_BY_ID[c.id].branch)) wrong.push('spec:' + c.id);
       }
       const top = Object.entries(seen).filter(([k]) => !k.startsWith('W:')).sort((a, b) => b[1] - a[1]).slice(0, 5).map((x) => x[0]);
-      out[cls] = { arch, weapons: Object.keys(seen).filter((k) => k.startsWith('W:')).map((k) => k.slice(2)), wrong: [...new Set(wrong)], multishot: seen.proj || 0, pierce: seen.pierce || 0, demolition: seen.expldmg || 0, top };
+      out[cls] = { arch, weapons: Object.keys(seen).filter((k) => k.startsWith('W:')).map((k) => k.slice(2)), wrong: [...new Set(wrong)], cards: Object.keys(seen).filter((k) => CARD_BY_ID[k]).length, tiers: [...new Set(Object.keys(seen).filter((k) => CARD_BY_ID[k]).map((k) => CARD_BY_ID[k].tier))].join('/'), top };
     }
     return out;
   });

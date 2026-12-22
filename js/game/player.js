@@ -23,7 +23,7 @@ Object.assign(Game.prototype, {
   // re-read permanent bonuses (equipment changed mid-run)
   refreshPermanent() {
     const p = this.player;
-    p.perm = Prog.permanentMods(this.classId); p.flags = { ...p.perm.flags };
+    p.perm = Prog.permanentMods(this.classId); this.applyRunFlags();
     this.grantRevives();
     this.recomputeStats();
   },

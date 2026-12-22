@@ -1,36 +1,61 @@
 'use strict';
 // =====================================================================
-// LEVEL-UP CHOICES — rolls 3 options (stat upgrades with rarity, new
-// armory weapons, weapon levels, weapon evolutions) and applies them.
+// LEVEL-UP CHOICES — rolls 3 options from YOUR class line only: its path
+// cards (Tier I → II → III), branch specializations, class weapons,
+// weapon levels and evolutions. Data lives in data/classKit.js.
 // =====================================================================
-// How strongly each archetype is drawn to an upgrade (1 = neutral)
-const ARCH_UPGRADE_BIAS = {
-  warrior: { maxhp: 1.8, armor: 1.8, regen: 1.5, lifesteal: 1.5, dmg: 1.4, critdmg: 1.2, resist: 1.3, shield: 1.2, crit: 0.7, cdr: 0.8 },
-  archer: { atkspd: 1.8, crit: 1.5, critdmg: 1.2, proj: 1.6, pierce: 1.6, range: 1.5, speed: 1.3, armor: 0.7, regen: 0.8 },
-  mage: { cdr: 1.8, ultcharge: 1.6, dmg: 1.3, explrad: 1.4, expldmg: 1.4, burn: 1.4, freeze: 1.4, shield: 1.3, armor: 0.7, lifesteal: 0.7 },
-  assassin: { crit: 1.8, critdmg: 1.8, dodge: 1.6, speed: 1.4, dashcd: 1.6, dashdist: 1.3, poison: 1.5, lifesteal: 1.2, armor: 0.6, regen: 0.8 },
-};
-// Upgrades that may keep stacking past their cap at half strength ("Limit Break")
-// (diminishing: each extra rank is weaker than the last; attack speed and armor never break their caps)
-const LIMIT_BREAK = new Set(['dmg', 'critdmg', 'maxhp', 'regen', 'expldmg', 'xp', 'gold']);
+// Upgrades that may keep stacking past their cap at diminishing strength ("Limit Break"): cards with lb:true
 function limitBreakMult(beyond) { return 0.5 / (1 + beyond * 0.25); }
-// In-run ability upgrades (5 ranks each)
-const ABILITY_UPS = {
-  abil: { max: 5, mods: { abilityDmg: 0.2, abilityCdr: 0.06, abilityArea: 0.08 }, text: '+20% ability damage · -6% cooldown · +8% area' },
-  ultup: { max: 5, mods: { ultDmg: 0.25, ultCharge: 0.15, ultArea: 0.1 }, text: '+25% ultimate damage · +15% charge rate · +10% area' },
-};
-const ABILITY_BIAS = { warrior: 1, archer: 1, mage: 1.5, assassin: 1.2 };
 const PROJ_KINDS = new Set(['bullet', 'shotgun', 'rocket', 'grenade', 'meteor', 'laser']);
+const ROMAN = ['', 'I', 'II', 'III'];
 Object.assign(Game.prototype, {
-  // can this upgrade do anything for the current build?
-  upgradeUseful(id) {
+  // ---------- class-unique card progression (see data/classKit.js) ----------
+  myCards() { return RUN_CARDS[this.player.cls.arch]; },
+  // ranks bought in a path at a given tier
+  pathRanks(path, tier) {
+    const p = this.player; let n = 0;
+    for (const id in p.upgrades) { const c = CARD_BY_ID[id]; if (c && c.path === path && c.tier === tier && c.arch === p.cls.arch) n += p.upgrades[id]; }
+    return n;
+  },
+  // is this tier of a path open? Tier II: Advanced class + 3 Tier I ranks. Tier III: Elite class + 2 Tier II ranks.
+  tierOpen(path, tier) {
+    const T = this.player.cls.tier;
+    if (tier === 1 || path === 'spoils') return true;
+    if (tier === 2) return T >= 2 && this.pathRanks(path, 1) >= 3;
+    if (tier === 3) return T >= 3 && this.pathRanks(path, 2) >= 2;
+    return false;
+  },
+  // specialization cards of every Advanced branch in your current class's ancestry
+  branchCards() { const lin = Prog.lineage(this.classId); return BRANCH_CARDS.filter((c) => lin.includes(c.branch)); },
+  hasUpgradeKey(key) { const p = this.player; for (const id in p.upgrades) { const c = CARD_BY_ID[id]; if (c && c.key === key && p.upgrades[id] > 0) return true; } return false; },
+  // can this card do anything for the current build?
+  upgradeUseful(c) {
     const p = this.player, atkProj = p.attack.kind === 'proj', ws = p.armory.map((w) => WEAPONS[w.id]);
-    const pool = ws; // only weapons you actually hold count
-    switch (id) {
-      case 'proj': return atkProj || pool.some((D) => PROJ_KINDS.has(D.kind) || D.kind === 'orbit');
-      case 'pierce': return atkProj || pool.some((D) => D.kind === 'bullet' || D.kind === 'shotgun');
-      case 'expldmg': case 'explrad': return pool.some((D) => D.explode);
-      default: return true;
+    const st = c.stat || (c.mods && Object.keys(c.mods)[0]);
+    if (st === 'projCount') return atkProj || ws.some((D) => PROJ_KINDS.has(D.kind) || D.kind === 'orbit');
+    if (st === 'pierce') return atkProj || ws.some((D) => D.kind === 'bullet' || D.kind === 'shotgun');
+    if (st === 'explDmg' || st === 'explRad') return !!p.flags.heavyEvery || !!p.attack.splash || ws.some((D) => D.explode);
+    if (st === 'summonDmg') return !!(p.flags.companion || p.flags.summonOnKill || this.allies.length);
+    // mechanics you already have at least as strongly are not offered again
+    if (c.flagsMin) return Object.entries(c.flagsMin).some(([k, v]) => !p.flags[k] || p.flags[k] > v);
+    if (c.flagsSet && !c.mods) return Object.keys(c.flagsSet).some((k) => !p.flags[k]);
+    return true;
+  },
+  // rebuild flags = permanent flags + this run's card mechanics
+  applyRunFlags() {
+    const p = this.player, R = p.runFlags || (p.runFlags = { add: {}, min: {}, set: {} });
+    p.flags = { ...p.perm.flags };
+    for (const k in R.add) p.flags[k] = (p.flags[k] || 0) + R.add[k];
+    for (const k in R.min) p.flags[k] = Math.max(2, Math.min(p.flags[k] || 99, R.min[k]));
+    for (const k in R.set) p.flags[k] = R.set[k];
+  },
+  // announce newly opened Tier II / III techniques
+  checkTierUnlocks() {
+    const p = this.player, seen = p.tierSeen || (p.tierSeen = {});
+    for (const path of PATH_IDS) for (const t of [2, 3]) {
+      const k = path + t; if (seen[k] || !this.tierOpen(path, t)) continue;
+      seen[k] = true; const P = CLASS_PATHS[p.cls.arch][path];
+      this.after(0.4, () => this.notify(`${P.name} ${t === 2 ? 'Techniques' : 'Keystones'} unlocked (Tier ${ROMAN[t]})`, P.color, t === 3 ? 'crown' : 'star'));
     }
   },
   rollUpRarity(minR) {
@@ -45,7 +70,7 @@ Object.assign(Game.prototype, {
     // weapon evolutions are always offered when ready
     for (const w of p.armory) if (!w.evolved && this.canEvolveWeapon(w)) { out.push({ type: 'wevo', w }); used.add('evo' + w.id); }
     const pool = [];
-    // new armory weapons (max 4)
+    // new armory weapons of your class line (max 4)
     if (p.armory.length < 4 && kind !== 'legend') {
       for (const id of weaponsForArch(p.cls.arch)) {
         if (!Save.data.unlockedWeapons.includes(id)) continue;
@@ -56,22 +81,21 @@ Object.assign(Game.prototype, {
         pool.push({ w: p.armory.length === 0 && this.player.level <= 3 ? 30 : 9, c: { type: 'weapon', id, rarity: r } });
       }
     }
-    // weapon level-ups
     for (const w of p.armory) if (w.level < MAX_WEAPON_LEVEL) pool.push({ w: 10, c: { type: 'wlevel', w } });
-    // ability / ultimate mastery (follows whatever abilities your current class has)
-    if (kind !== 'legend') for (const k in ABILITY_UPS) {
-      const have = (p.abilUps && p.abilUps[k]) || 0;
-      if (have < ABILITY_UPS[k].max) pool.push({ w: 7 * (ABILITY_BIAS[p.cls.arch] || 1), c: { type: k, rarity: 'epic' } });
-    }
-    // stat upgrades
-    for (const id in UPGRADES) {
-      const U = UPGRADES[id], have = p.upgrades[id] || 0;
-      if (!this.upgradeUseful(id)) continue;
-      const bias = (ARCH_UPGRADE_BIAS[p.cls.arch] || {})[id] || 1;
-      if (have >= U.max) { if (LIMIT_BREAK.has(id)) pool.push({ w: 3 * bias, c: { type: 'up', id, rarity: this.rollUpRarity(minR), lb: true } }); continue; }
-      // bias toward evolution recipes of owned weapons
-      const recipe = p.armory.some((w) => WEAPONS[w.id].evo && WEAPONS[w.id].evo.need === id && w.level >= 5);
-      pool.push({ w: (recipe ? 14 : 6) * bias, c: { type: 'up', id, rarity: this.rollUpRarity(minR) } });
+    // your class line's cards + your branch's specializations
+    const recipes = new Set(p.armory.filter((w) => WEAPONS[w.id].evo && w.level >= 5).map((w) => WEAPONS[w.id].evo.need));
+    for (const c of this.myCards().concat(this.branchCards())) {
+      const have = p.upgrades[c.id] || 0;
+      if (c.tier !== 'spec' && !this.tierOpen(c.path, c.tier)) continue;
+      if (!this.upgradeUseful(c)) continue;
+      if (have >= c.max) {
+        if (c.lb) pool.push({ w: c.spoils ? 1 : 3, c: { type: 'card', id: c.id, rarity: this.rollUpRarity(minR), lb: true } });
+        continue;
+      }
+      let w = c.tier === 1 ? (c.spoils ? 2.5 : 6) : c.tier === 2 ? 11 : c.tier === 3 ? 16 : 10;
+      if (c.key && recipes.has(c.key)) w *= 2.3;
+      const rarity = c.tier === 1 ? this.rollUpRarity(minR) : c.tier === 3 ? 'legendary' : 'epic';
+      pool.push({ w, c: { type: 'card', id: c.id, rarity } });
     }
     while (out.length < 3 && pool.length) {
       const i = weightedPick(pool.map((_, j) => j), (j) => pool[j].w);
@@ -86,14 +110,11 @@ Object.assign(Game.prototype, {
   choiceInfo(c) {
     const p = this.player;
     switch (c.type) {
-      case 'up': {
-        const U = UPGRADES[c.id], have = p.upgrades[c.id] || 0;
-        if (c.lb) { const v = upgradeValue(c.id, c.rarity) * limitBreakMult(have - U.max); return { title: 'Limit Break: ' + U.name, desc: U.fmt === 'pct' ? `${U.label} +${Math.round(v * 100)}% (no cap)` : `${U.label} +${+v.toFixed(2)} (no cap)`, icon: U.icon, color: RARITY[c.rarity].color, rarity: c.rarity, tag: 'Limit Break', lvl: `+${have - U.max + 1} beyond max` }; }
-        return { title: U.name, desc: upgradeText(c.id, c.rarity), icon: U.icon, color: RARITY[c.rarity].color, rarity: c.rarity, tag: U.cat, lvl: `${have} → ${have + 1} / ${U.max}` };
-      }
-      case 'abil': case 'ultup': {
-        const Ab = ABILITIES[c.type === 'abil' ? p.cls.active : p.cls.ult], have = (p.abilUps && p.abilUps[c.type]) || 0;
-        return { title: `${Ab.name} Mastery`, desc: ABILITY_UPS[c.type].text, icon: c.type === 'abil' ? 'ability' : 'ult', color: Ab.color, rarity: 'epic', tag: c.type === 'abil' ? 'Ability Upgrade' : 'Ultimate Upgrade', lvl: `${have} → ${have + 1} / ${ABILITY_UPS[c.type].max}` };
+      case 'card': {
+        const C = CARD_BY_ID[c.id], have = p.upgrades[c.id] || 0, P = pathOf(C.arch, C.path);
+        const tierLbl = C.tier === 'spec' ? `${CLASSES[C.branch].name} Specialization` : C.spoils ? 'Spoils' : `${P.name} · Tier ${ROMAN[C.tier]}`;
+        const mult = c.lb ? limitBreakMult(have - C.max) : 1;
+        return { title: (c.lb ? 'Limit Break: ' : '') + C.name, desc: cardText(C, c.rarity, mult) + (c.lb ? ' (no cap)' : ''), icon: C.icon, color: C.tier === 1 ? RARITY[c.rarity].color : P.color, rarity: c.rarity, tag: tierLbl, lvl: c.lb ? `${have} → ${have + 1}` : `${have} → ${have + 1} / ${C.max}`, pathColor: P.color, keystone: C.tier === 3 };
       }
       case 'weapon': { const W = WEAPONS[c.id]; return { title: W.name, desc: W.desc, icon: 'w:' + c.id, color: RARITY[c.rarity].color, rarity: c.rarity, tag: 'New Weapon', lvl: 'NEW' }; }
       case 'wlevel': { const W = WEAPONS[c.w.id]; return { title: W.name, desc: WEAPON_LEVELS[c.w.level + 1].t, icon: 'w:' + c.w.id, color: RARITY[c.w.rarity].color, rarity: c.w.rarity, tag: 'Weapon Upgrade', lvl: `Lv ${c.w.level} → ${c.w.level + 1}` }; }
@@ -106,21 +127,27 @@ Object.assign(Game.prototype, {
   applyChoice(c) {
     const p = this.player;
     switch (c.type) {
-      case 'up': {
-        const U = UPGRADES[c.id], v = upgradeValue(c.id, c.rarity) * (c.lb ? limitBreakMult((p.upgrades[c.id] || 0) - U.max) : 1);
-        p.upgrades[c.id] = (p.upgrades[c.id] || 0) + 1;
-        p.runMods[U.stat] = (p.runMods[U.stat] || 0) + v;
-        if (U.extra) for (const k in U.extra) p.runMods[k] = (p.runMods[k] || 0) + U.extra[k] * UP_RARITY_MULT[c.rarity];
+      case 'card': {
+        const C = CARD_BY_ID[c.id], have = p.upgrades[c.id] || 0, R = p.runFlags || (p.runFlags = { add: {}, min: {}, set: {} });
+        const mult = c.lb ? limitBreakMult(have - C.max) : 1;
+        p.upgrades[c.id] = have + 1;
+        const addMod = (k, v) => { p.runMods[k] = (p.runMods[k] || 0) + v; };
+        if (C.tier === 1) {
+          addMod(C.stat, cardValue(C, c.rarity) * mult);
+          if (C.extra) for (const k in C.extra) addMod(k, C.extra[k] * CARD_RARITY_MULT[c.rarity] * mult);
+        } else {
+          if (C.mods) for (const k in C.mods) addMod(k, C.mods[k]);
+          if (C.flagsAdd) for (const k in C.flagsAdd) R.add[k] = (R.add[k] || 0) + C.flagsAdd[k];
+          if (C.flagsMin) for (const k in C.flagsMin) R.min[k] = Math.min(R.min[k] || 99, C.flagsMin[k]);
+          if (C.flagsSet) Object.assign(R.set, C.flagsSet);
+          this.applyRunFlags();
+          if (C.flagsAdd && C.flagsAdd.revive && this.grantRevives) this.grantRevives();
+          if (C.tier === 3) { this.banner('KEYSTONE', C.name, CLASS_PATHS[C.arch][C.path].color, 2.2); this.screenFlash(CLASS_PATHS[C.arch][C.path].color, 0.35); }
+        }
         this.recomputeStats();
-        if (U.heal) this.healPlayer(p.stats.maxHp * 0.15, true);
-        if (c.id === 'shield') p.shield = Math.max(p.shield, p.stats.maxShield);
-        break;
-      }
-      case 'abil': case 'ultup': {
-        p.abilUps = p.abilUps || {}; p.abilUps[c.type] = (p.abilUps[c.type] || 0) + 1;
-        for (const [k, v] of Object.entries(ABILITY_UPS[c.type].mods)) p.runMods[k] = (p.runMods[k] || 0) + v;
-        this.recomputeStats();
-        if (c.type === 'abil') p.abilityCd = 0; else p.ult = Math.min(100, p.ult + 15);
+        if (C.heal) this.healPlayer(p.stats.maxHp * 0.15, true);
+        if (C.stat === 'shieldPct' || (C.mods && C.mods.shieldPct)) p.shield = Math.max(p.shield, p.stats.maxShield);
+        this.checkTierUnlocks();
         break;
       }
       case 'weapon': this.addArmoryWeapon(c.id, c.rarity); break;

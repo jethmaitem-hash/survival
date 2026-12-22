@@ -18,7 +18,7 @@ Object.assign(Game.prototype, {
     this.totemEmpower = false;
   },
   maybeStartTrial(w) {
-    if (this.mode === 'bossrush' || this.trial || w < 3 || w % 10 === 9 || w % 10 === 5) return;
+    if (this.trial || w < 3 || w % 10 === 9 || w % 10 === 5) return;
     if (w - this.lastTrialWave < 2) return;
     if (w !== 3 && !chance(0.65)) return;
     this.lastTrialWave = w;

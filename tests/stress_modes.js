@@ -10,7 +10,6 @@ module.exports = { async run(pg, shot, log) {
     return { enemies: g.enemies.length, kills: g.kills, updateMs: (tu/N).toFixed(2), renderMs: (tr/N).toFixed(2), eproj: g.eprojectiles.length, parts: g.fx.parts ? g.fx.parts.length : '?' };
   });
   log(JSON.stringify(r)); await shot('perf');
-  // boss rush & challenge mode smoke
-  const m = await pg.evaluate(() => { const out = {}; for (const mode of ['bossrush','challenge']) { App.startRun({ mode, classId: 'archer', arena: 'grassland' }); const g = App.game; g.addBuff('invuln', 99999, null, { invuln: true }); g.addXp = () => {}; for (let i = 0; i < 60*12; i++) g.update(1/60); out[mode] = { boss: g.boss && g.boss.name, info: g.waveInfo() }; } return out; });
-  log(JSON.stringify(m));
+  // retired side modes now route into the Tower
+  log('mode', await pg.evaluate(() => { App.startRun({ mode: 'bossrush', classId: 'archer', arena: 'grassland' }); return App.game.mode + ' journey=' + App.game.journey; }));
 }};

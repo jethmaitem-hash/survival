@@ -146,6 +146,7 @@ class Game {
     this.drawVisuals(ctx);
     this.fx.draw(ctx);
     this.drawWorldTop(ctx);
+    this.drawAimGuide(ctx);
     // lighting overlay (screen space)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.quality !== 'low') this.drawLighting(ctx, W, H);

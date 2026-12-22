@@ -67,7 +67,9 @@ const App = {
     window.__safeTop = parseFloat(cs.getPropertyValue('--sat')) || 0;
     window.__safeBottom = parseFloat(cs.getPropertyValue('--sab')) || 0;
   },
-  onSettings() { this.resize(); if (this.game) { this.game.quality = Game.resolveQuality(Save.data.settings.quality); const s = Save.data.settings; this.game.maxEnemies = s.maxEnemies || (this.game.quality === 'low' ? 140 : this.game.quality === 'med' ? 220 : 320); } },
+  onSettings() {
+    const st = Save.data.settings; document.documentElement.style.setProperty('--btn', st.btnSize || 1); document.body.classList.toggle('lefty', !!st.leftHanded);
+    this.resize(); if (this.game) { this.game.quality = Game.resolveQuality(Save.data.settings.quality); const s = Save.data.settings; this.game.maxEnemies = s.maxEnemies || (this.game.quality === 'low' ? 140 : this.game.quality === 'med' ? 220 : 320); } },
   loop(t) {
     const dt = Math.min(0.1, (t - this.last) / 1000 || 0.016); this.last = t;
     this.fps += ((1 / Math.max(dt, 0.001)) - this.fps) * 0.05;
@@ -122,6 +124,7 @@ const App = {
   // ---------------------------------------------------------------
   startRun(opts) {
     AudioSys.init();
+    opts = { ...opts, mode: 'endless' }; // the Hollow Tower is the game: the old side modes were retired
     UI.lastRunOpts = opts;
     this.menuHeroCanvas = null;
     try { this.game = new Game(opts); this.game.spStart = Save.data.sp; } catch (e) { console.error(e); UI.toast('Failed to start run: ' + e.message, '#ff6060'); UI.showMenu(); return; }
@@ -175,7 +178,7 @@ const App = {
     const db = g.bossKills - B.bosses; B.bosses = g.bossKills; rec.bosses += db; st.totalBosses += db;
     st.playTime += g.time - B.time; B.time = g.time;
     rec.bestWave = Math.max(rec.bestWave, g.wave);
-    if (g.mode !== 'bossrush') st.bestWave = Math.max(st.bestWave, g.wave);
+    st.bestWave = Math.max(st.bestWave, g.wave);
     st.bestTime = Math.max(st.bestTime, g.time);
     // equipment found since the last bank
     for (const it of g.itemsPending.splice(0)) {
@@ -198,8 +201,6 @@ const App = {
     const cid = g.creditClass || g.classId, rec = Prog.classRec(cid);
     const R = Object.assign({ rank: rec.rank, mats: { ...g.mats }, sp: 0, achievements: [], evolution: null, newBest: false, creditClass: cid }, g.R);
     rec.runs++;
-    if (g.mode === 'bossrush') st.bestBossRush = Math.max(st.bestBossRush, g.bossKills);
-    if (g.mode === 'challenge' && g.victory) st.flags.challengeWin = true;
     if (g.score > st.bestScore) { st.bestScore = g.score; R.newBest = true; }
     R.achievements = this.checkAchievements();
     R.sp = d.sp - spBefore;

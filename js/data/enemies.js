@@ -99,6 +99,4 @@ for (const id in BOSSES) BOSSES[id].id = id;
 
 const GAME_MODES = {
   endless: { name: 'The Hollow Tower', desc: 'Climb 1000 floors. Clear each floor, beat a guardian every 10th, and face the Hollow King at the top.', icon: 'skull' },
-  bossrush: { name: 'Boss Rush', desc: 'Fight every boss back to back, growing stronger each round. Big boss rewards.', icon: 'crown', unlock: 10 },
-  challenge: { name: 'Survival Challenge', desc: 'Survive 10 minutes of accelerated waves. Win for a large bonus.', icon: 'clock', unlock: 5 },
 };

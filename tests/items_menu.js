@@ -8,7 +8,7 @@ module.exports = { device: 'iPhone 13', clear: true, async run(pg, shot, log) {
       for (let i = 0; i < 3000; i++) {
         const it = genItem(25, 1, null, null, arch);
         names.add(it.name);
-        for (const k in it.stats) { statCount[k] = (statCount[k] || 0) + 1; tot++; if (EQ_ARCH_STATS[arch].has(k)) fav++; }
+        for (const k in it.stats) { statCount[k] = (statCount[k] || 0) + 1; tot++; if (k === it.implicit || EQ_AFFIX[arch].concat(SPOIL_AFFIX).some((x) => x[0] === k)) fav++; }
         if (it.unique) uniq[it.unique] = (uniq[it.unique] || 0) + 1;
         if (it.set) sets[it.set] = (sets[it.set] || 0) + 1;
       }

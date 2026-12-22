@@ -33,19 +33,14 @@ Object.assign(Game.prototype, {
     this.diff = { hp: 0, dmg: 0, speed: 0, spawn: 0, elite: 0 };
     this.diffFlags = { volatile: false, regen: 0 };
     this.activeDiffMods = [];
-    this.waveDur = this.mode === 'challenge' ? 20 : 25;
-    this.challengeTime = 600;
+    this.waveDur = 25;
     this.hordeDone = false;
     this.seenEnemyTypes = {};
-    this.bossRushNext = this.mode === 'bossrush' ? 2.5 : -1;
-    this.bossRushIdx = 0;
-    if (this.mode === 'bossrush') this.wave = 1;
     if (this.journey) { this.wave = this.startFloor; this.waveDur = 40; }
     // boss order is reshuffled every run (the dragon always closes a cycle)
     this.bossOrder = shuffle(BOSS_ORDER.filter((b) => b !== 'dragon')).concat(['dragon']);
     this.bossCount = 0; this.theme = null; this.lastTheme = null;
     this.initObjectives();
-    if (!this.journey) this.after(0.4, () => this.banner(this.mode === 'bossrush' ? 'BOSS RUSH' : this.mode === 'challenge' ? 'SURVIVE 10:00' : 'WAVE 1', GAME_MODES[this.mode].desc.split('.')[0], '#ffd84a', 2.6));
   },
   // ---------------------------------------------------------------
   updateWaves(dt) {
@@ -59,13 +54,8 @@ Object.assign(Game.prototype, {
     this.updateObjectives(dt);
     this.updateJourney(dt);
     if (this.traveling) return;
-    if (this.mode === 'bossrush') return this.updateBossRush(dt);
-    if (this.mode === 'challenge') {
-      this.challengeTime -= dt;
-      if (this.challengeTime <= 0) { this.banner('YOU SURVIVED!', 'Challenge complete', '#60ff90', 3); this.endRun(true); return; }
-    }
     // wave timer (endless pauses while a boss is alive)
-    const bossHold = (this.boss || this.bossWarn) && this.mode !== 'challenge';
+    const bossHold = this.boss || this.bossWarn;
     if (!bossHold) this.waveT += dt;
     if (this.journey) this.waveT = Math.min(this.waveT, this.waveDur * 3);
     else if (this.waveT >= this.waveDur) this.nextWave();
@@ -77,7 +67,7 @@ Object.assign(Game.prototype, {
     // continuous spawning towards a target population
     const w = this.wave, isBossWave = !!(this.boss || this.bossWarn);
     const tMul = (this.trial && this.trial.spawnMul || 1) * (this.journey && (this.floorCleared || (this.captain && this.floorKills >= floorNeed(w))) ? 0.3 : 1);
-    const target = Math.min(this.maxEnemies, Math.floor((12 + w * 3 + Math.pow(w, 1.25)) * tMul * (1 + this.diff.spawn) * (isBossWave ? (this.journey ? 0 : 0.35) : 1) * (this.mode === 'challenge' ? 1.25 : 1)));
+    const target = Math.min(this.maxEnemies, Math.floor((12 + w * 3 + Math.pow(w, 1.25)) * tMul * (1 + this.diff.spawn) * (isBossWave ? (this.journey ? 0 : 0.35) : 1)));
     const rate = (1.8 + w * 0.35) * tMul * (1 + this.diff.spawn) * (isBossWave ? 0.4 : 1) * (this.waveT < 3 && w > 1 ? 2.5 : 1);
     const alive = this.enemies.length;
     if (alive < target) {
@@ -88,7 +78,7 @@ Object.assign(Game.prototype, {
   nextWave() {
     this.wave++; this.waveT = 0; this.hordeDone = false;
     const w = this.wave;
-    this.waveDur = this.mode === 'challenge' ? 20 : this.journey ? 40 : 30 + Math.min(12, w * 0.3);
+    this.waveDur = this.journey ? 40 : 30 + Math.min(12, w * 0.3);
     // late waves get a theme: one enemy family dominates, with a signature modifier
     this.theme = null;
     if (this.journey) this.theme = this.regionTheme();
@@ -130,7 +120,7 @@ Object.assign(Game.prototype, {
   // boss queue with per-slot difficulty and (from the 2nd boss) random affixes
   queueBoss(id, evo, cycle, slot, t) {
     const w0 = this.wave;
-    const nAff = this.journey ? (w0 < 20 ? 0 : w0 < 40 ? 1 : w0 < 200 ? 2 : 3) : this.bossCount === 0 ? 0 : this.wave >= 40 || (this.mode === 'bossrush' && this.bossRushIdx >= 5) ? 2 : 1;
+    const nAff = this.journey ? (w0 < 20 ? 0 : w0 < 40 ? 1 : w0 < 200 ? 2 : 3) : this.bossCount === 0 ? 0 : this.wave >= 40 ? 2 : 1;
     // duels never get the Summoner affix; unique guardians bring their own affixes
     let affixes = shuffle(BOSS_AFFIX_IDS.filter((a) => !(this.journey && a === 'summoner'))).slice(0, nAff);
     if (this.journey && BOSSES[id].gen) affixes = BOSSES[id].affixes.slice();
@@ -257,42 +247,14 @@ Object.assign(Game.prototype, {
     if (e) { e.maxHp = e.hp = e.hp * (1.5 + w * 0.05); this.banner('MINI BOSS', `Champion ${D.name} has arrived!`, '#ffb040', 2.4); AudioSys.play('roar'); }
   },
   // ---------------------------------------------------------------
-  updateBossRush(dt) {
-    this.waveT += dt; this.waveDur = 60;
-    if (this.bossRushNext > 0) {
-      this.bossRushNext -= dt;
-      if (this.bossRushNext <= 0) {
-        const L = this.bossOrder.length, idx = this.bossRushIdx % L, cycle = Math.floor(this.bossRushIdx / L), id = this.bossOrder[idx], evo = this.bossRushIdx >= L;
-        this.wave = 10 + this.bossRushIdx * 5; // scales boss stats
-        this.queueBoss(id, evo, cycle, idx, 3);
-        this.banner(`ROUND ${this.bossRushIdx + 1}`, BOSSES[id].intro, '#ff3030', 3);
-        AudioSys.play('warning');
-      }
-    }
-    // a trickle of adds keeps things lively
-    if (this.boss && this.enemies.length < 12 + this.bossRushIdx * 2) {
-      this.spawnAcc += dt * (0.6 + this.bossRushIdx * 0.15);
-      while (this.spawnAcc >= 1) { this.spawnAcc -= 1; this.spawnFromPool(); }
-    }
-  },
   onBossDefeated(e) {
     this.after(3, () => { if (!this.boss && !this.over) AudioSys.setMusic('battle'); });
-    if (this.mode === 'bossrush') {
-      this.bossRushIdx++;
-      this.bossRushNext = 7;
-      this.onAscensionWave();
-      this.after(3.5, () => this.banner('ROUND CLEARED', 'Next boss in 3 seconds...', '#60ff90', 2.5));
-      this.healPlayer(this.player.stats.maxHp * 0.3);
-      return;
-    }
     if (this.journey) return this.onGuardianDefeated(e);
     // endless: give a short breather, then the next wave
     if (this.mode === 'endless') this.waveT = Math.max(this.waveT, this.waveDur - 6);
   },
   // displayable wave/timer info for the HUD
   waveInfo() {
-    if (this.mode === 'challenge') return { label: 'WAVE ' + this.wave, time: fmtTime(Math.max(0, this.challengeTime)), sub: 'Survive!' };
-    if (this.mode === 'bossrush') return { label: 'ROUND ' + (this.bossRushIdx + 1), time: fmtTime(this.time), sub: 'Boss Rush' };
     const hold = this.boss || this.bossWarn;
     if (this.journey) {
       const need = floorNeed(this.wave), toG = 10 - (this.wave % 10);

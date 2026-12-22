@@ -3,11 +3,11 @@
 // IN-RUN ASCENSION — at set run levels the hero may choose the next
 // branch of their class tree on the spot. The new class applies for the
 // rest of the run. If that class is still locked, an Ascension Trial
-// starts: survive a few more waves (or bosses in Boss Rush) to unlock it
+// starts: survive a few more floors to unlock it
 // permanently. The menu evolution path still works as an alternative.
 // =====================================================================
 const ASCEND_LEVELS = { 1: 6, 2: 14, 3: 24, 4: 36 };
-// ...or on reaching this wave, whichever comes first (Boss Rush: round = wave / 10)
+// ...or on reaching this wave, whichever comes first
 const ASCEND_WAVES = { 1: 4, 2: 12, 3: 22, 4: 34 };
 Object.assign(Game.prototype, {
   initAscension() {
@@ -21,19 +21,19 @@ Object.assign(Game.prototype, {
   ascendHint() {
     const p = this.player, C = p.cls, lvl = ASCEND_LEVELS[C.tier];
     if (!lvl || !C.children.length || this.ascOffered[C.tier] || this.ascTrial) return null;
-    const wv = this.mode === 'bossrush' ? `round ${Math.ceil(ASCEND_WAVES[C.tier] / 10) + 1}` : `${this.journey ? 'floor' : 'wave'} ${ASCEND_WAVES[C.tier]}`;
+    const wv = `${this.journey ? 'floor' : 'wave'} ${ASCEND_WAVES[C.tier]}`;
     return `✦ Next class at LV ${lvl} or ${wv}: ${C.children.map((c) => CLASSES[c].name).join(' / ')}`;
   },
   canAscend() {
     const p = this.player, C = p.cls, lvl = ASCEND_LEVELS[C.tier];
-    const waveOk = this.mode === 'bossrush' ? this.bossRushIdx >= Math.ceil(ASCEND_WAVES[C.tier] / 10) : this.wave >= ASCEND_WAVES[C.tier];
+    const waveOk = this.wave >= ASCEND_WAVES[C.tier];
     return !!lvl && (p.level >= lvl || waveOk) && C.children.length > 0 && !this.ascOffered[C.tier] && !this.ascTrial && !p.dead && !this.over;
   },
   ascendOptions() {
     const d = Save.data, C = this.player.cls;
     return C.children.map((id) => ({ id, unlocked: d.unlockedClasses.includes(id), need: this.ascTrialNeed(id) }));
   },
-  ascTrialNeed(id) { return this.mode === 'bossrush' ? 2 : 3 + CLASSES[id].tier; },
+  ascTrialNeed(id) { return 3 + CLASSES[id].tier; },
   declineAscension() {
     this.ascOffered[this.player.cls.tier] = true;
     this.chestQueue.push('legend');
@@ -46,7 +46,8 @@ Object.assign(Game.prototype, {
     this.classId = childId; this.ascPath.push(childId);
     p.cls = C; p.attack = C.attack; p.attackCount = 0; p.castCount = 0;
     p.perm = Prog.permanentMods(childId);
-    p.flags = { ...p.perm.flags };
+    this.applyRunFlags(); // permanent flags of the new class + this run's card mechanics
+    this.checkTierUnlocks && this.checkTierUnlocks();
     this.grantRevives();
     // swap permanent companions for the new class's
     for (const a of this.allies) if (a.companion) a.dead = true;
@@ -65,7 +66,7 @@ Object.assign(Game.prototype, {
     if (d.unlockedClasses.includes(childId)) this.creditClass = childId;
     else {
       this.ascTrial = { cls: childId, from: prev, waves: 0, need: this.ascTrialNeed(childId) };
-      this.after(3.4, () => this.banner('ASCENSION TRIAL', `Survive ${this.ascTrial ? this.ascTrial.need : 0} ${this.mode === 'bossrush' ? 'boss rounds' : this.journey ? 'floors' : 'waves'} to unlock ${C.name} forever`, '#ffd84a', 3));
+      this.after(3.4, () => this.banner('ASCENSION TRIAL', `Survive ${this.ascTrial ? this.ascTrial.need : 0} ${this.journey ? 'floors' : 'waves'} to unlock ${C.name} forever`, '#ffd84a', 3));
     }
     if (typeof HUD !== 'undefined' && Input.st.touch) HUD.setupTouch(this);
   },
@@ -98,6 +99,6 @@ Object.assign(Game.prototype, {
   },
   ascTrialHud() {
     const t = this.ascTrial; if (!t) return null;
-    return { name: `Ascension Trial: ${CLASSES[t.cls].name}`, prog: `${t.waves} / ${t.need} ${this.mode === 'bossrush' ? 'rounds' : this.journey ? 'floors' : 'waves'}`, frac: t.waves / t.need };
+    return { name: `Ascension Trial: ${CLASSES[t.cls].name}`, prog: `${t.waves} / ${t.need} ${this.journey ? 'floors' : 'waves'}`, frac: t.waves / t.need };
   },
 });
