@@ -30,7 +30,7 @@ const Online = {
   signInFailed(e) {
     const code = String((e && e.code) || 'error').replace('auth/', '');
     if (code === 'popup-closed-by-user' || code === 'cancelled-popup-request') return;
-    const why = { 'unauthorized-domain': 'this address (' + location.hostname + ') is not allowed in Firebase. Open https://jethmaitem-hash.github.io/survival/ directly', 'operation-not-allowed': 'Google sign-in is not turned on in Firebase', 'network-request-failed': 'no connection', 'web-storage-unsupported': 'this browser blocks sign-in storage', 'popup-blocked': 'the browser blocked the sign-in window' }[code];
+    const why = { 'unauthorized-domain': 'this address (' + location.hostname + ') is not on Firebase\'s authorized domains list yet', 'operation-not-allowed': 'Google sign-in is not turned on in Firebase', 'network-request-failed': 'no connection', 'web-storage-unsupported': 'this browser blocks sign-in storage', 'popup-blocked': 'the browser blocked the sign-in window' }[code];
     if (typeof UI !== 'undefined' && UI.showSignInHelp && (code === 'popup-blocked' || code === 'web-storage-unsupported' || this.inAppBrowser())) return UI.showSignInHelp(why || code);
     UI.toast('Sign-in failed: ' + (why || code), '#ff6060');
   },
