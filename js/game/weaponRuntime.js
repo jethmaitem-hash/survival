@@ -15,6 +15,7 @@ const GLOW_SPRITES = new Set(['orb', 'skull', 'star', 'feather', 'bolt']);
 Object.assign(Game.prototype, {
   // ---------------- class primary attack ----------------
   playerAttack() {
+    this.comboOnAttack(); // Combo Arts: Lunge
     const p = this.player, A = p.attack, s = p.stats, AEL = this.attackElement(A);
     const mastery = 1 + 0.04 * (Prog.masteryLevel(A.mastery) - 1);
     const base = s.atk * A.dmg * mastery;

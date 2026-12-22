@@ -28,11 +28,14 @@ const REGIONS = [
 ];
 const REGION_WAVES = 10, TOWER_FLOORS = 300;
 // section (land) index 0..5 and loop number for a floor; the last section is always the Throne
+// build 28: no more repeats. Sections 1-6 are the six story lands, 7-29 the upper lands (js/data/lands.js),
+// and the 30th is the Hollow Throne again for the finale. `loop` only grows the difficulty now.
+function allLands() { return allLands.c || (allLands.c = REGIONS.concat(typeof UPPER_LANDS !== 'undefined' ? UPPER_LANDS : [])); }
 function regionOf(w) {
   w = Math.max(1, w);
-  const n = Math.floor((w - 1) / REGION_WAVES), loop = Math.floor(n / REGIONS.length);
-  const idx = w > TOWER_FLOORS - REGION_WAVES ? REGIONS.length - 1 : n % REGIONS.length;
-  return { idx, loop, R: REGIONS[idx], section: n + 1 };
+  const n = Math.floor((w - 1) / REGION_WAVES), loop = Math.floor(n / REGIONS.length), L = allLands();
+  const idx = w > TOWER_FLOORS - REGION_WAVES ? REGIONS.length - 1 : Math.min(n, L.length - 1);
+  return { idx, loop, R: L[idx], section: n + 1 };
 }
 // ---------------------------------------------------------------------
 // FLOOR PLANS — every floor of a section is its own place on the road up:

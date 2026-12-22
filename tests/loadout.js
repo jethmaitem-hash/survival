@@ -6,7 +6,8 @@ module.exports = { device: 'iPhone 13', async run(pg, shot, log) {
     for (const a in LOADOUT) { const L = LOADOUT[a]; if (L.filter((o) => o.kind === 'active').length !== 2 || L.filter((o) => o.kind === 'ult').length !== 3) F('loadout size ' + a); for (const o of L) if (!ABILITIES[o.id]) F('missing ' + o.id); }
     // locked at low level: picking is refused and the class's own stays
     d.level = 10; d.loadout = {}; UI.treeClass = id; UI.showSkills();
-    if (document.querySelectorAll('.lo-card').length !== 7) F('loadout cards ' + document.querySelectorAll('.lo-card').length);
+    const nCards = document.querySelectorAll('.loadout:not(.combo-arts) .lo-card').length; if (nCards !== 7) F('loadout cards ' + nCards);
+    if (document.querySelectorAll('.combo-arts .lo-card').length !== 6) F('combo arts list');
     UI.acts.pickAbility.call(UI, 'ult|' + LOADOUT[arch].find((o) => o.kind === 'ult').id);
     if (Loadout.ability(id, 'ult') !== CLASSES[id].ult) F('locked ult equipped');
     // unlocked: pick it; the run casts it

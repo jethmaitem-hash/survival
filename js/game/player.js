@@ -64,7 +64,7 @@ Object.assign(Game.prototype, {
     p.animT += dt;
     if (p.dead) { p.deathT += dt; p.anim = 'death'; return; }
     // timers
-    p.atkCd -= dt; p.atkT -= dt; p.hurtT -= dt; p.iframes -= dt; p.dashCd -= dt; p.abilityCd -= dt; p.shieldDelay -= dt; p.slowT -= dt; p.comboT -= dt;
+    p.atkCd -= dt; p.atkT -= dt; p.hurtT -= dt; p.iframes -= dt; p.dashCd -= dt; p.abilityCd -= dt; p.shieldDelay -= dt; p.slowT -= dt; p.comboT -= dt; p.rootT = (p.rootT || 0) - dt; p.bindImmune = (p.bindImmune || 0) - dt; p.pullT = (p.pullT || 0) - dt;
     if (p.comboT <= 0) p.combo = 0;
     if (p.flowT > 0) { p.flowT -= dt; if (p.flowT <= 0 && p.flow) { p.flow = 0; this.recomputeStats(); } }
     let buffChanged = false;
@@ -82,7 +82,9 @@ Object.assign(Game.prototype, {
     const mv = Input.moveVec();
     p.moving = mv.x !== 0 || mv.y !== 0;
     const slow = this.hasBuff('invuln') || p.flags.slowImmune ? 1 : (p.slowT > 0 ? 1 - p.slowAmt : 1);
-    if (p.dashT > 0) {
+    if (p.pullT > 0) { p.vx = p.pullVx; p.vy = p.pullVy; } // dragged by a Chain Hooker
+    else if (p.rootT > 0 && p.dashT <= 0) { p.vx = 0; p.vy = 0; } // bound by a net
+    else if (p.dashT > 0) {
       p.dashT -= dt;
       p.vx = p.dashVx; p.vy = p.dashVy;
       if (Math.random() < 0.8) p.trail.push({ x: p.x, y: p.y, t: 0.25, anim: 'run', at: p.animT, flip: p.facing < 0 });
@@ -141,6 +143,8 @@ Object.assign(Game.prototype, {
   playerDash(mv) {
     const p = this.player, s = p.stats;
     if (p.dashCd > 0 || p.dead) return;
+    this.breakFree && this.breakFree(); // dashing tears a net
+    this.comboOnDash(p.x, p.y); // Combo Arts: Phantom Strike / Aftershock
     let dx = mv.x, dy = mv.y;
     if (!dx && !dy) { dx = Math.cos(p.aim); dy = Math.sin(p.aim); }
     const dur = 0.17, sp = s.dashDist / dur;
@@ -161,6 +165,7 @@ Object.assign(Game.prototype, {
     if (p.dead || this.over) return;
     if (!dot && (p.iframes > 0 || p.dashT > 0)) return;
     this.lastHitBy = (src && (src.name || (src.def && src.def.name))) || (this.boss && !this.boss.dead ? this.boss.name : this.lastHitBy);
+    if (p.rootT > 0 && src && src.sq) { dmg *= 1.5; if (Math.random() < 0.3) this.fx.text(p.x + rand(-20, 20), p.y - 64, 'COMBO!', '#ff8040', 11); } // bound: the army's combo
     if (this.hasBuff('invuln')) return;
     if (!dot && chance(s.dodge)) {
       this.fx.text(p.x, p.y - 40, 'DODGE', '#c0f0ff', 13);
@@ -230,6 +235,11 @@ Object.assign(Game.prototype, {
       Art.drawImg(ctx, FxArt.glow('#4aa8ff', 40), p.x, p.y - 20, 0, 1.1, 0.35 * k + 0.08 * Math.sin(this.time * 5));
       ctx.globalCompositeOperation = 'source-over';
       ctx.strokeStyle = `rgba(120,200,255,${0.4 * k})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y - 20, 30, 0, TAU); ctx.stroke();
+    }
+    if (p.rootT > 0) { // a net over the hero
+      ctx.strokeStyle = 'rgba(224,192,128,0.9)'; ctx.lineWidth = 1.5; const R = 22, cy = p.y - 16;
+      ctx.beginPath(); for (let k = -2; k <= 2; k++) { ctx.moveTo(p.x - R, cy + k * 8 - R * 0.3); ctx.lineTo(p.x + R, cy + k * 8 + R * 0.3); ctx.moveTo(p.x + k * 8 - R * 0.3, cy - R); ctx.lineTo(p.x + k * 8 + R * 0.3, cy + R); } ctx.stroke();
+      ctx.beginPath(); ctx.arc(p.x, cy, R, 0, TAU); ctx.stroke();
     }
     if (this.hasBuff('invuln')) { ctx.strokeStyle = `rgba(255,230,120,${0.6 + 0.3 * Math.sin(this.time * 10)})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y - 20, 32, 0, TAU); ctx.stroke(); }
     // aim indicator (desktop)

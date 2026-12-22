@@ -20,9 +20,11 @@ Object.assign(Game.prototype, {
     if (p.flags.shatter) { if (e.frozenT > 0) sit += p.flags.shatter; else if (e.slowT > 0) sit += p.flags.shatter * 0.5; }
     if (sit) d *= 1 + sit;
     if (o.far) d *= o.far;
+    d *= this.comboHitMult(e, o); // Combo Arts: Lunge, Breaker
     let crit = false;
     if (!o.noCrit) {
       if (o.fromAttack && p.dashCritN > 0) { crit = true; p.dashCritN--; }
+      else if (o.fromAttack && this.comboState().lungeT > 0) crit = true;
       else crit = chance(s.crit + (o.critBonus || 0));
       if (crit) d *= s.critDmg;
     }

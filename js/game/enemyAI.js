@@ -258,6 +258,8 @@ Object.assign(Game.prototype, {
       ctx.fillStyle = 'rgba(10,6,16,0.75)'; ctx.fillRect(e.x - w / 2 - 1, y - 1, w + 2, 5);
       ctx.fillStyle = e.elite ? '#c060ff' : e.mods.length ? '#ff9a30' : '#e83a3a'; ctx.fillRect(e.x - w / 2, y, w * clamp(e.hp / e.maxHp, 0, 1), 3);
     }
+    if (e.rage > 0) { ctx.globalCompositeOperation = 'lighter'; Art.drawImg(ctx, FxArt.glow('#ff3020', 32), e.x, e.y - e.r * 0.8, 0, e.r / 16 + 0.2 * e.rage, 0.35 + 0.08 * e.rage); ctx.globalCompositeOperation = 'source-over'; }
+    if (e.def.army && !e.dead) { ctx.font = '700 9px "Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; const y = e.y - e.r * 2.4 - 20 * e.scale; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(e.def.name, e.x, y); ctx.fillStyle = '#ffd8a0'; ctx.fillText(e.def.name, e.x, y); }
     if (e.bearer) { // Standard Bearer's banner
       const bx = e.x - e.facing * e.r * 0.6, top = e.y - e.r * 2.6 - 18 * e.scale, wv = Math.sin(this.time * 6 + e.id) * 3;
       ctx.strokeStyle = '#6a4a20'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(bx, e.y - e.r * 0.4); ctx.lineTo(bx, top); ctx.stroke();

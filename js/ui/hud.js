@@ -184,6 +184,7 @@ const HUD = {
       wx += ws + 4;
     }
     if (!touch) this.abilityBar(ctx, g, cx, wy - 6, ws + 12);
+    this.comboChain(ctx, g, cx, wy - (touch ? 150 : ws + 34));
     // FPS
     if (g.settings.showFps) this.text(ctx, `${Math.round(App.fps || 0)} FPS · ${g.enemies.length} foes`, W / 2, H - 28 - xpH, 9, '#80ff80', 'center');
     // off-screen boss arrow
@@ -201,6 +202,14 @@ const HUD = {
     if (tt && !g.inView(tt.x, tt.y, -20)) this.offArrow(ctx, g, tt, W, H, g.trial ? TRIALS[g.trial.type].color : '#ffd84a');
     ctx.restore();
     if (touch) this.syncTouch(g);
+  },
+  // Combo Arts chain: five pips, full = OVERDRIVE (combos.js)
+  comboChain(ctx, g, cx, y) {
+    const C = g.player.cmb; if (!C || C.chain <= 0) return;
+    ctx.save(); ctx.textAlign = 'center'; ctx.font = '800 12px "Trebuchet MS",sans-serif';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeText('COMBO', cx, y - 9); ctx.fillStyle = '#ffd84a'; ctx.fillText('COMBO', cx, y - 9);
+    for (let i = 0; i < COMBO_CHAIN_MAX; i++) { ctx.beginPath(); ctx.arc(cx + (i - 2) * 16, y + 2, 5, 0, TAU); ctx.fillStyle = i < C.chain ? '#ffd84a' : 'rgba(255,255,255,0.18)'; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1.5; ctx.stroke(); }
+    ctx.restore();
   },
   abilityBar(ctx, g, cx, by, sz) {
     const p = g.player, s = p.stats, Ab = ABILITIES[g.abilityId(false)], Ul = ABILITIES[g.abilityId(true)];

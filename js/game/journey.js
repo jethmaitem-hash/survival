@@ -23,7 +23,7 @@ Object.assign(Game.prototype, {
       this.arenaId = r.R.arena;
     } else { this.regionIdx = 0; this.loop = 0; }
   },
-  region() { return REGIONS[this.regionIdx]; },
+  region() { return allLands()[this.regionIdx]; },
   regionTheme() { const R = this.region(); return { id: R.id, name: R.name, color: R.color, ids: R.ids, mod: R.mod, region: true }; },
   floorGoal() { return this.wave % REGION_WAVES === 0 ? 0 : floorNeed(this.wave); },
   // called once the run is set up
@@ -34,6 +34,7 @@ Object.assign(Game.prototype, {
     this.after(0.4, () => this.banner(`FLOOR ${w} · ${pl.place.toUpperCase()}`, `${R.name} · ${this.sectionLabel()}`, R.color, 3));
     this.after(3.6, () => this.notify(R.line, R.color));
     if (w % REGION_WAVES) this.after(5.2, () => this.floorBrief());
+    if (w % REGION_WAVES) this.announceDoctrines();
     if (w > 1) this.headStart(w);
     if (w % REGION_WAVES === 0) this.queueGuardian(w);
     const st = storyData();
@@ -46,7 +47,7 @@ Object.assign(Game.prototype, {
     const pl = floorPlan(this.wave), K = FLOOR_KINDS[pl.kind], Lh = FLOOR_LAYOUTS[pl.layout];
     this.notify(pl.kind === 'battle' ? `${Lh.hint}.` : `${K.name}: ${K.desc}.`, K.color, pl.kind === 'elite' ? 'crown' : pl.kind === 'horde' ? 'skull' : 'star');
   },
-  sectionLabel() { const r = regionOf(this.wave); return `Section ${r.section}${r.loop ? ' · Ascent ' + (r.loop + 1) : ''}`; },
+  sectionLabel() { const r = regionOf(this.wave); return `Section ${r.section} of ${TOWER_FLOORS / REGION_WAVES}`; },
   // starting from a checkpoint: catch the hero up to the floor with an automatic build,
   // then hand over a few picks to make it your own
   headStart(floor) {
@@ -202,7 +203,7 @@ Object.assign(Game.prototype, {
     if (r.idx !== prevIdx || r.loop !== prevLoop) {
       this.after(0.2, () => this.banner(r.R.name.toUpperCase(), `Floor ${this.wave} · ${this.sectionLabel()}`, r.R.color, 3.4));
       this.after(3.6, () => this.notify(r.R.line, r.R.color));
-      if (r.loop > prevLoop) this.after(4.2, () => this.notify(`Ascent ${r.loop + 1}: the six lands repeat, and everything is stronger.`, '#ffd860'));
+      if (r.R.upper && r.idx !== prevIdx) this.after(4.2, () => this.notify(`A new land: ${r.R.name}. Its armies fight their own way.`, '#ffd860'));
     }
   },
   // guardian duels: the floor is cleared and a ring of runes seals you in with the guardian

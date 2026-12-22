@@ -22,7 +22,8 @@ module.exports = { device: 'iPhone 13', async run(pg, shot, log) {
     out.t = Math.round(t); out.roles = Object.keys(roles).join(','); out.rally = rally; out.maxAlive = maxAlive; out.extra = spawnedAfter;
     if (!g.floorCleared) F('floor not cleared in 160s');
     if (spawnedAfter > 0) F('foes spawned outside the army: ' + spawnedAfter);
-    for (const k of ['front', 'ranged', 'bearer']) if (!roles[k]) F('role ' + k);
+    for (const k of ['front', 'bearer']) if (!roles[k]) F('role ' + k);
+    if (!roles.ranged && !roles.catch) F('no back line');
     if (!rally) F('no rally');
     if (A.sent !== A.total) F('squads sent ' + A.sent + '/' + A.total);
     out.hud = g.waveInfo().step;
@@ -30,6 +31,32 @@ module.exports = { device: 'iPhone 13', async run(pg, shot, log) {
   });
   log('army:', JSON.stringify(r));
   if (r.fail.length) throw new Error('army: ' + r.fail.join(', '));
+  // build 28: 29 distinct lands (no repeat from floor 61), unique enemy sets and doctrine sets, doctrines work
+  const d = await pg.evaluate(() => {
+    const out = { fail: [] }, F = (m) => out.fail.push(m), L = allLands();
+    if (L.length !== 29) F('lands ' + L.length);
+    const secs = []; for (let w = 1; w <= 290; w += 10) secs.push(regionOf(w).R.id);
+    if (new Set(secs).size !== 29) F('sections repeat: ' + secs.join(','));
+    if (regionOf(295).R.id !== 'throne') F('finale');
+    const sets = new Set(L.map((R) => R.ids.slice().sort().join(','))); if (sets.size !== L.length) F('enemy sets repeat');
+    const ds = new Set(L.map((R) => (LAND_DOCTRINES[R.id] || []).slice().sort().join(','))); if (ds.size !== L.length) F('doctrine sets repeat');
+    for (const R of L) { if (!ARENAS[R.arena]) F('arena ' + R.id); if ((REGION_PLACES[R.id] || []).length !== 10) F('places ' + R.id); for (const id of R.ids) if (!ENEMIES[id] || !(ENEMIES[id].w > 0 || ENEMIES[id].xp >= 1)) F('enemy ' + R.id + ':' + id); }
+    const used = new Set(Object.values(LAND_DOCTRINES).flat()); for (const k in DOCTRINES) if (!used.has(k)) F('unused doctrine ' + k);
+    // a hunting party binds; dash breaks free; bound hits deal +50%
+    const T = towerData(); T.best = Math.max(T.best, 64); T.checkpoint = Math.max(T.checkpoint, 64);
+    App.startRun({ mode: 'endless', classId: 'warrior', arena: 'grassland', startFloor: 64 }); const g = App.game, p = g.player;
+    if (g.arenaId !== 'mire') F('floor 64 land ' + g.arenaId);
+    const A = g.buildArmy(64); out.docs = A.queue.map((q) => q.doc).join(',');
+    if (!A.queue.some((q) => q.some((u) => u.type === 'hooker'))) F('chain gang hookers');
+    p.bindImmune = 0; p.iframes = 0; if (!g.bindPlayer(1.5) || !(p.rootT > 0)) F('bind');
+    const x0 = p.x; for (let i = 0; i < 10; i++) { Input.moveVec = () => ({ x: 1, y: 0 }); g.updatePlayer(1 / 30); }
+    if (Math.abs(p.x - x0) > 2) F('moved while bound');
+    p.dashCd = 0; g.playerDash({ x: 1, y: 0 }); if (p.rootT > 0) F('dash did not break free');
+    const sq = { members: [] }, src = { sq, def: ENEMIES.netter }; p.rootT = 1; p.iframes = 0; p.dashT = 0; const h0 = p.hp; g.hurtPlayer(10, 'physical', src); out.boundHit = +(h0 - p.hp).toFixed(1);
+    return out;
+  });
+  log('lands & doctrines:', JSON.stringify(d));
+  if (d.fail.length) throw new Error('lands/doctrines: ' + d.fail.join(', '));
   // a Feat card on the level-up screen (it once crashed the path line)
   const ok = await pg.evaluate(() => { const g = App.game; g.rollChoices = () => [{ type: 'card', id: 'ft_giant', rarity: 'epic' }, { type: 'card', id: 'aw_echo', rarity: 'legendary' }, { type: 'heal' }]; try { UI.showLevelUp(g, 'level'); return /Feat/.test(document.body.innerText) && /Awakening/.test(document.body.innerText); } catch (e) { return String(e); } });
   log('feat level-up card:', ok);

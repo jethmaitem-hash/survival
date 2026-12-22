@@ -105,7 +105,7 @@ Object.assign(Game.prototype, {
     } else {
       if (this.journey) {
         this.applyFloorKind(); const pl = floorPlan(w), K = FLOOR_KINDS[pl.kind];
-        this.army = this.buildArmy(w); const nArmy = this.armyLeft();
+        this.army = this.buildArmy(w); const nArmy = this.armyLeft(); this.announceDoctrines();
         this.banner(`FLOOR ${w} · ${pl.place.toUpperCase()}`, `${K.name} · an army of ${nArmy} in ${this.army.total} squads, then the Floor Captain`, pl.kind === 'battle' ? this.theme.color : K.color, 2.6);
         this.after(2.8, () => this.floorBrief());
       }
@@ -163,6 +163,8 @@ Object.assign(Game.prototype, {
     if (this.theme && w % 10 !== 0) {
       const pool = {};
       for (const id of NORMAL_ENEMY_IDS) { const D = ENEMIES[id]; if (D.wave > w) continue; pool[id] = D.w * (this.theme.ids.includes(id) ? (this.theme.region ? 4 : 5) : this.theme.region ? 0.35 : 0.25) * (D.wave >= 16 && w > 40 ? 1.3 : 1); }
+      // upper lands may feature imps and dragon whelps, which have no weight of their own
+      if (this.theme.region) for (const id of this.theme.ids) if (!pool[id] && ENEMIES[id] && ENEMIES[id].xp >= 1 && !ENEMIES[id].objective) pool[id] = 12;
       return pool;
     }
     if (w % 10 === 0) return { darkknight: 2, stalker: 2, venom: 2, bat: 3, exploder: 3, goblin: 2 }; // light adds during boss

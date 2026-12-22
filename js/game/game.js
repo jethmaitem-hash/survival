@@ -54,6 +54,7 @@ class Game {
     if (this.slowmo > 0) { this.slowmo -= dtRaw; dt *= 0.35; }
     this.time += dt;
     this.updatePlayer(dt);
+    this.updateCombos(dt);
     this.updateThreat(dt);
     this.updateWaves(dt);
     // timers

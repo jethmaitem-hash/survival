@@ -483,7 +483,7 @@ const UI = {
     this.screen('story', esc(STORY.title), `
       <section class="story-pro">${STORY.prologue.map((l) => `<p>${esc(l)}</p>`).join('')}</section>
       <section><h3>The Climb</h3><p>Highest floor: <b>${t.best}</b> / ${TOWER_FLOORS} · Checkpoint: floor <b>${t.checkpoint}</b></p>
-        <div class="tower-lands">${REGIONS.map((R, i) => `<span style="color:${R.color}">Floors ${i * 10 + 1}–${i * 10 + 10}: ${esc(R.name)}</span>`).join('')}<span>…the six lands repeat, stronger each time, up to floor ${TOWER_FLOORS}. From floor 60 every guardian is unique.</span></div></section>
+        <div class="tower-lands">${allLands().map((R, i) => (i < 6 || t.best > i * 10) ? `<span style="color:${R.color}">Floors ${i * 10 + 1}–${i * 10 + 10}: ${esc(R.name)}</span>` : '').join('')}${t.best <= 60 ? '<span>…and 23 more lands above, each its own, up to the Hollow Throne on floor ' + TOWER_FLOORS + '.' : '<span>…then the Hollow Throne, floors ' + (TOWER_FLOORS - 9) + '–' + TOWER_FLOORS + '.'} From floor 60 every guardian is unique.</span></div></section>
       <section><h3>Shards of the Sun Crown (${shardCount()}/5)</h3>${shards}</section>
       <section><h3>The Hollow King</h3><div class="story-shard ${st.kingDefeated ? 'got' : 'locked'}" style="--sc:#ffd860"><b>${st.kingDefeated ? '♛ Defeated' : '♛ Waiting on floor ' + TOWER_FLOORS}</b><p>${esc(STORY.king.lore)}</p></div>
         ${st.kingDefeated ? `<p class="story-epi">${esc(STORY.epilogue)}</p>` : ''}</section>`);
@@ -685,6 +685,7 @@ const UI = {
     this.screen('skills', 'Talent Tree', `
       <p class="hint">One tree for <b>${esc(d.hero ? d.hero.name : 'your hero')}</b>, kept through every class change. Columns are your paths <b>${T.branches.slice(0, 3).map((b) => `<span style="color:${b.color}">${b.name}</span>`).join(' · ')}</b> plus Active and Ultimate. Build upward: each class tier you reach opens a new row. ♛ grows the passive of the class you play (${esc(K.passive.name)}). Points: <b>${d.sp}</b></p>
       ${this.loadoutPanel(id)}
+      <div class="loadout combo-arts"><h4>Combo Arts<small>chain 5 for OVERDRIVE: 6s of +25% damage and +30% attack speed</small></h4><div class="lo-cards">${Object.values(COMBO_ARTS).map((A) => `<div class="lo-card" style="--lc:${A.color}"><b>${esc(A.name)}</b><small><i class="seq">${esc(A.seq)}</i><br>${esc(A.desc)}</small></div>`).join('')}</div></div>
       <div class="rowkey">${rows}</div>
       <div class="skill-tree"><svg class="links"></svg>${cols}</div>
       <button class="wide ${cost > 0 ? '' : 'disabled'}" data-act="respec">Reset talents (${fmt(cost)} coins)</button>`);
