@@ -14,12 +14,26 @@ const Online = {
     if (!cfg || !cfg.apiKey) { this.state = 'off'; this.reason = 'setup'; return; }
     this.state = 'loading';
     const to = setTimeout(() => { if (this.state === 'loading') this.fail('unreachable'); }, 15000);
-    import('./online-firebase.js?v=18').then((m) => m.start(cfg, this)).catch((e) => { console.warn('Online features unavailable', e); clearTimeout(to); this.fail('unreachable'); });
+    import('./online-firebase.js?v=19').then((m) => m.start(cfg, this)).catch((e) => { console.warn('Online features unavailable', e); clearTimeout(to); this.fail('unreachable'); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && this._t) { clearTimeout(this._t); this._t = 0; this.push(); } });
   },
   fail(reason) { this.state = 'off'; this.reason = reason; this.refresh(); },
   attach(api) { this.api = api; if (this.state === 'loading') this.state = 'out'; this.refresh(); },
-  authError(e) { console.warn('Sign-in error', e); },
+  // an error from a sign-in that came back through a redirect (shown once the menu is up)
+  authError(e) { console.warn('Sign-in error', e); setTimeout(() => this.signInFailed(e), 500); },
+  // apps' built-in browsers (Messenger, Facebook, Instagram, TikTok, LINE, Android WebView…) block the
+  // Google window, and Google refuses sign-in inside them: send the player to their real browser instead
+  inAppBrowser() {
+    const ua = navigator.userAgent || '';
+    return /FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\/|musical_ly|Bytedance|TikTok|Snapchat|Twitter|MicroMessenger|; wv\)/i.test(ua);
+  },
+  signInFailed(e) {
+    const code = String((e && e.code) || 'error').replace('auth/', '');
+    if (code === 'popup-closed-by-user' || code === 'cancelled-popup-request') return;
+    const why = { 'unauthorized-domain': 'this website is not allowed in Firebase yet', 'operation-not-allowed': 'Google sign-in is not turned on in Firebase', 'network-request-failed': 'no connection', 'web-storage-unsupported': 'this browser blocks sign-in storage', 'popup-blocked': 'the browser blocked the sign-in window' }[code];
+    if (typeof UI !== 'undefined' && UI.showSignInHelp && (code === 'popup-blocked' || code === 'web-storage-unsupported' || this.inAppBrowser())) return UI.showSignInHelp(why || code);
+    UI.toast('Sign-in failed: ' + (why || code), '#ff6060');
+  },
   authChanged(u) {
     this.user = u; this.synced = false; this.best = null;
     if (!u) { this.state = this.api ? 'out' : 'off'; this.refresh(); return; }
@@ -41,9 +55,11 @@ const Online = {
   label() { return this.user ? (this.user.guest ? 'Guest' : (this.user.name || 'Player')) : ''; },
   // ---------------- account ----------------
   async signIn() {
-    if (!this.api) return;
+    if (!this.api) { UI.toast(this.state === 'loading' ? 'Still connecting… try again in a moment' : 'Online features are unavailable right now', '#ffb060'); return; }
+    if (this.inAppBrowser()) { UI.showSignInHelp(); return; }
+    UI.toast('Opening Google sign-in…', '#60d0ff');
     try { const r = await this.api.google(); if (r === 'linked') { this.user = this.api.current(); UI.toast('Google account linked: your guest progress is kept', '#60ff90'); this.refresh(); } }
-    catch (e) { if (e && e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') UI.toast('Sign-in failed: ' + ((e && e.code) || 'error').replace('auth/', ''), '#ff6060'); }
+    catch (e) { this.signInFailed(e); }
   },
   async guest() { if (!this.api) return; try { await this.api.guest(); } catch (e) { UI.toast('Guest sign-in failed: ' + ((e && e.code) || 'error').replace('auth/', ''), '#ff6060'); } },
   async signOut() { if (!this.api) return; if (this._t) { clearTimeout(this._t); this._t = 0; await this.push(); } try { await this.api.signOut(); } catch (e) { /* already out */ } },

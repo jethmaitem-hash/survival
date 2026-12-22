@@ -5,6 +5,8 @@ const { chromium, devices } = require('playwright');
   const b = await chromium.launch();
   const ctx = await b.newContext(spec.device ? devices[spec.device] : { viewport: spec.viewport || { width: 1280, height: 800 } });
   const pg = await ctx.newPage();
+  // tests never talk to the real Firebase project: its SDK is blocked, so the game runs offline
+  await ctx.route(/gstatic\.com|googleapis\.com|firebaseapp\.com|google\.com/, (r) => r.abort());
   const errs = [];
   pg.on('pageerror', e => errs.push('PAGEERR ' + e.message + ' @ ' + (e.stack||'').split('\n').slice(1,3).join(' | ')));
   pg.on('console', m => { if (m.type() === 'error' || m.type()==='warning') errs.push(m.type()+': ' + m.text()); });

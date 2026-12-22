@@ -1,5 +1,5 @@
 'use strict';
-const GAME_BUILD = 18; // bump with the ?v= query in index.html so browsers load fresh files
+const GAME_BUILD = 19; // bump with the ?v= query in index.html so browsers load fresh files
 // ---------- Core math & helpers ----------
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

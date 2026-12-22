@@ -65,6 +65,18 @@ module.exports = { device: 'iPhone 13', async run(pg, shot, log) {
     await Online.guest(); await wait(100); UI.showAccount(); if (!document.querySelector('.account-modal [data-act="signIn"]')) F('guest link button');
     if (!db.lb.a1 || db.lb.a1.guest !== true) F('guest on rank');
     UI.closeModals();
+    // inside an app's built-in browser, sign-in shows how to open the game in a real browser
+    await UI.acts.signOut.call(UI); await wait(50);
+    const ua = Object.getOwnPropertyDescriptor(Navigator.prototype, 'userAgent');
+    Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone) [FBAN/MessengerForiOS;FBAV/400.0]', configurable: true });
+    await UI.acts.signIn.call(UI); await wait(50);
+    out.help = !!document.querySelector('.signin-help-modal [data-act="copyLink"]'); if (!out.help) F('in-app help');
+    if (Online.state !== 'out') F('no sign-in inside in-app browser');
+    delete navigator.userAgent;
+    // a blocked window shows the same help
+    UI.closeModals(); const g0 = api.google; api.google = async () => { throw { code: 'auth/popup-blocked' }; };
+    await UI.acts.signIn.call(UI); await wait(50); if (!document.querySelector('.signin-help-modal')) F('blocked help'); api.google = g0;
+    UI.closeModals();
     return out;
   });
   console.log('ONLINE', JSON.stringify(r));

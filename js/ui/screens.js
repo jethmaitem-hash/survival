@@ -192,6 +192,16 @@ const UI = {
     if (O.state === 'loading') return '<p class="hint">Connecting…</p>';
     return '';
   },
+  showSignInHelp(why) {
+    const url = location.href.split('#')[0];
+    this.closeModals();
+    this.modal(`<h3>🔑 Open in your browser to sign in</h3>
+      <p>${why ? `Google sign-in didn't open: ${esc(why)}.` : 'This page is open inside an app, and Google doesn\'t allow signing in here.'}</p>
+      <p class="hint">Open the game in <b>Chrome</b> or <b>Safari</b>: tap the app's <b>⋮</b> or <b>…</b> menu and choose <b>Open in browser</b>, or copy the link below and paste it in your browser.</p>
+      <div class="row"><input class="copy-url" readonly value="${esc(url)}"><button data-act="copyLink">📋 Copy</button></div>
+      <button class="wide" data-act="guest">Play as guest for now <small>link Google later from 👤 Account</small></button>
+      <button data-act="noop" data-close>Close</button>`, 'signin-help-modal');
+  },
   showAccount() {
     const O = Online; let body;
     if (O.state === 'in') {
@@ -287,7 +297,13 @@ const UI = {
     account() { this.showAccount(); },
     ranks(by) { this.showRanks(by || 'floor'); },
     signIn() { Online.signIn(); },
-    guest() { Online.guest(); },
+    copyLink() {
+      const url = location.href.split('#')[0], done = () => this.toast('Link copied: paste it in Chrome or Safari', '#60ff90');
+      const inp = this.root.querySelector('.copy-url');
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, () => { if (inp) { inp.select(); document.execCommand('copy'); done(); } });
+      else if (inp) { inp.select(); document.execCommand('copy'); done(); }
+    },
+    guest() { this.closeModals(); Online.guest(); },
     signOut() { Online.signOut(); this.closeModals(); },
     syncNow() { Online.pushNow().then(() => { this.toast('☁ Saved to the cloud', '#60d0ff'); if (this.root.querySelector('.account-modal')) this.showAccount(); }); },
     useCloud() { if (Online._choice) Online.useCloud(Online._choice); },
