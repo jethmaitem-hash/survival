@@ -60,6 +60,9 @@ Object.assign(Game.prototype, {
     if (this.journey) this.waveT = Math.min(this.waveT, this.waveDur * 3);
     else if (this.waveT >= this.waveDur) this.nextWave();
     // horde event mid-wave
+    // tower battle floors: one finite army in squads (js/game/army.js), no endless spawning
+    if (this.armyActive()) { this.updateArmy(dt); return; }
+    this.army = null;
     if (!this.hordeDone && this.waveT > this.waveDur * 0.5 && this.wave >= 4 && !this.boss && this.wave % 10 !== 0) {
       this.hordeDone = true;
       if (Math.random() < 0.35) this.hordeRing();
@@ -102,7 +105,8 @@ Object.assign(Game.prototype, {
     } else {
       if (this.journey) {
         this.applyFloorKind(); const pl = floorPlan(w), K = FLOOR_KINDS[pl.kind];
-        this.banner(`FLOOR ${w} · ${pl.place.toUpperCase()}`, `${K.name} · slay ${floorNeed(w)}${pl.kind === 'elite' ? ' (elites ×3)' : ''} and the Floor Captain`, pl.kind === 'battle' ? this.theme.color : K.color, 2.6);
+        this.army = this.buildArmy(w); const nArmy = this.armyLeft();
+        this.banner(`FLOOR ${w} · ${pl.place.toUpperCase()}`, `${K.name} · an army of ${nArmy} in ${this.army.total} squads, then the Floor Captain`, pl.kind === 'battle' ? this.theme.color : K.color, 2.6);
         this.after(2.8, () => this.floorBrief());
       }
       else this.banner(this.theme ? this.theme.name.toUpperCase() : 'WAVE ' + w, this.theme ? `Wave ${w} — ${this.themeSubtitle()}` : this.waveSubtitle(w), this.theme ? this.theme.color : '#ffd84a', 2.2);
@@ -266,7 +270,8 @@ Object.assign(Game.prototype, {
     if (this.journey) {
       const need = floorNeed(this.wave), toG = 10 - (this.wave % 10);
       const left = Math.max(0, need - this.floorKills);
-      const step = hold ? null : this.floorCleared ? '③ Take the stairway ▲' : this.captain && !this.captain.dead ? '② Slay the Floor Captain!' : left > 0 ? `① Slay ${left} more → Captain → Stairway` : '② The Captain approaches…';
+      const army = this.army ? this.armyLeft() : 0;
+      const step = hold ? null : this.floorCleared ? '③ Take the stairway ▲' : this.captain && !this.captain.dead ? '② Slay the Floor Captain!' : left > 0 ? `① Defeat the army (${army} soldiers left) → Captain → Stairway` : '② The Captain approaches…';
       return { label: 'FLOOR ' + this.wave, step, place: this.plan && this.plan.place, time: hold ? 'BOSS' : this.floorCleared ? 'CLEARED ▲' : `${Math.min(this.floorKills, need)}/${need}`, sub: fmtTime(this.time), theme: this.theme, goal: hold ? (this.boss ? 'Guardian' : null) : this.floorCleared ? 'Find the stairway' : this.captain && !this.captain.dead ? 'Slay the Floor Captain!' : this.floorKills >= need && !this.captainDown ? 'The Captain is coming...' : toG === 10 ? null : `Guardian in ${toG} floor${toG > 1 ? 's' : ''}` };
     }
     const toBoss = 10 - (this.wave % 10), next = this.bossOrder[Math.floor(this.wave / 10) % this.bossOrder.length];

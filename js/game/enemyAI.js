@@ -84,7 +84,8 @@ Object.assign(Game.prototype, {
       const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1, ang = Math.atan2(dy, dx);
       let spd = e.speed * (e.slowT > 0 ? 1 - e.slowAmt : 1) * (this.totemEmpower && !e.objective ? 1.3 : 1), mvx = 0, mvy = 0;
       if (!frozen) {
-        const r = this.enemyAI(e, dt, d, ang, spd);
+        let r = this.enemyAI(e, dt, d, ang, spd);
+        if (e.sq) r = this.squadMove(e, dt, d, ang, spd, r); // floor army tactics (army.js)
         mvx = r[0]; mvy = r[1];
       }
       // separation
@@ -257,7 +258,13 @@ Object.assign(Game.prototype, {
       ctx.fillStyle = 'rgba(10,6,16,0.75)'; ctx.fillRect(e.x - w / 2 - 1, y - 1, w + 2, 5);
       ctx.fillStyle = e.elite ? '#c060ff' : e.mods.length ? '#ff9a30' : '#e83a3a'; ctx.fillRect(e.x - w / 2, y, w * clamp(e.hp / e.maxHp, 0, 1), 3);
     }
-    if (e.champion || e.bounty || e.objective || (e.elite && e.mods.length > 1)) {
+    if (e.bearer) { // Standard Bearer's banner
+      const bx = e.x - e.facing * e.r * 0.6, top = e.y - e.r * 2.6 - 18 * e.scale, wv = Math.sin(this.time * 6 + e.id) * 3;
+      ctx.strokeStyle = '#6a4a20'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(bx, e.y - e.r * 0.4); ctx.lineTo(bx, top); ctx.stroke();
+      ctx.fillStyle = e.sq && e.sq.brokenT > 0 ? '#808080' : '#ffb040'; ctx.beginPath(); ctx.moveTo(bx, top); ctx.lineTo(bx + 18, top + 5 + wv); ctx.lineTo(bx, top + 12); ctx.fill();
+    }
+    if (e.rallyT > 0 && e.sq && !(e.sq.brokenT > 0) && !e.bearer) { ctx.fillStyle = 'rgba(255,176,64,0.8)'; ctx.beginPath(); ctx.arc(e.x, e.y - e.r * 2.2 - 8 * e.scale, 2.5, 0, TAU); ctx.fill(); }
+    if (e.champion || e.bounty || e.objective || e.bearer || (e.elite && e.mods.length > 1)) {
       ctx.font = '700 10px "Trebuchet MS",sans-serif'; ctx.textAlign = 'center';
       const label = e.name || e.def.name && e.objective && e.def.name || e.mods.map((m) => MODIFIERS[m].name).join(' ');
       const y = e.y - e.r * 2.4 - 20 * e.scale;

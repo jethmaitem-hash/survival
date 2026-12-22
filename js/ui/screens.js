@@ -926,6 +926,7 @@ const UI = {
   // where a card leads: its place in the path hierarchy and what this pick moves you toward
   cardPathLine(g, c) {
     const C = CARD_BY_ID[c.id]; if (!C || C.spoils || C.tier === 'spec') return '';
+    if (C.feat || C.awaken) { const P = pathOf(null, C.path); return `<small class="pathline" style="--pc:${P.color}"><strong>${P.name}</strong> ${C.feat ? 'A one-time upgrade open to every class' : 'Changes how your skill and ultimate work'}</small>`; }
     const arch = C.arch, P = CLASS_PATHS[arch][C.path], T = g.player.cls.tier, R = ['', 'I', 'II', 'III'];
     const steps = [1, 2, 3].map((t) => { const open = t === 1 || g.tierOpen(C.path, t), here = t === C.tier; return `<i class="${here ? 'here' : open ? 'open' : 'lock'}">${open ? '' : '🔒'}${R[t]}</i>`; }).join('<u>›</u>');
     let next = '';

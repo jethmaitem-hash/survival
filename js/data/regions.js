@@ -59,9 +59,9 @@ const FLOOR_LAYOUTS = {
 };
 // floor types: what the floor asks of you
 const FLOOR_KINDS = {
-  battle: { name: 'Battle', need: 1, pop: 1, rate: 1, hp: 1, elite: 0, color: '#ffd84a', desc: 'Slay the foes, then the Floor Captain' },
-  elite: { name: 'Elite Hunt', need: 0.6, pop: 0.6, rate: 0.7, hp: 1, elite: 0.3, color: '#ff9040', desc: 'Fewer, deadlier foes. Elites count triple' },
-  horde: { name: 'Horde', need: 1.4, pop: 1.5, rate: 1.7, hp: 0.65, elite: 0, color: '#ff5060', desc: 'A flood of weaker foes. Keep moving' },
+  battle: { name: 'Battle', need: 1, pop: 1, rate: 1, hp: 1, elite: 0, color: '#ffd84a', desc: 'Defeat the army, then the Floor Captain' },
+  elite: { name: 'Elite Hunt', need: 0.6, pop: 0.6, rate: 0.7, hp: 1, elite: 0.3, color: '#ff9040', desc: 'A smaller army full of elites. Elites count triple' },
+  horde: { name: 'Horde', need: 1.4, pop: 1.5, rate: 1.7, hp: 0.65, elite: 0, color: '#ff5060', desc: 'A huge army of weaker foes. Keep moving' },
   guardian: { name: 'Guardian', need: 0, pop: 0, rate: 0, hp: 1, elite: 0, color: '#ff3030', desc: 'Defeat the guardian' },
 };
 function floorHash(w) { let h = (w * 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; return h >>> 0; }
