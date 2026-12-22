@@ -37,8 +37,14 @@ Object.assign(Game.prototype, {
     const man = Input.st.manualAim; Input.st.manualAim = null;
     if (man) { // dragged from the touch button: aim exactly where the player pointed
       const d = 90 + man.frac * 330; p.aim = man.ang; ctx.aimX = p.x + Math.cos(man.ang) * d; ctx.aimY = p.y + Math.sin(man.ang) * d;
-    } else if (!Input.st.touch && !this.settings.autoAim) { const w = this.screenToWorld(Input.st.mx, Input.st.my); const d = Math.min(420, dist(p.x, p.y, w.x, w.y)); const a = Math.atan2(w.y - p.y, w.x - p.x); ctx.aimX = p.x + Math.cos(a) * d; ctx.aimY = p.y + Math.sin(a) * d; }
-    else { const t = this.pickTarget('densest', 450); if (t) { ctx.aimX = t.x; ctx.aimY = t.y; } }
+    } else if (this.settings.autoAim === false && Input.st.touch) { // aim-by-moving: cast where you face
+    } else if (this.settings.autoAim === false) { const w = this.screenToWorld(Input.st.mx, Input.st.my); const d = Math.min(420, dist(p.x, p.y, w.x, w.y)); const a = Math.atan2(w.y - p.y, w.x - p.x); ctx.aimX = p.x + Math.cos(a) * d; ctx.aimY = p.y + Math.sin(a) * d; }
+    else {
+      // auto target: a locked guardian / elite, or your chosen priority, gets the skill; otherwise the densest pack
+      const L = p.lock, mode = this.settings.targetPri || 'smart';
+      const t = this.validLock(L, 450) && (mode !== 'smart' || L === this.boss || L.elite) ? L : this.pickTarget('densest', 450);
+      if (t) { ctx.aimX = t.x; ctx.aimY = t.y; if (!ult) p.aim = Math.atan2(t.y - p.y, t.x - p.x); }
+    }
     for (const part of Ab.parts) {
       if (part.delay) this.after(part.delay, () => this.runPart(part, ctx)); else this.runPart(part, ctx);
     }

@@ -58,7 +58,8 @@ const Input = (() => {
       const up = (e) => { keys.delete(code); el.classList.remove('held'); e.preventDefault(); };
       el.addEventListener('touchend', up, { passive: false }); el.addEventListener('touchcancel', up, { passive: false });
     };
-    bind('tb-dash', 'Space'); bind('tb-pause', 'Escape');
+    bind('tb-dash', 'Space'); bind('tb-pause', 'Escape'); bind('tb-target', 'KeyT');
+    { const tg = document.getElementById('tb-target'); if (tg) tg.addEventListener('click', () => { pressed.add('KeyT'); }); }
     // skill buttons: TAP = auto-target the densest group; DRAG = aim it yourself
     // (drag back onto the button to cancel). Self-centred skills cast on touch down.
     const DEAD = 24, FULL = 110;

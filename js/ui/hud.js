@@ -282,6 +282,11 @@ const HUD = {
     this._rdy = rdy;
   },
   // set icons on touch buttons for the current class
+  updateTargetBtn() {
+    const el = document.getElementById('tb-target'); if (!el) return;
+    const s = Save.data.settings, k = s.autoAim === false ? 'off' : (s.targetPri || 'smart'), M = TARGET_MODES[k];
+    el.querySelector('.tg-m').textContent = M.short; el.style.setProperty('--tg', M.color); el.classList.toggle('off', k === 'off');
+  },
   setupTouch(g) {
     const p = g.player, Ab = ABILITIES[p.cls.active], Ul = ABILITIES[p.cls.ult];
     const put = (id, key, color) => { const el = document.getElementById(id); if (!el) return; const ic = el.querySelector('.ic'); if (ic) ic.style.backgroundImage = `url(${Icons.get(key, color, 48)})`; };
@@ -290,6 +295,7 @@ const HUD = {
     // the class's own skill names on the buttons
     const nm = (id, txt) => { const el = document.getElementById(id); const b = el && el.querySelector('.nm'); if (b) b.textContent = txt; };
     nm('tb-ability', Ab.name); nm('tb-ult', Ul.name);
+    this.updateTargetBtn();
     Input.st.aimable = { KeyE: abilityAimable(Ab), KeyQ: abilityAimable(Ul) };
     Input.st.canCast = (code) => code === 'KeyE' ? g.player.abilityCd <= 0 : code === 'KeyQ' ? g.player.ult >= 100 : code === 'Space' ? g.player.dashCd <= 0 : true;
     this._last = {}; this._rdy = null;

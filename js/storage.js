@@ -35,7 +35,7 @@ function defaultSave() {
     arena: 'grassland',
     lastMode: 'endless',
     seenIntro: false,
-    settings: { master: 0.8, sfx: 0.7, music: 0.45, shake: true, dmgNumbers: true, autoFire: true, autoAim: false, quality: 'auto', showFps: false, maxEnemies: 0, btnSize: 1, leftHanded: false, haptics: true, aimDrag: true },
+    settings: { master: 0.8, sfx: 0.7, music: 0.45, shake: true, dmgNumbers: true, autoFire: true, autoAim: true, targetPri: 'smart', aimV: 1, quality: 'auto', showFps: false, maxEnemies: 0, btnSize: 1, leftHanded: false, haptics: true, aimDrag: true },
   };
 }
 function defaultClassRecord() { return { rank: 1, rxp: 0, bestWave: 0, kills: 0, bosses: 0, runs: 0, skills: {}, from: null, killsBy: {} }; }
@@ -106,6 +106,8 @@ const Save = {
       d.refine = {}; d.armoryV = 1;
     }
     // build 13: two materials only. Dragon Scales (x2) and Mythic Essence (x3) become Guardian Cores.
+    // build 14: auto target is on for everyone (it was desktop opt-in)
+    if (d.settings && !d.settings.aimV) { d.settings.autoAim = true; d.settings.targetPri = d.settings.targetPri || 'smart'; d.settings.aimV = 1; }
     if (!d.matsV) {
       const m = d.mats || (d.mats = {});
       m.core = (m.core || 0) + 2 * (m.scale || 0) + 3 * (m.essence || 0); delete m.scale; delete m.essence;

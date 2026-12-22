@@ -94,13 +94,19 @@ Object.assign(Game.prototype, {
     this.collideWorld(p);
     for (let i = p.trail.length - 1; i >= 0; i--) { p.trail[i].t -= dt; if (p.trail[i].t <= 0) p.trail.splice(i, 1); }
     // ---- aiming ----
-    const autoAim = Input.st.touch || this.settings.autoAim;
+    const autoAim = this.settings.autoAim !== false;
+    p.autoAimOn = autoAim;
     if (autoAim) {
-      const tgt = this.focusTarget(520 * s.range);
-      if (tgt) p.aim = Math.atan2(tgt.y - 12 - p.y, tgt.x - p.x);
+      const tgt = this.updateLock(520 * s.range);
+      if (tgt) { const q = this.aimPoint(tgt); p.aim = Math.atan2(q.y - p.y, q.x - p.x); }
       else if (p.moving) p.aim = Math.atan2(mv.y, mv.x);
       p.hasTarget = !!tgt;
+    } else if (Input.st.touch) { // auto target off on a phone: you aim by moving
+      p.lock = null;
+      if (p.moving) p.aim = Math.atan2(mv.y, mv.x);
+      p.hasTarget = true;
     } else {
+      p.lock = null;
       const w = this.screenToWorld(Input.st.mx, Input.st.my);
       p.aim = Math.atan2(w.y - (p.y - 16), w.x - p.x);
       p.hasTarget = true;
@@ -113,6 +119,7 @@ Object.assign(Game.prototype, {
     if (Input.consume('Space') || Input.consume('ShiftLeft')) this.playerDash(mv);
     if (Input.consume('KeyE') || (Input.st.rmb && p.abilityCd <= 0)) this.castAbility(false);
     if (Input.consume('KeyQ')) this.castAbility(true);
+    if (Input.consume('KeyT')) this.cycleTargetMode();
     // ---- spin abilities (whirlwind etc) ----
     if (p.spin) {
       p.spin.t -= dt; p.spin.tick -= dt;

@@ -187,6 +187,13 @@ const Prog = {
     return s;
   },
 };
+const TARGET_MODES = {
+  smart: { name: 'Smart', short: 'AUTO', color: '#80e0ff', desc: 'Nearest foe, the guardian when nothing is on you' },
+  nearest: { name: 'Nearest', short: 'NEAR', color: '#a0ff80', desc: 'Always the closest foe' },
+  weakest: { name: 'Weakest', short: 'LOW', color: '#ffd84a', desc: 'Finish off the lowest HP foe' },
+  strongest: { name: 'Strongest', short: 'BIG', color: '#ff6a50', desc: 'Guardian, then elites, then the toughest' },
+  off: { name: 'Off', short: 'OFF', color: '#9aa4b8', desc: 'Aim yourself (by moving on touch, the mouse on desktop)' },
+};
 // two materials (build 13): shards come from elites and are spent on gear; cores come from guardians and are spent on classes
 const MAT_NAMES = { shard: 'Soul Shard', core: 'Guardian Core' };
 const MAT_ICONS = { shard: 'shard', core: 'core' };

@@ -467,3 +467,13 @@ body.lefty .joy-hint { left: auto; right: calc(var(--sar) + 90px); transform: tr
 .wtree h4 { margin: 0 0 4px; color: #ffd84a; } .wtree h4 small { color: #9aa4b8; font-weight: normal; }
 .wrow { font-size: 12px; padding: 4px 8px; margin: 3px 0; border-left: 3px solid var(--rc); background: rgba(255,255,255,0.05); border-radius: 4px; }
 .wrow b { color: var(--rc); } .wrow .evo-t { color: #ff9a20; font-weight: 700; }
+
+/* auto target toggle (build 14) */
+.tbtn.target { display: none; position: fixed; z-index: 11; pointer-events: auto; bottom: calc(var(--sab, 0px) + 34px); right: calc(var(--sar) + 18px); width: 56px; height: 46px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; border: 2px solid var(--tg, #80e0ff); padding: 0; }
+.tbtn.target .tg-ic { font-size: 15px; line-height: 1; }
+.tbtn.target .tg-m { font-size: 9px; letter-spacing: 0.5px; color: var(--tg, #80e0ff); line-height: 1.2; }
+.tbtn.target.off .tg-ic { filter: grayscale(1); opacity: 0.6; }
+body.ingame #tb-target { display: flex; }
+body.menu #tb-target { display: none !important; }
+.tbtn.target::before { display: none; }
+body.touch .tbtn.target { bottom: auto; top: calc(var(--sat) + 60px); right: calc(var(--sar) + 8px); width: 46px; height: 42px; }

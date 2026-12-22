@@ -85,7 +85,79 @@ class Game {
     res.length = j; return res;
   }
   // auto-targeting: the guardian takes priority unless something is right on top of you
+  // ---- AUTO TARGET (build 14) ----
+  // The player's aim locks onto one enemy and keeps it until it dies or leaves range, so the
+  // aim no longer flickers between foes. Priority: smart (nearest, the guardian when nothing is
+  // on you), nearest, weakest (finish kills), strongest (guardian > elites > most HP).
+  validLock(e, range) {
+    const p = this.player, b = this.boss;
+    return !!e && !e.dead && !e.untargetable && !e.isAlly && !(e === b && b.warded) && this.enemies.includes(e) && dist2(e.x, e.y, p.x, p.y) < range * range;
+  }
+  chooseTarget(range) {
+    const p = this.player, mode = this.settings.targetPri || 'smart';
+    if (mode === 'smart' || mode === 'nearest') {
+      if (mode === 'nearest') { const b = this.boss; if (b && b.warded && b.wardCrystals && b.wardCrystals.length) return this.nearestEnemy(p.x, p.y, range, (e) => e.wardOf === b) || this.nearestEnemy(p.x, p.y, range, (e) => e !== b); return this.nearestEnemy(p.x, p.y, range, (e) => !(e === this.boss && e.warded)); }
+      return this.focusTargetRaw(range);
+    }
+    const b = this.boss, list = this.enemiesNear(p.x, p.y, range, this.tmp2).filter((e) => !e.untargetable && !e.dead && !(e === b && b.warded));
+    if (!list.length) return null;
+    if (mode === 'weakest') { let w = list[0]; for (const e of list) if (e.hp < w.hp) w = e; return w; }
+    // strongest: guardian first (its ward crystals while it is warded), then elites, then most HP
+    if (b && b.warded && b.wardCrystals && b.wardCrystals.length) { const c = list.find((e) => e.wardOf === b); if (c) return c; }
+    const score = (e) => (e === b ? 1e12 : 0) + (e.elite || e.champion ? 1e9 : 0) + e.hp;
+    let s = list[0]; for (const e of list) if (score(e) > score(s)) s = e; return s;
+  }
+  updateLock(range) {
+    const p = this.player, L = p.lock, mode = this.settings.targetPri || 'smart';
+    let keep = this.validLock(L, range * 1.15);
+    if (keep && (mode === 'smart' || mode === 'nearest')) {
+      // something got right on top of you: deal with it first
+      const n = this.nearestEnemy(p.x, p.y, 110, (e) => !(e === this.boss && e.warded));
+      if (n && n !== L && dist2(L.x, L.y, p.x, p.y) > 4 * dist2(n.x, n.y, p.x, p.y)) keep = false;
+      // the guardian is in range and nothing is on you: smart switches to it
+      const b = this.boss;
+      if (keep && mode === 'smart' && b && L !== b && this.validLock(b, range) && !n) keep = false;
+    }
+    if (keep && mode === 'strongest' && this.time >= (p.lockScan || 0)) { // re-check now and then for a bigger threat
+      p.lockScan = this.time + 0.6; const c = this.chooseTarget(range); if (c && c !== L && (c === this.boss || (c.elite && !L.elite))) keep = false;
+    }
+    if (!keep) { p.lock = this.chooseTarget(range); p.lockT = 0; }
+    return p.lock;
+  }
+  // aim point with a little lead on moving targets, so arrows and bolts land
+  aimPoint(t) {
+    const p = this.player, A = p.attack; let x = t.x, y = t.y - 12;
+    if (A && A.kind === 'proj' && A.speed && t.vx !== undefined) {
+      const tt = Math.min(0.6, Math.hypot(x - p.x, y - p.y) / A.speed) * 0.85; x += (t.vx || 0) * tt; y += (t.vy || 0) * tt;
+    }
+    return { x, y };
+  }
+  cycleTargetMode() {
+    const s = this.settings, order = ['smart', 'nearest', 'weakest', 'strongest', 'off'];
+    const cur = s.autoAim === false ? 'off' : (s.targetPri || 'smart');
+    const nx = order[(order.indexOf(cur) + 1) % order.length];
+    if (nx === 'off') s.autoAim = false; else { s.autoAim = true; s.targetPri = nx; }
+    this.player.lock = null; Save.save();
+    this.notify(`🎯 ${TARGET_MODES[nx].name} target`, TARGET_MODES[nx].color, 'crit');
+    if (typeof HUD !== 'undefined' && HUD.updateTargetBtn) HUD.updateTargetBtn();
+  }
+  drawTargetMark(ctx) {
+    const p = this.player, t = p.lock; if (!t || !p.autoAimOn || !this.validLock(t, 9999)) return;
+    const s = this.settings, M = TARGET_MODES[s.targetPri || 'smart'] || TARGET_MODES.smart;
+    p.lockT = (p.lockT || 0) + 0.016;
+    const r = (t.r || 14) + 9 + Math.max(0, 10 - p.lockT * 40), a0 = this.time * 2.2, cy = t.y - (t.r || 14) * 0.6;
+    ctx.save(); ctx.strokeStyle = M.color; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.9; ctx.shadowColor = M.color; ctx.shadowBlur = 6;
+    for (let i = 0; i < 4; i++) { const a = a0 + i * Math.PI / 2; ctx.beginPath(); ctx.arc(t.x, cy, r, a - 0.35, a + 0.35); ctx.stroke(); }
+    ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.arc(t.x, cy, 2.5, 0, Math.PI * 2); ctx.fillStyle = M.color; ctx.fill();
+    ctx.restore();
+  }
   focusTarget(range) {
+    const p = this.player;
+    // the player's lock wins (weapons follow it too) while it is within this range
+    if (p && p.autoAimOn && this.validLock(p.lock, range)) return p.lock;
+    return this.focusTargetRaw(range);
+  }
+  focusTargetRaw(range) {
     const p = this.player, b = this.boss;
     // a warded boss is immune: aim at its ward crystals instead
     if (b && b.warded && b.wardCrystals && b.wardCrystals.length) {
@@ -142,6 +214,7 @@ class Game {
     this.drawPickups(ctx);
     this.drawCorpses(ctx);
     this.drawActors(ctx);
+    this.drawTargetMark(ctx);
     this.drawProjectiles(ctx);
     this.drawVisuals(ctx);
     this.fx.draw(ctx);

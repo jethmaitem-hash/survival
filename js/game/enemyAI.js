@@ -97,7 +97,8 @@ Object.assign(Game.prototype, {
         }
       }
       const kd = Math.exp(-7 * dt); e.kx *= kd; e.ky *= kd;
-      e.x += (mvx + e.kx) * dt; e.y += (mvy + e.ky) * dt;
+      e.vx = mvx + e.kx; e.vy = mvy + e.ky; // auto target leads moving foes
+      e.x += e.vx * dt; e.y += e.vy * dt;
       this.collideWorld(e);
       if (Math.abs(mvx) > 5) e.facing = mvx < 0 ? -1 : 1;
       // contact damage
