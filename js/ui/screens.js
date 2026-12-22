@@ -363,6 +363,14 @@ const UI = {
     },
     // equipment
     eqFilter(f) { this.eqFilter = f; this.showEquipment(); },
+    eqSort(k) { this.eqSort = k; this.showEquipment(); },
+    equipBest() {
+      const d = Save.data, { plan, gain } = this.bestPlan(), n = Object.keys(plan).length; if (!n) return;
+      const before = Prog.power(d.currentClass);
+      for (const s in plan) { const it = plan[s], i = d.equipment.inv.findIndex((x) => x.id === it.id); if (i < 0) continue; const old = d.equipment.slots[s]; d.equipment.inv.splice(i, 1); if (old) d.equipment.inv.push(old); d.equipment.slots[s] = it; }
+      Save.save(); AudioSys.play('buy'); this.showEquipment();
+      this.toast(`⚡ Equipped ${n} item${n > 1 ? 's' : ''} · Combat Power ▲ ${fmt(Prog.power(d.currentClass) - before)}`, '#60ff90');
+    },
     item(id) { this.showItem(id); },
     equip(id) {
       const d = Save.data, inv = d.equipment.inv, i = inv.findIndex((x) => x.id === id); if (i < 0) return;
@@ -729,24 +737,84 @@ const UI = {
   // EQUIPMENT
   // ===================================================================
   findItem(id) { const d = Save.data; return d.equipment.inv.find((x) => x.id === id) || Object.values(d.equipment.slots).find((x) => x && x.id === id); },
-  itemCard(it, equipped) {
+  // ---- gear advice (build 21): every item is judged by how much it changes this hero's Combat Power
+  // (stats, upgrades, unique and set bonuses all count), not by rarity alone
+  gearCP(over) {
+    const d = Save.data, sl = d.equipment.slots;
+    d.equipment.slots = Object.assign({}, sl, over || {});
+    try { return Prog.power(d.currentClass); } finally { d.equipment.slots = sl; }
+  },
+  itemDelta(it) {
+    const d = Save.data, cur = d.equipment.slots[it.slot];
+    if (cur && cur.id === it.id) return 0;
+    if (!itemFits(it, CLASSES[d.currentClass].arch)) return null;
+    return this.gearCP({ [it.slot]: it }) - this.gearCP();
+  },
+  // best item for every slot: greedy passes over the slots, so set bonuses can pull pieces together
+  bestPlan() {
+    const d = Save.data, arch = CLASSES[d.currentClass].arch, plan = {};
+    const pool = d.equipment.inv.filter((it) => itemFits(it, arch));
+    for (let pass = 0; pass < 3; pass++) {
+      let moved = false;
+      for (const s of SLOTS) {
+        const cand = pool.filter((it) => it.slot === s); if (!cand.length) continue;
+        const keep = s in plan ? plan[s] : d.equipment.slots[s];
+        // ties (stats Combat Power doesn't measure, like speed) go to the better item; anything beats an empty slot
+        const ip = (x) => (x && itemFits(x, arch) ? Game.prototype.itemPower(x) : -1);
+        let best = keep, bestCP = this.gearCP(Object.assign({}, plan, { [s]: keep }));
+        for (const it of cand) { const cp = this.gearCP(Object.assign({}, plan, { [s]: it })); if (cp > bestCP || (cp === bestCP && ip(it) > ip(best))) { best = it; bestCP = cp; } }
+        if (best !== keep) { plan[s] = best; moved = true; }
+      }
+      if (!moved) break;
+    }
+    for (const s in plan) if (plan[s] === d.equipment.slots[s]) delete plan[s];
+    return { plan, gain: this.gearCP(plan) - this.gearCP() };
+  },
+  deltaBadge(v) {
+    if (v === null) return '<i class="cpd no">can\'t use</i>';
+    if (v > 0) return `<i class="cpd up">▲ ${fmt(v)}</i>`;
+    if (v < 0) return `<i class="cpd down">▼ ${fmt(-v)}</i>`;
+    return '<i class="cpd eq">＝</i>';
+  },
+  itemCard(it, equipped, extra) {
     const C = CLASSES[Save.data.currentClass], incompat = !itemFits(it, C.arch), P = it.arch && it.path && CLASS_PATHS[it.arch][it.path];
-    return `<button class="item ${incompat ? 'incompat' : ''}" data-act="item" data-arg="${it.id}" style="--rc:${RARITY[it.rarity].color}">${this.icon('slot:' + it.slot, RARITY[it.rarity].color)}<span><b>${it.locked ? '🔒 ' : ''}${esc(it.name)}${it.up ? ' +' + it.up : ''}</b><small>${RARITY[it.rarity].name} ${SLOT_NAMES[it.slot]}${P ? ` · <i style="color:${P.color}">${esc(P.name)}</i>` : ''}${incompat ? ' · ' + CLASSES[it.arch].name + ' only' : ''}${equipped ? ' · equipped' : ''}</small></span></button>`;
+    const x = extra || {};
+    return `<button class="item ${incompat ? 'incompat' : ''} ${x.best ? 'best' : ''}" data-act="item" data-arg="${it.id}" style="--rc:${RARITY[it.rarity].color}">${this.icon('slot:' + it.slot, RARITY[it.rarity].color)}<span><b>${it.locked ? '🔒 ' : ''}${esc(it.name)}${it.up ? ' +' + it.up : ''}</b><small>${RARITY[it.rarity].name} ${SLOT_NAMES[it.slot]}${P ? ` · <i style="color:${P.color}">${esc(P.name)}</i>` : ''}${incompat ? ' · ' + CLASSES[it.arch].name + ' only' : ''}${equipped ? ' · equipped' : ''}</small></span>${x.best ? '<em class="best-tag">BEST</em>' : ''}${x.fills ? '<i class="cpd up">▲ new</i>' : 'delta' in x ? this.deltaBadge(x.delta) : ''}${x.slotUp ? '<em class="slot-up">▲</em>' : ''}</button>`;
   },
   showEquipment() {
-    const d = Save.data, f = this.eqFilter || 'all';
-    const slots = SLOTS.map((s) => { const it = d.equipment.slots[s]; return `<div class="eslot">${it ? this.itemCard(it, true) : `<div class="item empty">${this.icon('slot:' + s, '#555')}<span><b>${SLOT_NAMES[s]}</b><small>Empty</small></span></div>`}</div>`; }).join('');
+    const d = Save.data, f = this.eqFilter || 'all', sort = this.eqSort || 'best', arch = CLASSES[d.currentClass].arch;
     const lines = heroLines(), foreign = d.equipment.inv.filter((it) => !lines.includes(it.arch));
-    const inv = d.equipment.inv.filter((it) => lines.includes(it.arch) && (f === 'all' || it.slot === f)).sort((a, b) => ITEM_RARITY_ORDER.indexOf(b.rarity) - ITEM_RARITY_ORDER.indexOf(a.rarity) || b.ilvl - a.ilvl);
-    const filt = ['all'].concat(SLOTS).map((s) => `<button class="${f === s ? 'sel' : ''}" data-act="eqFilter" data-arg="${s}">${s === 'all' ? 'All' : SLOT_NAMES[s].split(' ')[0]}</button>`).join('');
+    const { plan, gain } = this.bestPlan();
+    const deltas = new Map(); for (const it of d.equipment.inv) if (lines.includes(it.arch)) deltas.set(it.id, this.itemDelta(it));
+    const slots = SLOTS.map((s) => {
+      const it = d.equipment.slots[s], up = !!plan[s];
+      return `<div class="eslot">${it ? this.itemCard(it, true, { slotUp: up }) : `<button class="item empty ${up ? 'has-up' : ''}" data-act="eqFilter" data-arg="${s}">${this.icon('slot:' + s, '#555')}<span><b>${SLOT_NAMES[s]}</b><small>${up ? 'Empty · you have one to wear' : 'Empty'}</small></span>${up ? '<em class="slot-up">▲</em>' : ''}</button>`}</div>`;
+    }).join('');
+    const order = d.equipment.inv.map((it) => it.id);
+    const inv = d.equipment.inv.filter((it) => lines.includes(it.arch) && (f === 'all' || it.slot === f)).sort((a, b) =>
+      sort === 'best' ? ((deltas.get(b.id) ?? -1e9) - (deltas.get(a.id) ?? -1e9)) || ITEM_RARITY_ORDER.indexOf(b.rarity) - ITEM_RARITY_ORDER.indexOf(a.rarity)
+        : sort === 'new' ? order.indexOf(b.id) - order.indexOf(a.id)
+          : ITEM_RARITY_ORDER.indexOf(b.rarity) - ITEM_RARITY_ORDER.indexOf(a.rarity) || b.ilvl - a.ilvl);
+    const bestIds = new Set(Object.values(plan).map((it) => it && it.id));
+    const filt = ['all'].concat(SLOTS).map((s) => { const n = s === 'all' ? 0 : d.equipment.inv.filter((it) => it.slot === s && ((deltas.get(it.id) || 0) > 0 || (deltas.get(it.id) === 0 && !d.equipment.slots[s]))).length;
+      return `<button class="${f === s ? 'sel' : ''}" data-act="eqFilter" data-arg="${s}">${s === 'all' ? 'All' : SLOT_NAMES[s].split(' ')[0]}${n ? ' <b class="up">▲</b>' : ''}</button>`; }).join('');
+    const sorts = [['best', 'Best for me'], ['rarity', 'Rarity'], ['new', 'Newest']].map(([k, l]) => `<button class="${sort === k ? 'sel' : ''}" data-act="eqSort" data-arg="${k}">${l}</button>`).join('');
     // summary of equipment stats
-    const tot = {}; for (const s of SLOTS) { const it = d.equipment.slots[s]; if (!it) continue; if (!itemFits(it, CLASSES[d.currentClass].arch)) continue; for (const k in it.stats) tot[k] = (tot[k] || 0) + it.stats[k] * itemStatMult(it); }
+    const tot = {}; for (const s of SLOTS) { const it = d.equipment.slots[s]; if (!it || !itemFits(it, arch)) continue; for (const k in it.stats) tot[k] = (tot[k] || 0) + it.stats[k] * itemStatMult(it); }
     const gs = SLOTS.reduce((a, s) => a + (d.equipment.slots[s] ? Game.prototype.itemPower(d.equipment.slots[s]) : 0), 0);
-    this.screen('equipment', 'Equipment', `<p class="gs">Gear Score <b>${fmt(gs)}</b> · Combat Power <b>${fmt(Prog.power(d.currentClass))}</b></p><div class="eslots">${slots}</div>
-      <p class="hint">${Object.keys(tot).length ? 'Total: ' + Object.entries(tot).map(([k, v]) => statText(k, v)).join(' · ') : 'Equip items found in runs (chests, elites, bosses). All gear is made for one class line and drops only for yours.'}</p>
+    const nPlan = Object.keys(plan).length;
+    const best = gain > 0 && nPlan
+      ? `<button class="gold wide eq-best" data-act="equipBest">⚡ Auto-equip best gear<small>${nPlan} slot${nPlan > 1 ? 's' : ''} · Combat Power ▲ ${fmt(gain)}</small></button>`
+      : `<p class="eq-ok">✔ You're wearing your best gear</p>`;
+    this.screen('equipment', 'Equipment', `<div class="eq-head gs"><div><small>Combat Power</small><b>${fmt(Prog.power(d.currentClass))}</b></div><div><small>Gear Score</small><b>${fmt(gs)}</b></div></div>
+      ${best}
+      <div class="eslots">${slots}</div>
+      ${Object.keys(tot).length ? `<div class="eq-stats">${Object.entries(tot).map(([k, v]) => `<span>${statText(k, v)}</span>`).join('')}</div>` : '<p class="hint">Equip items found in runs (chests, elites, bosses). All gear is made for one class line and drops only for yours.</p>'}
       ${Object.keys(EQ_SETS).filter((sid) => setPieces(d.equipment.slots, sid) > 0).map((sid) => this.setHtml(sid)).join('')}
-      <section><h3>Inventory <small>${d.equipment.inv.length}/${INVENTORY_MAX}</small></h3><div class="seg tabs small">${filt}</div>
-      <div class="inv">${inv.map((it) => this.itemCard(it)).join('') || '<p class="hint">No items yet.</p>'}</div>
+      <section><h3>Inventory <small>${d.equipment.inv.length}/${INVENTORY_MAX}</small></h3>
+      <div class="seg tabs small">${filt}</div><div class="seg small eq-sort"><span>Sort</span>${sorts}</div>
+      <p class="hint eq-legend"><i class="cpd up">▲</i> raises your Combat Power if worn · <i class="cpd down">▼</i> lowers it · <em class="best-tag">BEST</em> pick for that slot</p>
+      <div class="inv">${inv.map((it) => this.itemCard(it, false, { delta: deltas.get(it.id), best: bestIds.has(it.id), fills: deltas.get(it.id) === 0 && !d.equipment.slots[it.slot] })).join('') || '<p class="hint">No items here yet.</p>'}</div>
       <div class="row">${['common', 'rare', 'epic'].map((r) => `<button class="${d.equipment.inv.some((it) => ITEM_RARITY_ORDER.indexOf(it.rarity) <= ITEM_RARITY_ORDER.indexOf(r) && !it.unique && !it.set && !it.locked) ? '' : 'disabled'}" data-act="salvageCommons" data-arg="${r}">Salvage ≤ ${RARITY[r].name}</button>`).join('')}</div>
       <p class="hint">Bulk salvage keeps locked 🔒, unique and set items.</p>
       ${foreign.length ? `<p class="hint">${foreign.length} old item${foreign.length > 1 ? 's' : ''} from other class lines are hidden: this hero can't use them. <button class="small" data-act="salvageForeign">Salvage them (+${fmt(foreign.reduce((a, it) => a + itemSalvage(it), 0))}c)</button></p>` : ''}</section>`);
@@ -756,10 +824,20 @@ const UI = {
     const equipped = d.equipment.slots[it.slot] && d.equipment.slots[it.slot].id === it.id, cur = d.equipment.slots[it.slot];
     const C = CLASSES[d.currentClass], incompat = !itemFits(it, C.arch), P = it.arch && it.path && CLASS_PATHS[it.arch][it.path];
     const c = itemUpgradeCost(it), canUp = it.up < MAX_ITEM_UP && d.coins >= c.coins && (d.mats.shard || 0) >= c.shard;
-    const stats = Object.entries(it.stats).map(([k, v]) => `<li class="${k === it.implicit ? 'implicit' : ''}"><span>${k === it.implicit ? '◆ ' : ''}${statText(k, v * itemStatMult(it))}</span>${!equipped && cur && cur.stats[k] !== undefined ? `<b class="${v * itemStatMult(it) >= cur.stats[k] * itemStatMult(cur) ? 'up' : 'down'}">${v * itemStatMult(it) >= cur.stats[k] * itemStatMult(cur) ? '▲' : '▼'}</b>` : ''}</li>`).join('');
+    // side-by-side with the item worn in that slot: every stat of either item, and the Combat Power change
+    const cmp = !equipped && cur && !incompat, delta = equipped ? 0 : this.itemDelta(it);
+    const keys = [...new Set(Object.keys(it.stats).concat(cmp ? Object.keys(cur.stats) : []))];
+    const val = (x, k) => (x && x.stats[k] !== undefined ? x.stats[k] * itemStatMult(x) : 0);
+    const stats = keys.map((k) => { const a = val(it, k), b = cmp ? val(cur, k) : null, cls = b === null || Math.abs(a - b) < 1e-9 ? '' : a > b ? 'up' : 'down';
+      return `<li class="${k === it.implicit ? 'implicit' : ''} ${cls}"><span>${k === it.implicit ? '◆ ' : ''}${a ? statText(k, a) : 'No ' + esc(STAT_LABEL[k] || k)}</span>${b !== null ? `<small>${b ? 'now ' + statText(k, b) : 'new'}</small><b class="${cls}">${cls === 'up' ? '▲' : cls === 'down' ? '▼' : '＝'}</b>` : ''}</li>`; }).join('');
+    const verdict = equipped ? '<p class="cp-verdict eq">Equipped</p>'
+      : delta === null ? ''
+        : `<p class="cp-verdict ${delta > 0 ? 'up' : delta < 0 ? 'down' : 'eq'}">${delta > 0 ? `▲ Combat Power +${fmt(delta)} if you wear this` : delta < 0 ? `▼ Combat Power −${fmt(-delta)}: ${cur ? 'your ' + esc(cur.name) + ' is better' : 'worse'}` : 'Same Combat Power as what you wear'}</p>`;
     this.closeModals();
     this.modal(`<div class="ndetail">${this.icon('slot:' + it.slot, RARITY[it.rarity].color, 'ico lg')}<div><h3 style="color:${RARITY[it.rarity].color}">${esc(it.name)}${it.up ? ' +' + it.up : ''}</h3><p class="tier">${RARITY[it.rarity].name} ${SLOT_NAMES[it.slot]} · Tier ${ITEM_TIER_NAMES[it.tier || 0]} · item level ${it.ilvl}</p><p class="tier">${it.arch ? CLASSES[it.arch].name + ' line only' : ''}${P ? ` · <b style="color:${P.color}">${esc(P.name)} path</b> <small>${esc(P.desc)}</small>` : ''}</p></div></div>
-      <ul class="reqs">${stats}</ul>
+      ${verdict}${cmp ? `<p class="hint cmp-head">Compared with your <b style="color:${RARITY[cur.rarity].color}">${esc(cur.name)}${cur.up ? ' +' + cur.up : ''}</b></p>` : ''}
+      <ul class="reqs cmp">${stats}</ul>
+      ${it.unique ? '<p class="hint">✦ The unique power\'s special effect is not counted in Combat Power.</p>' : ''}
       ${it.implicit ? '<p class="hint">◆ main stat of this class and slot · the rest lean toward the item\'s path</p>' : ''}
       ${it.unique && UNIQUES[it.unique] ? `<p class="unique"><b>${esc(UNIQUES[it.unique].name)}</b> <small>(${esc(CLASS_PATHS[UNIQUES[it.unique].arch][UNIQUES[it.unique].path].name)})</small>: ${esc(UNIQUES[it.unique].desc)}</p>` : ''}
       ${it.set ? this.setHtml(it.set) : ''}
