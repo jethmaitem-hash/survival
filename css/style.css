@@ -462,3 +462,8 @@ body.lefty .joy-hint { left: auto; right: calc(var(--sar) + 90px); transform: tr
 .snode { position: relative; }
 .snode .rowlock { position: absolute; top: 2px; right: 4px; font-size: 9px; font-style: normal; opacity: 0.9; }
 .snode.cap { border-color: #ffd84a !important; box-shadow: 0 0 10px rgba(255, 216, 74, .35); }
+
+.wtree { width: 100%; max-width: 900px; margin-top: 8px; text-align: left; }
+.wtree h4 { margin: 0 0 4px; color: #ffd84a; } .wtree h4 small { color: #9aa4b8; font-weight: normal; }
+.wrow { font-size: 12px; padding: 4px 8px; margin: 3px 0; border-left: 3px solid var(--rc); background: rgba(255,255,255,0.05); border-radius: 4px; }
+.wrow b { color: var(--rc); } .wrow .evo-t { color: #ff9a20; font-weight: 700; }

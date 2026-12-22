@@ -337,10 +337,9 @@ Object.assign(Game.prototype, {
     // rewards
     this.after(2.5, () => {
       this.spawnPickup('bosschest', e.x, e.y);
-      this.spawnPickup('core', e.x + 30, e.y, 1 + (e.evo ? 1 : 0));
-      if (B.id === 'dragon' || e.evo) this.mats.scale += B.id === 'dragon' ? 2 : 1;
-      if (e.evo && this.wave >= 40) this.mats.essence += 1;
-      if (e.evo) this.notify('+ Rare boss materials!', '#40e0ff', 'essence');
+      const cores = 1 + (e.evo ? 2 : 0) + (B.id === 'dragon' ? 2 : 0) + (e.evo && this.wave >= 40 ? 2 : 0);
+      this.spawnPickup('core', e.x + 30, e.y, cores);
+      if (cores > 1) this.notify(`+${cores} Guardian Cores!`, '#40e0ff', 'core');
       for (let i = 0; i < 18; i++) this.spawnPickup('coin', e.x + rand(-60, 60), e.y + rand(-60, 60), Math.ceil((5 + this.wave) * p.stats.goldMult));
       for (let i = 0; i < 6; i++) this.spawnXp(e.x + rand(-50, 50), e.y + rand(-50, 50), B.xp * (1 + this.wave * 0.05) / 6);
       this.spawnPickup('potion', e.x - 30, e.y + 20);

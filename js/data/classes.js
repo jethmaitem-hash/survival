@@ -320,7 +320,7 @@ const CLASSES = {
     look: look('warrior', { hairStyle: 'long', hair: '#f0d890', torso: '#f4e4a8', torsoStyle: 'plate', trim: '#ffffff', emblem: '#ffe060', chestGem: '#fff0a0', helmet: 'greathelm', helmColor: '#f4e0a0', helmTrim: '#ffffff', wingsHelm: '#ffffff', plume: '#ffffff', shoulders: '#fff0c0', sleeve: '#e8d898', gloves: '#f4e4a8', cape: '#ffffff', capeTrim: '#ffd040', capeLen: 28, wings: { style: 'feather', color: '#ffffff', trim: '#ffd040', span: 24, up: 16 }, halo: '#ffe060', weapon: { type: 'greatsword', color: '#fffbe0', hilt: '#ffd040', glow: '#fff0a0' }, offhand: { type: 'shield', color: '#ffe8a0', trim: '#ffffff', emblem: 'sun', glow: '#fff0a0' }, aura: '#ffe060', auraSize: 8, body: 'bulky' }),
   },
   dragonknight: {
-    name: 'Dragon Knight', tier: 4, arch: 'warrior', parents: ['guardian', 'warlord'],
+    name: 'Dragon Knight', tier: 4, arch: 'warrior', parents: ['guardian', 'warlord', 'bloodreaver'],
     desc: 'Bonded with dragonfire. Lance dives and searing dragon breath.',
     stats: { hp: 180, atk: 16, armor: 30, burnCh: 0.2, resist: 0.2 },
     attack: melee(2.95, 0.62, 138, 1.8, '#ff9040', { mastery: 'spear', name: 'Dragon Lance', el: 'fire', knock: 50 }),
@@ -330,7 +330,7 @@ const CLASSES = {
     look: look('warrior', { torso: '#8a2020', torsoStyle: 'plate', trim: '#f0b040', emblem: '#f0b040', helmet: 'dragon', helmColor: '#8a2020', hornColor: '#f0b040', eyeGlow: '#ffb040', shoulders: '#a02a2a', shoulderSpikes: '#f0b040', sleeve: '#6a1818', gloves: '#5a1414', cape: '#1a1010', capeTrim: '#f0b040', capeLen: 26, wings: { style: 'dragon', color: '#b02a20', span: 26, up: 18 }, tail: '#8a2020', weapon: { type: 'spear', color: '#ffb060', glow: '#ff6020', hilt: '#3a1a10', flag: '#c02020' }, offhand: { type: 'shield', color: '#5a1414', trim: '#f0b040', emblem: 'dragon' }, aura: '#ff6020', body: 'bulky' }),
   },
   demonslayer: {
-    name: 'Demon Slayer', tier: 4, arch: 'archer', parents: ['sniper', 'bloodreaver', 'nightstalker'],
+    name: 'Demon Slayer', tier: 4, arch: 'archer', parents: ['sniper', 'windarcher', 'bloodreaver', 'nightstalker'],
     desc: 'Hunter of the infernal. Hellbane bolts and exorcism of entire hordes.',
     stats: { atk: 16, crit: 0.15, critDmg: 0.8, range: 0.3, speedPct: 0.1 },
     attack: proj(1.6, 0.36, 'bolt', '#ff5030', 1100, { mastery: 'longbow', name: 'Hellbane Bow', pierce: 2, r: 6, el: 'holy', count: 2, spread: 0.08 }),
@@ -431,6 +431,17 @@ const CLASSES = {
     theme: { w: 'Eclipse', e: 'Eternal' }, reqKill: 'stalker', reqSkill: 'ult4',
     look: look('assassin', { skin: '#a090c0', hair: '#0a0410', torso: '#0a0410', torsoStyle: 'shadow', trim: '#e080ff', helmet: 'hood', helmColor: '#06020a', hoodTrim: '#e080ff', cape: '#14061e', capeTrim: '#e080ff', capeLen: 30, sleeve: '#0a0410', eyeGlow: '#ffffff', wings: { style: 'bat', color: '#14061e', span: 28, up: 18 }, halo: '#a040ff', weapon: { type: 'dagger', size: 1.7, color: '#ffffff', glow: '#e080ff' }, offhand: { type: 'dagger', size: 1.7, color: '#ffffff', glow: '#e080ff' }, aura: '#8020c0', auraSize: 16, floating: true }),
   },
+  // build 13: the Archer line's own Mythic (before, both Archer Legendaries led only into other lines)
+  starsovereign: {
+    name: 'Star Sovereign', tier: 5, arch: 'archer', parents: ['demonslayer', 'spiritmonarch'],
+    desc: 'The sky itself draws the bow. Falling stars and a hunt across the heavens.',
+    stats: { atk: 30, crit: 0.25, critDmg: 1.5, range: 0.4, speedPct: 0.15, hp: 220, dodge: 0.1, lifesteal: 0.03 },
+    attack: proj(2.2, 0.3, 'bolt', '#c8dcff', 1300, { mastery: 'longbow', name: 'Starfall Bow', pierce: 3, r: 7, el: 'holy', count: 3, spread: 0.1, homing: 1 }),
+    passive: { name: 'Starsight', desc: 'Every 3rd arrow pierces everything for double damage. +40% damage to elites and bosses.', flags: { pierceEvery: 3, eliteBonus: 0.4 } },
+    active: 'starfall_volley', ult: 'heavens_hunt',
+    theme: { w: 'Star', e: 'Celestial' }, reqKill: 'reaper', reqSkill: 'ult4',
+    look: look('archer', { hairStyle: 'long', hair: '#f4f8ff', torso: '#1c2a5a', torsoStyle: 'plate', trim: '#e0ecff', emblem: '#ffffff', helmet: 'crown', helmColor: '#e0ecff', crownGem: '#80b0ff', shoulders: '#3a5aa8', cape: '#0e1638', capeTrim: '#c8dcff', capeLen: 30, sleeve: '#16224a', gloves: '#16224a', eyeGlow: '#c8dcff', wings: { style: 'energy', color: '#c8dcff', span: 28, up: 18 }, weapon: { type: 'bow', size: 1.4, color: '#e0ecff', trim: '#80b0ff', glow: '#c8dcff' }, aura: '#a0c0ff' }),
+  },
 };
 
 // derive children
@@ -442,8 +453,8 @@ const BASE_CLASSES = ['warrior', 'archer', 'mage', 'assassin'];
 const EVO_REQ = {
   2: { level: 8, rank: 3, bosses: 1, kills: 60, skillLvl: 2, mats: { shard: 5 }, coins: 600 },
   3: { level: 18, rank: 6, bosses: 3, kills: 200, skillLvl: 3, mats: { shard: 20, core: 1 }, coins: 3500 },
-  4: { level: 32, rank: 9, bosses: 6, kills: 500, skillLvl: 3, mats: { shard: 60, core: 6, scale: 2 }, coins: 18000 },
-  5: { level: 50, rank: 12, bosses: 10, kills: 1500, skillLvl: 5, mats: { shard: 150, core: 20, scale: 12, essence: 5 }, coins: 90000, special: 'dragonEvo' },
+  4: { level: 32, rank: 9, bosses: 6, kills: 500, skillLvl: 3, mats: { shard: 60, core: 10 }, coins: 18000 },
+  5: { level: 50, rank: 12, bosses: 10, kills: 1500, skillLvl: 5, mats: { shard: 150, core: 60 }, coins: 90000, special: 'dragonEvo' },
 };
 // cumulative class-rank XP. Ranks 11-30 are the long climb (+1.5% HP/attack and 1 SP each).
 const CLASS_RANK_XP = [0, 0, 400, 1100, 2200, 3800, 6000, 9000, 13000, 18500, 26000];

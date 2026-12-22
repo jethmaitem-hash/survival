@@ -3,7 +3,7 @@
 // ARMORY WEAPONS — auto-firing secondary weapons acquired during a run,
 // four per class line (Warrior steel, Archer bows, Mage spells, Assassin blades).
 // Each has rarity, 8 upgrade levels, and an evolution recipe:
-// max level + a specific temporary upgrade + Weapon Mastery 3.
+// max level + a specific in-run upgrade card (no meta requirement).
 // =====================================================================
 const RARITY = {
   common: { name: 'Common', color: '#c8ccd4', mult: 1, w: 60, n: 1 },
@@ -133,4 +133,9 @@ const WEAPON_LEVELS = [
 const MAX_WEAPON_LEVEL = 8;
 const MASTERY_XP = [0, 0, 80, 250, 600, 1200, 2200, 3800, 6000, 9000, 14000];
 const MAX_MASTERY = 10;
+// ARMORY LEVEL (build 13): mastery and refinement are one number per weapon. Kills raise it;
+// it gives +5% damage per level and the weapon's starting rarity when it joins a run.
+function armoryStartRarity(lvl) { return lvl >= 9 ? 'legendary' : lvl >= 6 ? 'epic' : lvl >= 3 ? 'rare' : 'common'; }
+const MAX_RUN_WEAPONS = 3; // extra weapons per run; after that only their level-ups are offered
+// legacy: refinement costs, used once to refund old saves
 const REFINE_COST = { rare: { coins: 1500, shard: 5 }, epic: { coins: 6000, shard: 20 }, legendary: { coins: 20000, shard: 60, core: 4 } };

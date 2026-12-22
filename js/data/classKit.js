@@ -194,6 +194,8 @@ const RUN_CARDS = {
 };
 // Specializations: owned by one Advanced branch; offered while your class descends from it.
 const sp = (id, branch, path, name, icon, max, text, fx) => Object.assign({ id, branch, path, tier: 'spec', name, icon, max, text }, fx);
+// keystone of a Legendary / Mythic class: one rank, always legendary
+const ks = (id, branch, path, name, text, fx) => Object.assign({ id, branch, path, tier: 'spec', keystone: true, name, icon: 'crown', max: 1, text }, fx);
 const BRANCH_CARDS = [
   sp('k_aegis', 'knight', 'def', 'Aegis', 'shield', 3, '+20% shield of max HP', { mods: { shieldPct: 0.2 } }),
   sp('k_vow', 'knight', 'def', 'Holy Vow', 'heal', 2, 'Hits have a 5% chance to heal 2% HP', { flagsAdd: { holyHeal: 0.05 } }),
@@ -211,6 +213,53 @@ const BRANCH_CARDS = [
   sp('sb_cut', 'shadowblade', 'off', 'Phantom Cut', 'ability', 2, 'Active ability: +30% damage · +10% area', { mods: { abilityDmg: 0.3, abilityArea: 0.1 } }),
   sp('nj_storm', 'ninja', 'com', 'Shuriken Storm', 'proj', 2, '+1 blade per throw · +8% attack speed', { mods: { projCount: 1, atkSpd: 0.08 } }),
   sp('nj_smoke', 'ninja', 'def', 'Smoke Veil', 'dodge', 3, '+4% dodge · -10% dash cooldown', { mods: { dodge: 0.04, dashCd: 0.1 } }),
+  // ---- build 13: Elite signatures (2 each) ----
+  sp('pa_light', 'paladin', 'def', 'Radiant Strikes', 'heal', 2, '+5% chance on hit to heal 2% HP · +10% damage', { flagsAdd: { holyHeal: 0.05 }, mods: { atkPct: 0.1 } }),
+  sp('pa_aegis', 'paladin', 'def', 'Sacred Aegis', 'shield', 2, '+25% shield · +4% damage reduction', { mods: { shieldPct: 0.25, dr: 0.04 } }),
+  sp('gd_thorns', 'guardian', 'def', 'Iron Thorns', 'armor', 2, 'Reflect 40% of damage taken · +15 armor', { mods: { thorns: 0.4, armor: 15 } }),
+  sp('gd_wall', 'guardian', 'def', 'Living Wall', 'shield', 2, '+8% block chance · +15% max HP', { flagsAdd: { block: 0.08 }, mods: { hpPct: 0.15 } }),
+  sp('wl_banner', 'warlord', 'off', 'War Banner', 'atk', 2, '+15% damage · +8% attack speed', { mods: { atkPct: 0.15, atkSpd: 0.08 } }),
+  sp('wl_cleave', 'warlord', 'off', 'Grand Cleave', 'range', 2, '+12% reach · +25% critical damage', { mods: { range: 0.12, critDmg: 0.25 } }),
+  sp('br_thirst', 'bloodreaver', 'com', 'Bloodthirst', 'lifesteal', 2, '+3% life steal · up to +10% damage at low HP', { mods: { lifesteal: 0.03, rage: 0.1 } }),
+  sp('br_frenzy', 'bloodreaver', 'com', 'Crimson Frenzy', 'atkSpd', 2, '+12% attack speed · heal 0.4% max HP per kill', { mods: { atkSpd: 0.12, onKillHeal: 0.004 } }),
+  sp('sn_scope', 'sniper', 'off', 'Long Scope', 'range', 2, '+25% damage to distant targets · +15% range', { flagsAdd: { farBonus: 0.25 }, mods: { range: 0.15 } }),
+  sp('sn_head', 'sniper', 'off', 'Headshot', 'critDmg', 2, '+6% crit chance · +40% critical damage', { mods: { crit: 0.06, critDmg: 0.4 } }),
+  sp('wa_gale', 'windarcher', 'com', 'Gale Arrows', 'proj', 2, '+1 arrow per shot · +8% attack speed', { mods: { projCount: 1, atkSpd: 0.08 } }),
+  sp('wa_tail', 'windarcher', 'com', 'Tailwind', 'speed', 2, '+10% movement speed · +3% dodge', { mods: { speedPct: 0.1, dodge: 0.03 } }),
+  sp('sk_ward', 'spiritkeeper', 'def', 'Ancestral Ward', 'spirit', 2, '+30% companion damage · +3 HP regen', { mods: { summonDmg: 0.3, regen: 3 } }),
+  sp('sk_bond', 'spiritkeeper', 'def', 'Spirit Bond', 'hp', 2, '+12% max HP · +15% companion damage', { mods: { hpPct: 0.12, summonDmg: 0.15 } }),
+  sp('wd_alpha', 'wildlord', 'def', 'Alpha Howl', 'spirit', 2, '+35% companion damage', { mods: { summonDmg: 0.35 } }),
+  sp('wd_venom', 'wildlord', 'def', 'Venom Fang', 'poison', 2, '+12% poison chance · +8% damage', { mods: { poisonCh: 0.12, atkPct: 0.08 } }),
+  sp('am_astral', 'archmage', 'off', 'Astral Surge', 'expl', 2, '+30% blast damage · +10% blast radius', { mods: { explDmg: 0.3, explRad: 0.1 } }),
+  sp('am_mind', 'archmage', 'off', 'Arcane Mind', 'ability', 2, 'Active ability: +25% damage · -6% cooldown', { mods: { abilityDmg: 0.25, abilityCdr: 0.06 } }),
+  sp('sc_static', 'stormcaller', 'com', 'Static Field', 'crit', 2, '+8% chance on hit to chain lightning · +6% cast speed', { flagsAdd: { chainOnHit: 0.08 }, mods: { atkSpd: 0.06 } }),
+  sp('sc_thunder', 'stormcaller', 'com', 'Thunderhead', 'ult', 2, '+6% lightning strike chance · ultimate +20% damage', { flagsAdd: { strikeChance: 0.06 }, mods: { ultDmg: 0.2 } }),
+  sp('lc_rime', 'lich', 'def', 'Rime', 'freeze', 2, 'Shatter +20% · +5% freeze chance', { flagsAdd: { shatter: 0.2 }, mods: { freezeCh: 0.05 } }),
+  sp('lc_grave', 'lich', 'def', 'Grave Ward', 'shield', 2, '+20% shield · +4% damage reduction', { mods: { shieldPct: 0.2, dr: 0.04 } }),
+  sp('ds_legion', 'deathsummoner', 'def', 'Endless Legion', 'spirit', 2, '+5% chance on kill to raise a skeleton', { flagsAdd: { summonOnKill: 0.05 } }),
+  sp('ds_bone', 'deathsummoner', 'def', 'Bone Armor', 'armor', 2, '+30% summon damage · +10 armor', { mods: { summonDmg: 0.3, armor: 10 } }),
+  sp('ph_veil', 'phantom', 'def', 'Phantom Veil', 'dodge', 2, '+5% dodge · -10% dash cooldown', { mods: { dodge: 0.05, dashCd: 0.1 } }),
+  sp('ph_soul', 'phantom', 'def', 'Soul Edge', 'critDmg', 2, '+30% critical damage · +8% damage', { mods: { critDmg: 0.3, atkPct: 0.08 } }),
+  sp('ns_hunt', 'nightstalker', 'off', 'Night Hunt', 'crit', 2, '+20% damage to elites and bosses · +5% crit chance', { flagsAdd: { eliteBonus: 0.2 }, mods: { crit: 0.05 } }),
+  sp('ns_exec', 'nightstalker', 'off', 'Silent Kill', 'execute', 2, '+25% damage to enemies below 30% HP', { mods: { execute: 0.25 } }),
+  sp('bd_flow', 'bladedancer', 'com', 'Blade Flow', 'atkSpd', 2, '+15% attack speed', { mods: { atkSpd: 0.15 } }),
+  sp('bd_waltz', 'bladedancer', 'com', 'Steel Waltz', 'lifesteal', 2, '+8% movement speed · +2% life steal', { mods: { speedPct: 0.08, lifesteal: 0.02 } }),
+  sp('sm_clone', 'shadowmaster', 'def', 'Shadow Legion', 'spirit', 2, '+35% shadow clone damage', { mods: { summonDmg: 0.35 } }),
+  sp('sm_umbra', 'shadowmaster', 'def', 'Umbra', 'dodge', 2, '+4% dodge · +20% critical damage', { mods: { dodge: 0.04, critDmg: 0.2 } }),
+  // ---- build 13: Legendary and Mythic keystones (1 each, legendary) ----
+  ks('dc_judg', 'divinechampion', 'def', 'Divine Judgment', '+6% chance on hit to heal 2% HP · +20% damage · +5% damage reduction', { flagsAdd: { holyHeal: 0.06 }, mods: { atkPct: 0.2, dr: 0.05 } }),
+  ks('dk_heart', 'dragonknight', 'off', 'Dragonheart', 'Burning foes spread flames to 2 others on death · +15% burn chance · +15% damage', { flagsAdd: { burnSpread: 2 }, mods: { burnCh: 0.15, atkPct: 0.15 } }),
+  ks('dm_bane', 'demonslayer', 'off', 'Hellbane', '+35% damage to elites and bosses · +40% critical damage', { flagsAdd: { eliteBonus: 0.35 }, mods: { critDmg: 0.4 } }),
+  ks('ca_star', 'celestialarchmage', 'off', 'Starborn Echo', 'Every 3rd spell echoes · +25% blast radius', { flagsMin: { echoEvery: 3 }, mods: { explRad: 0.25 } }),
+  ks('va_rift', 'voidassassin', 'def', 'Void Rift', '+6% dodge · +50% critical damage', { mods: { dodge: 0.06, critDmg: 0.5 } }),
+  ks('sp_court', 'spiritmonarch', 'def', 'Royal Court', '+60% companion damage · +15% max HP', { mods: { summonDmg: 0.6, hpPct: 0.15 } }),
+  ks('dv_dom', 'deathsovereign', 'def', 'Dominion', '+8% chance on kill to raise a skeleton · shatter +20%', { flagsAdd: { summonOnKill: 0.08, shatter: 0.2 } }),
+  ks('se_wrath', 'stormemperor', 'com', 'Wrath of the Heavens', 'Lightning chains to 2 more foes · +8% lightning strikes', { flagsAdd: { chainBonus: 2, strikeChance: 0.08 } }),
+  ks('ge_crea', 'godemperor', 'def', 'Creation', '+30% damage · +30% max HP · +6% damage reduction', { mods: { atkPct: 0.3, hpPct: 0.3, dr: 0.06 } }),
+  ks('dr_sky', 'dragonsovereign', 'off', 'Sky Tyrant', 'Burns deal +60% damage and spread to 3 foes · +20% damage', { flagsAdd: { burnMul: 0.6, burnSpread: 3 }, mods: { atkPct: 0.2 } }),
+  ks('co_horizon', 'cosmicoverlord', 'com', 'Event Horizon', '+25% area · +40% blast damage · ultimate +30% damage', { mods: { area: 0.25, explDmg: 0.4, ultDmg: 0.3 } }),
+  ks('es_night', 'eternalshadow', 'def', 'Endless Night', '+60% critical damage · +5% dodge · crits bleed', { mods: { critDmg: 0.6, dodge: 0.05 }, flagsSet: { critBleed: true } }),
+  ks('ss_heaven', 'starsovereign', 'off', 'Heavens Aligned', 'Every 2nd arrow pierces everything · +50% critical damage', { flagsMin: { pierceEvery: 2 }, mods: { critDmg: 0.5 } }),
 ];
 // Spoils: each class line's own utility cards
 const SPOILS = {

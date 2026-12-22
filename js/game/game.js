@@ -14,7 +14,7 @@ class Game {
     this.arenaId = opts.arena || 'grassland';
     this.W = WORLD_SIZE; this.H = WORLD_SIZE;
     this.time = 0; this.kills = 0; this.score = 0; this.coins = 0; this.bossKills = 0; this.maxCombo = 0;
-    this.killsBy = {}; this.weaponKills = {}; this.mats = { shard: 0, core: 0, scale: 0, essence: 0 };
+    this.killsBy = {}; this.weaponKills = {}; this.mats = { shard: 0, core: 0 };
     this.itemsFound = []; this.itemsPending = []; this.notifications = []; this.banners = [];
     this.enemies = []; this.corpses = []; this.projectiles = []; this.eprojectiles = []; this.pickups = []; this.allies = [];
     this.zones = []; this.telegraphs = []; this.timers = []; this.beams = []; this.slashes = []; this.arcs = [];

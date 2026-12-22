@@ -136,7 +136,7 @@ Object.assign(Game.prototype, {
       this.storyComplete = true;
       this.after(3, () => this.banner('THE CROWN IS WHOLE', STORY.king.defeat, '#ffd860', 5));
       this.after(3.4, () => { this.screenFlash('#fff4c0', 0.8); AudioSys.play('evolve'); });
-      if (first) this.after(3.6, () => { this.mats.essence += 10; this.coins += 25000; this.notify('THE TOWER IS CONQUERED! +25000 coins, +10 essence', '#ffd860', 'crown'); });
+      if (first) this.after(3.6, () => { this.mats.core += 30; this.coins += 25000; this.notify('THE TOWER IS CONQUERED! +25000 coins, +30 Guardian Cores', '#ffd860', 'crown'); });
       this.after(8.5, () => UI.showStory && UI.showStory(this, 'epilogue'));
     } else if (STORY.shards[id] && !st.shards[id]) {
       const S = STORY.shards[id];

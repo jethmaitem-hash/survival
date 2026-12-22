@@ -21,14 +21,14 @@ function defaultSave() {
     roster: {}, // inactive heroes' records by id
     activeChar: null,
     level: 1, xp: 0, coins: 0, sp: 1, spEarned: 1,
-    mats: { shard: 0, core: 0, scale: 0, essence: 0 },
+    mats: { shard: 0, core: 0 }, matsV: 0,
     currentClass: 'warrior',
     unlockedClasses: BASE_CLASSES.slice(),
     classes,
     mastery: {},
     unlockedWeapons: ARMORY_IDS.filter((k) => !WEAPONS[k].unlock),
     refine: {},
-    talents: {}, talentsV: 0,
+    talents: {}, talentsV: 0, armoryV: 0,
     equipment: { slots: Object.fromEntries(SLOTS.map((s) => [s, null])), inv: [] },
     stats: { totalKills: 0, totalBosses: 0, bestWave: 0, totalCoins: 0, runs: 0, playTime: 0, kills: {}, flags: {}, bestBossRush: 0, bestTime: 0, bestScore: 0 },
     achievements: {},
@@ -96,6 +96,20 @@ const Save = {
       for (const c in d.classes || {}) { const sk = d.classes[c].skills || {}; for (const k in sk) refund += (sk[k] || 0) * (CLASSES[c] && CLASSES[c].tier >= 4 ? 2 : 1); d.classes[c].skills = {}; }
       d.sp = (d.sp || 0) + refund; d.talents = {}; d.talentsV = 1;
       if (refund) this._talentRefund = refund;
+    }
+    // build 13: weapon refinement merged into the Armory level; refund what refining cost
+    if (!d.armoryV) {
+      for (const id in d.refine || {}) {
+        const to = RARITY_ORDER.indexOf(d.refine[id]);
+        for (let i = 1; i <= to; i++) { const c = REFINE_COST[RARITY_ORDER[i]] || {}; for (const k in c) { if (k === 'coins') d.coins += c[k]; else d.mats[k] = (d.mats[k] || 0) + c[k]; } }
+      }
+      d.refine = {}; d.armoryV = 1;
+    }
+    // build 13: two materials only. Dragon Scales (x2) and Mythic Essence (x3) become Guardian Cores.
+    if (!d.matsV) {
+      const m = d.mats || (d.mats = {});
+      m.core = (m.core || 0) + 2 * (m.scale || 0) + 3 * (m.essence || 0); delete m.scale; delete m.essence;
+      m.shard = m.shard || 0; d.matsV = 1;
     }
     d.unlockedClasses = d.unlockedClasses.filter((c) => CLASSES[c]);
     // a hero always owns its starting class (legacy heroes from older saves keep every basic class)

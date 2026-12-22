@@ -187,5 +187,6 @@ const Prog = {
     return s;
   },
 };
-const MAT_NAMES = { shard: 'Soul Shard', core: 'Boss Core', scale: 'Dragon Scale', essence: 'Mythic Essence' };
-const MAT_ICONS = { shard: 'shard', core: 'core', scale: 'scale', essence: 'essence' };
+// two materials (build 13): shards come from elites and are spent on gear; cores come from guardians and are spent on classes
+const MAT_NAMES = { shard: 'Soul Shard', core: 'Guardian Core' };
+const MAT_ICONS = { shard: 'shard', core: 'core' };

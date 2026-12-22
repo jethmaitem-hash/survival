@@ -234,7 +234,7 @@ Object.assign(Game.prototype, {
   },
   canEvolveWeapon(w) {
     const D = WEAPONS[w.id];
-    return !!(D.evo && w.level >= MAX_WEAPON_LEVEL && this.hasUpgradeKey(D.evo.need) && Prog.masteryLevel(D.id) >= 3);
+    return !!(D.evo && w.level >= MAX_WEAPON_LEVEL && this.hasUpgradeKey(D.evo.need)); // all in-run: max level + its key card
   },
   evolveWeapon(w) {
     const into = WEAPONS[w.id].evo.into;

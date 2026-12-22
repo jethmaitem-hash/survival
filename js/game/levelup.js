@@ -93,11 +93,11 @@ Object.assign(Game.prototype, {
     for (const w of p.armory) if (!w.evolved && this.canEvolveWeapon(w)) { out.push({ type: 'wevo', w }); used.add('evo' + w.id); }
     const pool = [];
     // new armory weapons of your class line (max 4)
-    if (p.armory.length < 4 && kind !== 'legend') {
+    if (p.armory.length < MAX_RUN_WEAPONS && kind !== 'legend') {
       for (const id of weaponsForArch(p.cls.arch)) {
         if (!Save.data.unlockedWeapons.includes(id)) continue;
         if (p.armory.some((w) => w.id === id || WEAPONS[w.id].base === id)) continue;
-        const ref = Save.data.refine[id] || 'common';
+        const ref = armoryStartRarity(Prog.masteryLevel(id));
         let r = this.rollUpRarity(minR);
         if (RARITY_ORDER.indexOf(r) < RARITY_ORDER.indexOf(ref)) r = ref;
         pool.push({ w: p.armory.length === 0 && this.player.level <= 3 ? 30 : 9, c: { type: 'weapon', id, rarity: r } });
@@ -114,10 +114,10 @@ Object.assign(Game.prototype, {
         if (c.lb && have - c.max < LB_MAX) pool.push({ w: c.spoils ? 1 : 3, c: { type: 'card', id: c.id, rarity: this.rollUpRarity(minR), lb: true } });
         continue;
       }
-      let w = c.tier === 1 ? (c.spoils ? 2.5 : 6) : c.tier === 2 ? 11 : c.tier === 3 ? 16 : 10;
+      let w = c.tier === 1 ? (c.spoils ? 2.5 : 6) : c.tier === 2 ? 11 : c.tier === 3 ? 16 : c.keystone ? 14 : 10;
       if (c.key && recipes.has(c.key)) w *= 2.3;
       if (p.specialty && p.specialty.path === c.path) w *= 1.5; // the specialty's school comes up more often
-      const rarity = c.tier === 1 ? this.rollUpRarity(minR) : c.tier === 3 ? 'legendary' : 'epic';
+      const rarity = c.tier === 1 ? this.rollUpRarity(minR) : c.tier === 3 || c.keystone ? 'legendary' : 'epic';
       pool.push({ w, c: { type: 'card', id: c.id, rarity } });
     }
     while (out.length < 3 && pool.length) {
@@ -135,7 +135,7 @@ Object.assign(Game.prototype, {
     switch (c.type) {
       case 'card': {
         const C = CARD_BY_ID[c.id], have = p.upgrades[c.id] || 0, P = pathOf(C.arch, C.path);
-        const tierLbl = C.tier === 'spec' ? `${CLASSES[C.branch].name} Specialization` : C.spoils ? 'Spoils' : `${P.name} · Tier ${ROMAN[C.tier]}`;
+        const tierLbl = C.keystone ? `${CLASSES[C.branch].name} Keystone` : C.tier === 'spec' ? `${CLASSES[C.branch].name} Signature` : C.spoils ? 'Spoils' : `${P.name} · Tier ${ROMAN[C.tier]}`;
         const mult = c.lb ? limitBreakMult(have - C.max) : 1;
         return { title: (c.lb ? 'Limit Break: ' : '') + C.name, desc: cardText(C, c.rarity, mult) + (c.lb ? ` (Limit Break ${have - C.max + 1}/${LB_MAX})` : ''), icon: C.icon, color: C.tier === 1 ? RARITY[c.rarity].color : P.color, rarity: c.rarity, tag: tierLbl, lvl: c.lb ? `${have} → ${have + 1}` : `${have} → ${have + 1} / ${C.max}`, pathColor: P.color, keystone: C.tier === 3 };
       }

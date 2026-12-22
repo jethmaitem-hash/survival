@@ -239,7 +239,7 @@ Object.assign(Game.prototype, {
       case 'item': this.addItem(k.val); AudioSys.play('pickup'); break;
       case 'ultorb': p.ult = Math.min(100, p.ult + 25); p.abilityCd = 0; this.notify('Ability Crystal: ability ready, +25% ultimate', '#c080ff', 'pickup:ultorb'); AudioSys.play('pickup'); this.fx.ring(p.x, p.y - 15, 70, '#c080ff', 0.4, 4); break;
       case 'shard': this.mats.shard += k.val || 1; this.notify(`+${k.val || 1} Soul Shard`, '#c080ff', 'shard'); AudioSys.play('pickup'); break;
-      case 'core': this.mats.core += k.val || 1; this.notify(`+${k.val || 1} Boss Core`, '#ff6040', 'core'); AudioSys.play('pickup'); break;
+      case 'core': this.mats.core += k.val || 1; this.notify(`+${k.val || 1} Guardian Core${(k.val || 1) > 1 ? 's' : ''}`, '#ff6040', 'core'); AudioSys.play('pickup'); break;
     }
   },
   itemPower(it) { return it ? ITEM_RARITY_ORDER.indexOf(it.rarity) * 12 + it.ilvl + it.up * 3 + (it.unique ? 10 : 0) : -1; },

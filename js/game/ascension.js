@@ -22,16 +22,18 @@ Object.assign(Game.prototype, {
   // HUD hint: when the next branch choice comes, and between which classes
   ascendHint() {
     const p = this.player, C = p.cls, lvl = ASCEND_LEVELS[C.tier];
-    if (!lvl || !C.children.length || this.ascOffered[C.tier] || this.ascTrial) return null;
-    return `✦ Next class at LV ${lvl}: ${C.children.map((c) => CLASSES[c].name).join(' / ')}`;
+    const kids = C.children.filter((c) => CLASSES[c].arch === C.arch);
+    if (!lvl || !kids.length || this.ascOffered[C.tier] || this.ascTrial) return null;
+    return `✦ Next class at LV ${lvl}: ${kids.map((c) => CLASSES[c].name).join(' / ')}`;
   },
   canAscend() {
     const p = this.player, C = p.cls, lvl = ASCEND_LEVELS[C.tier];
-    return !!lvl && p.level >= lvl && C.children.length > 0 && !this.ascOffered[C.tier] && !this.ascTrial && !p.dead && !this.over;
+    return !!lvl && p.level >= lvl && C.children.some((c) => CLASSES[c].arch === C.arch) && !this.ascOffered[C.tier] && !this.ascTrial && !p.dead && !this.over;
   },
   ascendOptions() {
     const d = Save.data, C = this.player.cls;
-    return C.children.map((id) => ({ id, unlocked: d.unlockedClasses.includes(id), need: this.ascTrialNeed(id) }));
+    // in-run ascension stays inside the class line; children of another line are unlocked from the menu
+    return C.children.filter((id) => CLASSES[id].arch === C.arch).map((id) => ({ id, unlocked: d.unlockedClasses.includes(id), need: this.ascTrialNeed(id) }));
   },
   ascTrialNeed(id) { return 3 + CLASSES[id].tier; },
   declineAscension() {

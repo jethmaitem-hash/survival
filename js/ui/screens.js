@@ -218,13 +218,6 @@ const UI = {
       if (d.coins < W.unlock) return AudioSys.play('deny');
       d.coins -= W.unlock; d.unlockedWeapons.push(id); Save.save(); AudioSys.play('buy'); this.toast(`${W.name} unlocked!`); this.showArmory();
     },
-    refine(id) {
-      const d = Save.data, cur = d.refine[id] || 'common', next = RARITY_ORDER[RARITY_ORDER.indexOf(cur) + 1], cost = REFINE_COST[next];
-      if (!cost) return;
-      for (const k in cost) if ((k === 'coins' ? d.coins : d.mats[k] || 0) < cost[k]) return AudioSys.play('deny');
-      for (const k in cost) { if (k === 'coins') d.coins -= cost[k]; else d.mats[k] -= cost[k]; }
-      d.refine[id] = next; Save.save(); AudioSys.play('buy'); this.toast(`${WEAPONS[id].name} now starts ${RARITY[next].name}`, RARITY[next].color); this.showArmory();
-    },
     // equipment
     eqFilter(f) { this.eqFilter = f; this.showEquipment(); },
     item(id) { this.showItem(id); },
@@ -349,7 +342,7 @@ const UI = {
           ${atkOpts.length > 1 ? `<div class="seg">${atkOpts.map((a, i) => `<button class="${pa === i ? 'sel' : ''}" data-act="atkOpt" data-arg="${i}">${esc(a.name)}</button>`).join('')}</div>` : `<p><b>Attack:</b> ${esc(C.attack.name)}</p>`}
           <div class="mini-stats"><span>❤ ${Math.round(stats.maxHp)}</span><span>⚔ ${stats.atk.toFixed(0)}</span><span>✦ ${Math.round(stats.crit * 100)}%</span><span>🛡 ${Math.round(stats.armor)}</span></div>
           <p class="abil"><b>E</b> ${esc(ABILITIES[C.active].name)} · <b>Q</b> ${esc(ABILITIES[C.ult].name)}</p>
-          ${C.children.length && ASCEND_LEVELS[C.tier] ? `<p class="asc-note">✦ Ascension at run level ${ASCEND_LEVELS[C.tier]}: ${C.children.map((c) => `<span style="color:${TIER_COLORS[CLASSES[c].tier]}">${esc(CLASSES[c].name)}${d.unlockedClasses.includes(c) ? '' : ' 🔒'}</span>`).join(' / ')}</p>` : ''}</div>
+          ${C.children.length && ASCEND_LEVELS[C.tier] ? `<p class="asc-note">✦ Ascension at run level ${ASCEND_LEVELS[C.tier]}: ${C.children.filter((c) => CLASSES[c].arch === C.arch).map((c) => `<span style="color:${TIER_COLORS[CLASSES[c].tier]}">${esc(CLASSES[c].name)}${d.unlockedClasses.includes(c) ? '' : ' 🔒'}</span>`).join(' / ')}</p>` : ''}</div>
         </div></section>
       <button class="big play sticky" data-act="start">▶ ENTER THE HOLLOW TOWER</button>`);
   },
@@ -380,7 +373,7 @@ const UI = {
         <div><span>Coins earned</span><b>${fmt(d.stats.totalCoins)}</b></div><div><span>Classes unlocked</span><b>${d.unlockedClasses.length}/${Object.keys(CLASSES).length}</b></div><div><span>${esc(C.name)} best wave</span><b>${rec.bestWave}</b></div>
       </div></section>
       <section><h3>Materials</h3><div class="stat-grid">${Object.keys(MAT_NAMES).map((m) => `<div>${this.icon(MAT_ICONS[m], null, 'ico sm')}<span>${MAT_NAMES[m]}</span><b>${fmt(d.mats[m] || 0)}</b></div>`).join('')}</div>
-      <p class="hint">Soul Shards drop from elites & champions. Boss Cores from bosses. Dragon Scales from the Ancient Dragon and evolved bosses. Mythic Essence from evolved bosses past wave 40.</p></section>
+      <p class="hint">Two materials: <b>Soul Shards</b> drop from elites and champions and are spent on gear. <b>Guardian Cores</b> drop from tower guardians (more from evolved guardians and the dragon) and are spent on class evolution.</p></section>
       <button class="wide" data-act="help">How to play</button>`);
   },
   // ===================================================================
@@ -568,15 +561,14 @@ const UI = {
     const card = (id) => {
       const W = WEAPONS[id], un = d.unlockedWeapons.includes(id), ml = Prog.masteryLevel(id), xp = d.mastery[id] || 0;
       const next = ml < MAX_MASTERY ? MASTERY_XP[ml + 1] : 0, prev = MASTERY_XP[ml] || 0;
-      const ref = d.refine[id] || 'common', nr = RARITY_ORDER[RARITY_ORDER.indexOf(ref) + 1], rc = REFINE_COST[nr];
+      const ref = armoryStartRarity(ml), nextR = [3, 6, 9].find((x) => x > ml);
       const evo = WEAPONS[W.evo.into];
       return `<div class="wcard ${un ? '' : 'locked'}" style="--rc:${RARITY[ref].color}">
         <div class="wtop">${this.icon('w:' + id, RARITY[ref].color, 'ico lg')}<div><h4>${esc(W.name)}</h4><small>${esc(W.desc)}</small></div></div>
-        ${un ? `<div class="xpbar"><i style="width:${next ? (xp - prev) / (next - prev) * 100 : 100}%"></i><span>Mastery ${ml}/${MAX_MASTERY}${next ? ` · ${fmt(xp)}/${fmt(next)}` : ''}</span></div>
-          <p class="wfx">Mastery: +5% dmg per level${ml >= 6 ? ' · -15% cooldown' : ' · Lv6: -15% cooldown'}</p>
-          <p class="wfx">Starts as <b style="color:${RARITY[ref].color}">${RARITY[ref].name}</b></p>
-          <p class="wfx evo">Evolution → <b>${esc(evo.name)}</b>: Lv ${MAX_WEAPON_LEVEL} + "${esc((cardForKey(W.arch, W.evo.need) || { name: W.evo.need }).name)}" upgrade + Mastery 3 ${ml >= 3 ? '✔' : '✖'}</p>
-          ${rc ? `<button class="${Object.entries(rc).every(([k, v]) => (k === 'coins' ? d.coins : d.mats[k] || 0) >= v) ? 'gold' : 'disabled'}" data-act="refine" data-arg="${id}">Refine to ${RARITY[nr].name}: ${Object.entries(rc).map(([k, v]) => k === 'coins' ? fmt(v) + ' coins' : v + ' ' + MAT_NAMES[k]).join(', ')}</button>` : '<p class="ok-note">Fully refined</p>'}`
+        ${un ? `<div class="xpbar"><i style="width:${next ? (xp - prev) / (next - prev) * 100 : 100}%"></i><span>Armory Lv ${ml}/${MAX_MASTERY}${next ? ` · ${fmt(xp)}/${fmt(next)} kill XP` : ''}</span></div>
+          <p class="wfx">+5% damage per level${ml >= 6 ? ' · -15% cooldown' : ' · Lv6: -15% cooldown'}</p>
+          <p class="wfx">Joins runs as <b style="color:${RARITY[ref].color}">${RARITY[ref].name}</b>${nextR ? ` · ${RARITY[armoryStartRarity(nextR)].name} at Lv ${nextR}` : ''}</p>
+          <p class="wfx evo">Evolution in a run → <b>${esc(evo.name)}</b>: weapon Lv ${MAX_WEAPON_LEVEL} + the "${esc((cardForKey(W.arch, W.evo.need) || { name: W.evo.need }).name)}" upgrade</p>`
         : `<button class="${d.coins >= W.unlock ? 'gold' : 'disabled'}" data-act="unlockWeapon" data-arg="${id}">Unlock — ${fmt(W.unlock)} coins</button>`}
       </div>`;
     };
@@ -585,8 +577,8 @@ const UI = {
     const guns = order.map((a) => `<section><h3>${ARCH_NAMES[a]} weapons${a === myArch ? ' <small>(your class)</small>' : ''}</h3><div class="wgrid">${weaponsForArch(a).map(card).join('')}</div></section>`).join('');
     // class weapon masteries
     const keys = Array.from(new Set(d.unlockedClasses.map((c) => CLASSES[c].attack.mastery)));
-    const cm = keys.map((k) => { const ml = Prog.masteryLevel(k); return `<div><span>${esc(k)}</span><b>Mastery ${ml}</b></div>`; }).join('');
-    this.screen('armory', 'Armory', `<p class="hint">Each class line has its own weapons. Unlocked weapons of <b>your class's line</b> can appear as level-up choices and auto-fire alongside your class attack (up to 4 at once). Kills grant mastery.</p>
+    const cm = keys.map((k) => { const ml = Prog.masteryLevel(k); return `<div><span>${esc(k)}</span><b>Lv ${ml}</b></div>`; }).join('');
+    this.screen('armory', 'Armory', `<p class="hint">Each class line has its own weapons. Unlocked weapons of <b>your class's line</b> can appear as level-up choices and auto-fire alongside your class attack (up to ${MAX_RUN_WEAPONS} per run). Kills raise each weapon's <b>Armory level</b>: more damage and a better starting rarity.</p>
       ${guns}
       <section><h3>Class Weapon Mastery</h3><div class="stat-grid">${cm}</div><p class="hint">Class attacks gain +5% damage per mastery level.</p></section>`);
   },
@@ -725,8 +717,18 @@ const UI = {
       return `<div class="tcol" style="--pc:${P.color}"><h4>${EL ? EL.icon + ' ' : ''}${esc(P.name)}${p.attuned && p.attuned === el ? ' <small>ATTUNED</small>' : ''}${p.specialty && p.specialty.path === pid ? ' <small>★ specialty</small>' : ''}</h4>${tiers}${specs ? `<h5>Specialization</h5>${specs}` : ''}</div>`;
     }).join('');
     this.root.innerHTML = `<div class="overlay levelup tree"><h2>UPGRADE TREE</h2><p>${esc(p.cls.name)} · build upward: Tier I → Tier II → Keystone. <b class="offer-k">Gold</b> = offered now.</p>
-      <div class="utree">${cols}</div><div class="row"><button class="big gold" data-act="lvTree">◀ Back to choices</button></div></div>`;
+      <div class="utree">${cols}</div>${this.weaponTreeHtml(g)}<div class="row"><button class="big gold" data-act="lvTree">◀ Back to choices</button></div></div>`;
     this.root.classList.add('on');
+  },
+  // run weapons: slots used, level, and what each evolution still needs
+  weaponTreeHtml(g) {
+    const p = g.player;
+    const rows = p.armory.map((w) => {
+      const D = WEAPONS[w.id], E = D.evo && WEAPONS[D.evo.into], key = D.evo && (cardForKey(D.arch, D.evo.need) || { name: D.evo.need });
+      const lvOk = w.level >= MAX_WEAPON_LEVEL, keyOk = D.evo && g.hasUpgradeKey(D.evo.need);
+      return `<div class="wrow" style="--rc:${RARITY[w.rarity].color}"><b>${esc(D.name)}</b> <small>Lv ${w.level}/${MAX_WEAPON_LEVEL}</small>${E ? ` → <span class="evo-t">${esc(E.name)}</span> <small>${lvOk ? '✔' : '✖'} Lv ${MAX_WEAPON_LEVEL} · ${keyOk ? '✔' : '✖'} ${esc(key.name)}</small>` : D.evolved ? ' <small>evolved</small>' : ''}</div>`;
+    }).join('');
+    return `<section class="wtree"><h4>Weapons <small>${p.armory.length}/${MAX_RUN_WEAPONS} slots</small></h4>${rows || '<p class="hint">No extra weapons yet: they appear as level-up choices.</p>'}</section>`;
   },
   pickChoice(i) {
     const g = App.game, c = this.lvChoices[i]; if (!g || !c) return;
