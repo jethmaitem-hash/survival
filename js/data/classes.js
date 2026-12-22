@@ -404,7 +404,7 @@ const CLASSES = {
   dragonsovereign: {
     name: 'Dragon Sovereign', tier: 5, arch: 'warrior', parents: ['dragonknight', 'sanguinelord'],
     desc: 'Ruler of all dragonkind. Sovereign flame and a sky full of dragons.',
-    stats: { hp: 340, atk: 32, armor: 45, burnCh: 0.35, resist: 0.35 },
+    stats: { hp: 340, atk: 32, armor: 45, burnCh: 0.35, resist: 0.35, regen: 6, dr: 0.08, lifesteal: 0.04 }, // build 23: some sustain (it had none)
     attack: melee(3.78, 0.58, 158, 2.0, '#ff7020', { mastery: 'spear', name: 'Sovereign Lance', el: 'fire', knock: 70, wave: true }),
     passive: { name: 'Dragon Heart', desc: 'Swings unleash fire waves; immune to burning ground.', flags: { burnImmune: true } },
     active: 'sovereign_flame', ult: 'dragon_ascendant',
@@ -435,7 +435,7 @@ const CLASSES = {
   starsovereign: {
     name: 'Star Sovereign', tier: 5, arch: 'archer', parents: ['demonslayer', 'tempestranger'],
     desc: 'The sky itself draws the bow. Falling stars and a hunt across the heavens.',
-    stats: { atk: 30, crit: 0.25, critDmg: 1.5, range: 0.4, speedPct: 0.15, hp: 220, dodge: 0.1, lifesteal: 0.03 },
+    stats: { atk: 30, crit: 0.25, critDmg: 1.5, range: 0.4, speedPct: 0.15, hp: 220, dodge: 0.14, lifesteal: 0.03, dr: 0.08 },
     attack: proj(2.2, 0.3, 'bolt', '#c8dcff', 1300, { mastery: 'longbow', name: 'Starfall Bow', pierce: 3, r: 7, el: 'holy', count: 3, spread: 0.1, homing: 1 }),
     passive: { name: 'Starsight', desc: 'Every 3rd arrow pierces everything for double damage. +40% damage to elites and bosses.', flags: { pierceEvery: 3, eliteBonus: 0.4 } },
     active: 'starfall_volley', ult: 'heavens_hunt',
@@ -527,7 +527,7 @@ const CLASSES = {
   verdantsovereign: {
     name: 'Verdant Sovereign', tier: 5, arch: 'archer', parents: ['spiritmonarch', 'primalalpha'],
     desc: 'The living forest crowned. Spirit beasts, ancient guardians and a healing bloom.',
-    stats: { hp: 320, atk: 26, summonDmg: 1.4, regen: 8, armor: 25, dr: 0.08 },
+    stats: { hp: 320, atk: 26, summonDmg: 1.4, regen: 8, armor: 25, dr: 0.14 },
     attack: proj(2.0, 0.38, 'feather', '#a0ffa0', 960, { mastery: 'bow', name: 'Worldroot Bow', count: 3, spread: 0.14, homing: 3, r: 7, el: 'spirit', pierce: 2 }),
     passive: { name: 'Worldsong', desc: 'A spirit wolf and two ancient guardians walk with you; summons deal +140% damage.', flags: { companion: 'spiritwolf', companionN: 1, companion2: 'guardian', companion2N: 2 } },
     active: 'wild_court', ult: 'worldtree_bloom',
@@ -555,6 +555,55 @@ const CLASSES = {
     look: look('assassin', { hair: '#f0e0ff', hairStyle: 'long', torso: '#2a1040', torsoStyle: 'shadow', trim: '#ffe0ff', helmet: 'circlet', helmColor: '#ffe0ff', crownGem: '#c080ff', cape: '#1a0a2a', capeTrim: '#ffe0ff', capeLen: 30, sleeve: '#2a1040', gloves: '#1a0a2a', sash: '#ff80c0', eyeGlow: '#ffffff', wings: { style: 'energy', color: '#e0a0ff' } }),
   },
 };
+
+// BALANCE (build 23): attack and HP multipliers per class, tuned with tests/balance_classes.js so every class of a
+// tier moves toward the tier's median in a simulated fight (offense against hordes and a single target, toughness in
+// a growing crowd). Kept within 0.8–1.25 so classes keep their roles (tanks stay tanky, glass cannons hit hard). 1 = unchanged.
+const CLASS_BAL = {
+  archmage: { atk: 0.92, hp: 1.04 },
+  bladedancer: { atk: 0.8, hp: 0.96 },
+  bladesaint: { atk: 0.81, hp: 0.98 },
+  bloodreaver: { atk: 0.94, hp: 0.8 },
+  celestialarchmage: { atk: 1.02, hp: 1.08 },
+  cosmicoverlord: { atk: 1.16, hp: 1.05 },
+  deathsovereign: { atk: 1.25, hp: 0.88 },
+  deathsummoner: { atk: 1.05, hp: 1.09 },
+  demonslayer: { atk: 1.08, hp: 1.25 },
+  divinechampion: { atk: 1.12, hp: 0.8 },
+  dragonknight: { atk: 1.06, hp: 1.01 },
+  dragonsovereign: { atk: 1.25, hp: 1.25 },
+  eternalshadow: { atk: 0.84, hp: 1.0 },
+  godemperor: { atk: 1.25, hp: 0.8 },
+  gravelord: { atk: 0.88, hp: 1.09 },
+  guardian: { atk: 1.25, hp: 0.8 },
+  ironcolossus: { atk: 1.25, hp: 0.8 },
+  lich: { atk: 1.25, hp: 1.0 },
+  myriadblade: { atk: 0.8, hp: 0.8 },
+  nightreaper: { atk: 0.84, hp: 1.0 },
+  nightstalker: { atk: 0.8, hp: 1.0 },
+  paladin: { atk: 1.0, hp: 0.8 },
+  phantom: { atk: 0.88, hp: 0.92 },
+  primalalpha: { atk: 1.0, hp: 0.99 },
+  sanguinelord: { atk: 1.0, hp: 0.8 },
+  shadowmaster: { atk: 0.98, hp: 1.11 },
+  shadowshogun: { atk: 0.93, hp: 0.94 },
+  sniper: { atk: 1.02, hp: 1.17 },
+  spiritkeeper: { atk: 1.25, hp: 1.03 },
+  spiritmonarch: { atk: 1.06, hp: 1.09 },
+  starsovereign: { atk: 1.0, hp: 1.25 },
+  stormcaller: { atk: 1.23, hp: 1.21 },
+  stormemperor: { atk: 0.85, hp: 1.2 },
+  tempestranger: { atk: 1.03, hp: 1.1 },
+  undyingking: { atk: 0.94, hp: 0.9 },
+  verdantsovereign: { atk: 1.02, hp: 1.25 },
+  voidassassin: { atk: 0.91, hp: 1.01 },
+  warlord: { atk: 0.92, hp: 0.8 },
+  wildlord: { atk: 1.18, hp: 1.05 },
+  windarcher: { atk: 1.09, hp: 1.0 },
+};
+for (const id in CLASS_BAL) CLASSES[id].bal = CLASS_BAL[id];
+
+const LIFESTEAL_CAP_PS = 0.06; // life steal heals at most this share of max HP per second
 
 // derive children
 for (const id in CLASSES) { CLASSES[id].id = id; CLASSES[id].children = []; }

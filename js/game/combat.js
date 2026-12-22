@@ -71,7 +71,12 @@ Object.assign(Game.prototype, {
       if (p.flags.holyHeal && chance(p.flags.holyHeal)) this.healPlayer(s.maxHp * 0.02);
       if (p.flags.strikeChance && o.fromAttack && chance(p.flags.strikeChance)) this.lightningStrike(e.x, e.y, s.atk * 2.5, 60);
       if (o.fromAttack && p.flags.flow) { p.flow = Math.min(0.3, p.flow + 0.02); p.flowT = 3; p.statsDirty = true; }
-      if (s.lifesteal > 0) this.healPlayer(Math.min(d * s.lifesteal, s.maxHp * 0.04), true);
+      // life steal: at most 4% max HP per hit and 6% per second (build 23), so sweeping a dense crowd can't out-heal everything
+      if (s.lifesteal > 0) {
+        if (this.time - (p.lsWin || -9) >= 1) { p.lsWin = this.time; p.lsUsed = 0; }
+        const h = Math.min(d * s.lifesteal, s.maxHp * 0.04, s.maxHp * LIFESTEAL_CAP_PS - p.lsUsed);
+        if (h > 0) { p.lsUsed += h; this.healPlayer(h, true); }
+      }
       if (o.drain) this.healPlayer(d * o.drain, true);
       p.ult = Math.min(100, p.ult + 0.05 * s.ultCharge);
       if (crit && o.critExplode) this.explode(e.x, e.y, o.critExplode, d * 0.5, '#a0f0ff', { raw: true, noCrit: true });

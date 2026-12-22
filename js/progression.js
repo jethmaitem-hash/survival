@@ -148,10 +148,11 @@ const Prog = {
     // Hero level (+1% ATK, +1.5% HP per level) and class rank (+1.5% HP and ATK per rank) are progress markers, not the engine.
     const rk = 1 + RANK_BONUS * (((d.classes[classId] || {}).rank || 1) - 1);
     const m = (k) => mods[k] || 0;
-    const maxHp = Math.max(30, (100 + m('hp')) * (1 + m('hpPct')) * tm * (1 + LEVEL_HP_BONUS * (L - 1)) * rk);
+    const B = C.bal || {}; // per-class balance multipliers (CLASS_BAL)
+    const maxHp = Math.max(30, (100 + m('hp')) * (1 + m('hpPct')) * tm * (1 + LEVEL_HP_BONUS * (L - 1)) * rk * (B.hp || 1));
     const s = {
       maxHp,
-      atk: (10 + m('atk')) * tm * (1 + LEVEL_ATK_BONUS * (L - 1)) * rk,
+      atk: (10 + m('atk')) * tm * (1 + LEVEL_ATK_BONUS * (L - 1)) * rk * (B.atk || 1),
       dmgMult: 1 + m('atkPct'),
       atkSpd: Math.max(0.3, 1 + m('atkSpd')),
       speed: 205 * Math.max(0.4, 1 + m('speedPct')),
