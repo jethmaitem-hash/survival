@@ -5,13 +5,19 @@
 // =====================================================================
 const SAVE_KEY = 'laststand_save';
 const SAVE_BACKUP_KEY = 'laststand_save_backup';
-const SAVE_VERSION = 4;
+const SAVE_VERSION = 5;
+// Keys shared by every hero on this device; everything else belongs to the active hero.
+const ACCOUNT_KEYS = ['version', 'settings', 'roster', 'activeChar'];
+const MAX_HEROES = 6;
 
 function defaultSave() {
   const classes = {};
   for (const id of BASE_CLASSES) classes[id] = defaultClassRecord();
   return {
     version: SAVE_VERSION,
+    hero: null, // { id, name, base, created } of the active hero; null until one is created
+    roster: {}, // inactive heroes' records by id
+    activeChar: null,
     level: 1, xp: 0, coins: 0, sp: 1, spEarned: 1,
     mats: { shard: 0, core: 0, scale: 0, essence: 0 },
     currentClass: 'warrior',
@@ -45,6 +51,14 @@ const MIGRATIONS = {
     for (const k of ARMORY_IDS) if (!WEAPONS[k].unlock && !d.unlockedWeapons.includes(k)) d.unlockedWeapons.push(k);
     d.version = 4; return d;
   },
+  // v4 -> v5: heroes. The existing progress becomes the first hero (keeps everything it unlocked).
+  4: (d) => {
+    const base = (() => { let c = d.currentClass || 'warrior', g = 0; while (CLASSES[c] && CLASSES[c].parents && CLASSES[c].parents.length && g++ < 9) c = (d.classes && d.classes[c] && d.classes[c].from) || CLASSES[c].parents[0]; return BASE_CLASSES.includes(c) ? c : 'warrior'; })();
+    const id = 'h' + Date.now().toString(36);
+    d.hero = { id, name: 'Warden', base, created: Date.now(), legacy: true };
+    d.activeChar = id; d.roster = {};
+    d.version = 5; return d;
+  },
 };
 
 const Save = {
@@ -63,6 +77,7 @@ const Save = {
       let v = parsed.version || 1;
       while (v < SAVE_VERSION && MIGRATIONS[v]) { parsed = MIGRATIONS[v](parsed); v = parsed.version; }
       this.data = deepMerge(defaultSave(), parsed);
+      if (parsed.hero && !parsed.hero.legacy && parsed.classes) this.data.classes = parsed.classes;
       this.validate();
     } else this.data = defaultSave();
     return this.data;
@@ -70,7 +85,11 @@ const Save = {
   validate() {
     const d = this.data;
     d.unlockedClasses = d.unlockedClasses.filter((c) => CLASSES[c]);
-    for (const b of BASE_CLASSES) if (!d.unlockedClasses.includes(b)) d.unlockedClasses.push(b);
+    // a hero always owns its starting class (legacy heroes from older saves keep every basic class)
+    const starts = d.hero ? (d.hero.legacy ? BASE_CLASSES : [d.hero.base]) : BASE_CLASSES;
+    for (const b of starts) if (!d.unlockedClasses.includes(b)) d.unlockedClasses.push(b);
+    if (d.hero && !d.unlockedClasses.includes(d.currentClass)) d.currentClass = d.hero.base;
+    d.roster = d.roster && typeof d.roster === 'object' ? d.roster : {};
     for (const c of d.unlockedClasses) d.classes[c] = deepMerge(defaultClassRecord(), d.classes[c] || {});
     if (!CLASSES[d.currentClass] || !d.unlockedClasses.includes(d.currentClass)) d.currentClass = 'warrior';
     d.unlockedWeapons = d.unlockedWeapons.filter((w) => WEAPONS[w]);
@@ -90,6 +109,52 @@ const Save = {
     } catch (e) { console.warn('Save failed', e); return false; }
   },
   reset() { this.data = defaultSave(); this.save(); },
+  // ---------------- heroes ----------------
+  // the active hero's record lives at the top level (so the whole game reads it directly);
+  // inactive heroes are kept whole in roster[id]
+  heroRecord() { const r = {}; for (const k in this.data) if (!ACCOUNT_KEYS.includes(k)) r[k] = this.data[k]; return JSON.parse(JSON.stringify(r)); },
+  heroes() {
+    const d = this.data, list = [];
+    if (d.hero) list.push({ ...d.hero, rec: d, active: true });
+    for (const id in d.roster) list.push({ ...d.roster[id].hero, rec: d.roster[id], active: false });
+    return list.sort((a, b) => a.created - b.created);
+  },
+  stashActive() { const d = this.data; if (d.hero) { try { d.cpCache = Prog.power(d.currentClass); } catch (e) { /* stats unavailable */ } d.roster[d.hero.id] = this.heroRecord(); } },
+  loadHero(rec) {
+    const d = this.data, keep = { version: d.version, settings: d.settings, roster: d.roster };
+    const fresh = deepMerge(defaultSave(), rec);
+    if (rec.classes) fresh.classes = JSON.parse(JSON.stringify(rec.classes)); // only the classes this hero owns
+    for (const k of Object.keys(d)) delete d[k];
+    Object.assign(d, fresh, keep);
+    d.activeChar = d.hero && d.hero.id;
+    if (d.hero) delete d.roster[d.hero.id];
+    this.validate();
+  },
+  switchHero(id) {
+    if (this.data.hero && this.data.hero.id === id) return true;
+    const rec = this.data.roster[id]; if (!rec) return false;
+    this.stashActive(); this.loadHero(rec); this.save(); return true;
+  },
+  createHero(name, base) {
+    if (!BASE_CLASSES.includes(base) || this.heroes().length >= MAX_HEROES) return false;
+    const rec = defaultSave();
+    for (const k of ACCOUNT_KEYS) delete rec[k];
+    rec.hero = { id: 'h' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), name: String(name || '').trim().slice(0, 14) || CLASSES[base].name, base, created: Date.now() };
+    rec.currentClass = base; rec.unlockedClasses = [base];
+    rec.classes = { [base]: defaultClassRecord() };
+    this.stashActive(); this.loadHero(rec); this.save(); return true;
+  },
+  deleteHero(id) {
+    const d = this.data;
+    if (d.roster[id]) { delete d.roster[id]; this.save(); return true; }
+    if (d.hero && d.hero.id === id) {
+      const next = Object.keys(d.roster)[0];
+      if (next) { const rec = d.roster[next]; this.loadHero(rec); }
+      else { const keep = { settings: d.settings }; this.data = defaultSave(); this.data.settings = keep.settings; }
+      this.save(); return true;
+    }
+    return false;
+  },
   export() { return btoa(unescape(encodeURIComponent(JSON.stringify(this.data)))); },
   import(str) {
     try { const d = JSON.parse(decodeURIComponent(escape(atob(str.trim())))); if (!d || typeof d !== 'object') return false; this.data = deepMerge(defaultSave(), d); this.validate(); this.save(); return true; } catch (e) { return false; }

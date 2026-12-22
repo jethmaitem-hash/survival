@@ -122,13 +122,22 @@ const Prog = {
     }
     return { mods, flags };
   },
+  // Combat Power: one number for how strong a hero is (offense x defense)
+  power(classId, mods) {
+    const s = this.finalStats(classId, mods || this.permanentMods(classId).mods);
+    const off = s.atk * s.dmgMult * s.atkSpd * (1 + s.crit * (s.critDmg - 1));
+    const def = s.maxHp * (1 + s.armor / 100) / Math.max(0.2, 1 - s.dr) + s.maxShield;
+    return Math.round(Math.sqrt(off * def) * 10);
+  },
   finalStats(classId, mods) {
     const d = Save.data, C = CLASSES[classId], tm = TIER_MULT[C.tier], L = d.level;
+    // class rank: +3% HP and attack per rank for the class you play
+    const rk = 1 + 0.03 * (((d.classes[classId] || {}).rank || 1) - 1);
     const m = (k) => mods[k] || 0;
-    const maxHp = Math.max(30, (100 + m('hp')) * (1 + m('hpPct')) * tm * (1 + 0.025 * (L - 1)));
+    const maxHp = Math.max(30, (100 + m('hp')) * (1 + m('hpPct')) * tm * (1 + 0.025 * (L - 1)) * rk);
     const s = {
       maxHp,
-      atk: (10 + m('atk')) * tm * (1 + 0.02 * (L - 1)),
+      atk: (10 + m('atk')) * tm * (1 + 0.02 * (L - 1)) * rk,
       dmgMult: 1 + m('atkPct'),
       atkSpd: Math.max(0.3, 1 + m('atkSpd')),
       speed: 205 * Math.max(0.4, 1 + m('speedPct')),

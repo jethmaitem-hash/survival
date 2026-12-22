@@ -16,7 +16,7 @@ module.exports = { viewport: { width: 400, height: 800 }, clear: true, story: tr
   // ---- clear floor 1 by kills, stairway, travel ----
   const s1 = await pg.evaluate(() => {
     const g = App.game, p = g.player; g.addBuff('invuln', 1e5, null, { invuln: true });
-    g.floorKills = floorNeed(1);
+    g.floorKills = floorNeed(1); g.captain = { dead: true }; g.captainDown = true; // captain covered in heroes.js
     for (let i = 0; i < 5; i++) g.update(1 / 60);
     const gate = !!g.gate, info = g.waveInfo();
     g.render(App.ctx, App.W, App.H, App.dpr);
@@ -34,7 +34,7 @@ module.exports = { viewport: { width: 400, height: 800 }, clear: true, story: tr
   const s3 = await pg.evaluate(() => {
     const g = App.game, p = g.player, out = [];
     for (let f = 2; f < 10; f++) {
-      g.floorKills = floorNeed(g.wave); for (let i = 0; i < 3; i++) g.update(1 / 60);
+      g.floorKills = floorNeed(g.wave); g.captain = { dead: true }; g.captainDown = true; for (let i = 0; i < 3; i++) g.update(1 / 60);
       g.gate.t = 99; for (let i = 0; i < 80; i++) { g.update(1 / 60); if (UI.cur === 'levelup') UI.pickChoice(0); if (UI.cur === 'ascend') UI.acts.ascend.call(UI, 'stay'); }
       out.push(g.wave);
     }

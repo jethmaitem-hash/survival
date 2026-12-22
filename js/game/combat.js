@@ -151,7 +151,8 @@ Object.assign(Game.prototype, {
       if (e.elite) this.spawnPickup('shard', e.x + 10, e.y, 1 + (e.mods.length > 1 ? 1 : 0));
       if (chance((e.elite ? 0.3 : 0.08) * rd)) this.spawnPickup('goldchest', e.x, e.y);
       if (chance((e.elite ? 0.16 : 0.04) * rd)) this.spawnPickup('item', e.x - 10, e.y, genItem(w, p.stats.rareDrop, null, null, this.lootArch()));
-      if (e.champion) { this.spawnPickup('legendchest', e.x, e.y); this.spawnPickup('shard', e.x, e.y + 12, 3); this.spawnPickup('ultorb', e.x - 14, e.y); }
+      if (e.captain) { this.spawnPickup(this.wave % 5 === 0 ? 'legendchest' : 'goldchest', e.x, e.y); this.spawnPickup('shard', e.x, e.y + 12, 1); }
+      else if (e.champion) { this.spawnPickup('legendchest', e.x, e.y); this.spawnPickup('shard', e.x, e.y + 12, 3); this.spawnPickup('ultorb', e.x - 14, e.y); }
       if (e.bounty) this.spawnPickup('item', e.x - 10, e.y + 10, genItem(w + 2, p.stats.rareDrop + 0.5, chance(0.3) ? 'epic' : 'rare', null, this.lootArch()));
     }
     if (chance(0.0022 * rd)) this.spawnPickup('item', e.x, e.y, genItem(w, p.stats.rareDrop, null, null, this.lootArch()));
@@ -229,7 +230,7 @@ Object.assign(Game.prototype, {
       case 'core': this.mats.core += k.val || 1; this.notify(`+${k.val || 1} Boss Core`, '#ff6040', 'core'); AudioSys.play('pickup'); break;
     }
   },
-  itemPower(it) { return it ? RARITY_ORDER.indexOf(it.rarity) * 12 + it.ilvl + it.up * 3 + (it.unique ? 10 : 0) : -1; },
+  itemPower(it) { return it ? ITEM_RARITY_ORDER.indexOf(it.rarity) * 12 + it.ilvl + it.up * 3 + (it.unique ? 10 : 0) : -1; },
   itemUsable(it) { return !(it.slot === 'weapon' && it.arch && it.arch !== this.player.cls.arch); },
   itemIsUpgrade(it) { const cur = Save.data.equipment.slots[it.slot]; return this.itemUsable(it) && (!cur || (cur.slot === 'weapon' && cur.arch && cur.arch !== this.player.cls.arch) || this.itemPower(it) > this.itemPower(cur)); },
   // equip gear found during the run without leaving it
@@ -251,7 +252,8 @@ Object.assign(Game.prototype, {
   lootArch() { return chance(0.85) ? this.player.cls.arch : pick(BASE_CLASSES); },
   addItem(it) {
     this.itemsFound.push(it); this.itemsPending.push(it);
-    if (it.rarity === 'legendary') Save.data.stats.flags.legendary = true;
+    if (it.rarity === 'legendary' || it.rarity === 'mythic') Save.data.stats.flags.legendary = true;
+    if (it.rarity === 'mythic') { this.banner('MYTHIC DROP!', it.name, RARITY.mythic.color, 2.6); AudioSys.play('evolve'); }
     this.notify(`Loot: ${it.name}`, RARITY[it.rarity].color, 'slot:' + it.slot);
     if (this.itemIsUpgrade(it)) this.after(0.6, () => this.notify('Better gear! Equip it now from the pause menu (Loot)', '#60ff90', 'slot:' + it.slot));
   },

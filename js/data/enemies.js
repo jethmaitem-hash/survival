@@ -37,13 +37,13 @@ const NORMAL_ENEMY_IDS = Object.keys(ENEMIES).filter((k) => ENEMIES[k].w > 0);
 
 // randomized modifiers (affixes)
 const MODIFIERS = {
-  burning: { name: 'Burning', color: '#ff6020', hp: 1.3, dmg: 1.15, minWave: 7, desc: 'Fire aura, leaves fire trails' },
+  burning: { name: 'Burning', color: '#ff6020', hp: 1.3, dmg: 1.15, minWave: 6, desc: 'Fire aura, leaves fire trails' },
   frozen: { name: 'Frozen', color: '#60c8ff', hp: 1.3, dmg: 1.1, minWave: 9, desc: 'Ice aura slows you nearby' },
   toxic: { name: 'Toxic', color: '#70e040', hp: 1.3, dmg: 1.1, minWave: 12, desc: 'Creates poison zones' },
   enlarged: { name: 'Enlarged', color: '#ffb040', hp: 2.6, dmg: 1.5, scale: 2, minWave: 10, desc: 'Double size, more HP/damage' },
-  elite: { name: 'Elite', color: '#b050ff', hp: 3.2, dmg: 1.35, speed: 1.12, minWave: 5, desc: 'Purple aura, better rewards' },
+  elite: { name: 'Elite', color: '#b050ff', hp: 3.2, dmg: 1.35, speed: 1.12, minWave: 3, desc: 'Purple aura, better rewards' },
   shielded: { name: 'Shielded', color: '#60a0ff', hp: 1.2, dmg: 1, minWave: 13, desc: 'A barrier absorbs damage until broken' },
-  swift: { name: 'Swift', color: '#60ffc0', hp: 1.1, dmg: 1.1, speed: 1.45, minWave: 8, desc: 'Moves much faster' },
+  swift: { name: 'Swift', color: '#60ffc0', hp: 1.1, dmg: 1.1, speed: 1.45, minWave: 6, desc: 'Moves much faster' },
   vampiric: { name: 'Vampiric', color: '#ff3050', hp: 1.4, dmg: 1.15, minWave: 16, desc: 'Heals when it hurts you' },
 };
 const MOD_IDS = Object.keys(MODIFIERS);

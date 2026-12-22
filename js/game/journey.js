@@ -11,12 +11,13 @@ Object.assign(Game.prototype, {
   initJourney(opts) {
     this.journey = this.mode === 'endless';
     this.gate = null; this.fade = 0; this.traveling = false;
-    this.floorKills = 0; this.floorCleared = false;
+    this.floorKills = 0; this.floorCleared = false; this.captain = null; this.captainDown = false;
     this.shardsThisRun = [];
     this.startFloor = 1;
     if (this.journey) {
       const t = towerData();
-      this.startFloor = clamp(Math.floor(opts.startFloor || 1), 1, Math.max(1, t.checkpoint));
+      // any floor this hero has reached can be retried (checkpoints and the last floor reached)
+      this.startFloor = clamp(Math.floor(opts.startFloor || 1), 1, Math.max(1, t.checkpoint, t.best));
       const r = regionOf(this.startFloor);
       this.regionIdx = r.idx; this.loop = r.loop;
       this.arenaId = r.R.arena;
@@ -71,7 +72,19 @@ Object.assign(Game.prototype, {
     this.updateDuel(dt);
     if (!this.journey) return;
     const w = this.wave;
-    if (!this.floorCleared && !this.boss && !this.bossWarn && w % REGION_WAVES !== 0 && this.floorKills >= floorNeed(w)) this.clearFloor();
+    if (!this.floorCleared && !this.boss && !this.bossWarn && w % REGION_WAVES !== 0) {
+      const need = floorNeed(w);
+      // a Floor Captain guards every stairway: it appears at 70% of the quota and must fall
+      if (!this.captain && this.floorKills >= Math.ceil(need * 0.7)) this.spawnCaptain();
+      const c = this.captain;
+      if (c && c.dead) this.captainDown = true;
+      // the captain hunts you: if you keep away it blinks back into the fight
+      else if (c) {
+        c.huntT = (c.huntT || 0) + dt;
+        if (c.huntT > 5 && dist2(c.x, c.y, this.player.x, this.player.y) > 650 * 650) { c.huntT = 0; this.teleportEnemy(c, this.player.x, this.player.y, 240); this.fx.burst(c.x, c.y - 15, '#ffb040', 16, 160, 3, 0.5); }
+      }
+      if (this.floorKills >= need && this.captainDown) this.clearFloor();
+    }
     const gt = this.gate; if (!gt || this.traveling) return;
     gt.t += dt;
     const p = this.player;
@@ -82,7 +95,26 @@ Object.assign(Game.prototype, {
     this.floorCleared = true;
     this.banner(`FLOOR ${this.wave} CLEARED`, 'The stairway up appears', '#60ff90', 2.2);
     this.openGate();
-    this.healPlayer(this.player.stats.maxHp * 0.05, true);
+    // no free full heals: a small breather, less the higher you climb
+    this.healPlayer(this.player.stats.maxHp * (this.wave < 20 ? 0.06 : 0.03), true);
+  },
+  // Floor Captain: a named elite with extra affixes. Tougher every floor; drops loot.
+  spawnCaptain() {
+    const w = this.wave, pos = this.spawnPos(420); if (!pos) return;
+    const pool = Object.keys(this.wavePool(w)).filter((id) => ENEMIES[id] && !ENEMIES[id].noCaptain);
+    const type = pick(pool.length ? pool : ['orc']), D = ENEMIES[type];
+    const extra = MOD_IDS.filter((m) => m !== 'elite' && m !== 'vampiric' && MODIFIERS[m].minWave <= Math.max(w, 6));
+    const n = Math.min(3, 1 + Math.floor(w / 12)), mods = ['elite'];
+    for (let i = 0; i < n && extra.length; i++) mods.push(extra.splice(Math.floor(Math.random() * extra.length), 1)[0]);
+    const e = this.spawnEnemy(type, pos.x, pos.y, { champion: true, mods, evo: w > 15, name: 'Floor Captain ' + D.name, force: true });
+    if (!e) return;
+    // undo the champion x3 and the extra affixes' HP: a captain is an elite with ~3-6x its HP, not a wall
+    const affHp = mods.reduce((m, id) => m * (id === 'elite' ? 1 : MODIFIERS[id].hp || 1), 1);
+    e.maxHp = e.hp = e.hp / 3 / affHp * (1 + Math.min(0.6, w * 0.012)); e.dmg *= 1.2; e.captain = true;
+    if (e.barrierMax) e.barrier = e.barrierMax = e.hp * 0.3;
+    this.captain = e;
+    this.banner('FLOOR CAPTAIN', `${D.name} guards the stairway. Slay it!`, '#ffb040', 2.2);
+    AudioSys.play('roar');
   },
   // a guardian fell: claim its shard (first time), set a checkpoint, open the stairs
   onGuardianDefeated(e) {
@@ -153,7 +185,7 @@ Object.assign(Game.prototype, {
     for (const a of this.allies) { a.x = p.x + rand(-60, 60); a.y = p.y + rand(-60, 60); }
     for (const k of keep) { k.x = p.x + rand(-90, 90); k.y = p.y + rand(-90, 90); this.pickups.push(k); }
     this.gate = null; this.traveling = false; this.fade = 1;
-    this.floorKills = 0; this.floorCleared = false;
+    this.floorKills = 0; this.floorCleared = false; this.captain = null; this.captainDown = false;
     this.nextWave();
     const t = towerData(); if (this.wave > t.best) t.best = this.wave;
     if (r.idx !== prevIdx || r.loop !== prevLoop) {

@@ -12,6 +12,9 @@ const RARITY = {
   legendary: { name: 'Legendary', color: '#ff9a20', mult: 2.3, w: 2.5, n: 4 },
 };
 const RARITY_ORDER = ['common', 'rare', 'epic', 'legendary'];
+// Mythic exists only for equipment found high in the tower (floor 40+)
+RARITY.mythic = { name: 'Mythic', color: '#ff3c6e', mult: 3.1, w: 0, n: 5 };
+const ITEM_RARITY_ORDER = RARITY_ORDER.concat('mythic');
 
 // stat keys: dmg (×Attack), cd (s), range, speed, count, spread, crit, pierce, special keys
 const WEAPONS = {

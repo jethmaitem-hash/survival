@@ -87,6 +87,11 @@ class Game {
   // auto-targeting: the guardian takes priority unless something is right on top of you
   focusTarget(range) {
     const p = this.player, b = this.boss;
+    // a warded boss is immune: aim at its ward crystals instead
+    if (b && b.warded && b.wardCrystals && b.wardCrystals.length) {
+      const c = this.nearestEnemy(p.x, p.y, range, (e) => e.wardOf === b);
+      return c || this.nearestEnemy(p.x, p.y, range, (e) => e !== b);
+    }
     const near = this.nearestEnemy(p.x, p.y, range);
     if (b && !b.dead && !b.untargetable && !b.warded && dist2(b.x, b.y, p.x, p.y) < range * range && (!near || near === b || dist2(near.x, near.y, p.x, p.y) > 130 * 130)) return b;
     return near;

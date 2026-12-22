@@ -60,7 +60,41 @@ const UI = {
   // ===================================================================
   // MAIN MENU
   // ===================================================================
+  // ===================================================================
+  // HEROES — create, choose, delete. Each hero keeps its own record.
+  // ===================================================================
+  showCreate(first) {
+    const base = this.createBase || 'warrior';
+    const ROLE = { warrior: ['Tank · Melee', 1, 'Shrugs off hits, cleaves crowds. Forgiving: the best first hero.'], archer: ['Ranged · Precision', 2, 'Fast attacks, crits and multishot. Keep your distance.'], mage: ['Caster · Area', 3, 'Huge area spells and the strongest ultimate, but fragile.'], assassin: ['Burst · Mobility', 3, 'Crits, dodges and dashes. High risk, high reward.'] };
+    const cards = BASE_CLASSES.map((id) => {
+      const K = CLASSES[id], R = ROLE[id];
+      return `<button class="hero-pick ${id === base ? 'sel' : ''}" data-act="pickBase" data-arg="${id}"><img src="${this.heroImg(id, true)}"><b>${esc(K.name)}</b><small>${R[0]}</small><span class="stars">${'★'.repeat(R[1])}${'☆'.repeat(3 - R[1])}</span></button>`;
+    }).join('');
+    const K = CLASSES[base], R = ROLE[base];
+    const lines = []; let c = base; for (let t = 0; t < 4; t++) { const kids = CLASSES[c].children || []; if (!kids.length) break; lines.push(kids.map((k) => CLASSES[k].name).join(' / ')); c = kids[0]; }
+    this.screen('create', first ? 'Create Your Hero' : 'New Hero', `
+      ${first ? `<p class="hint">Every hero has its own record: level, class line, skills, gear, coins, story and tower floors. You can create up to ${MAX_HEROES} heroes and switch any time.</p>` : ''}
+      <section><h3>Name</h3><input id="hero-name" class="hero-name" maxlength="14" placeholder="${esc(K.name)}" value="${esc(this.createName || '')}" autocomplete="off"></section>
+      <section><h3>Class</h3><div class="hero-picks">${cards}</div>
+        <div class="hero-preview"><img src="${this.heroImg(base, true)}"><div><h4 style="color:${TIER_COLORS[1]}">${esc(K.name)} <small>${R[0]}</small></h4><p>${esc(K.desc)}</p><p class="hint">${R[2]}</p>
+          <p class="abil"><b>E</b> ${esc(ABILITIES[K.active].name)} · <b>Q</b> ${esc(ABILITIES[K.ult].name)}</p>
+          <p class="hint">Class line: ${lines.map(esc).join(' → ')}</p></div></div></section>
+      <button class="big play sticky" data-act="createHero">✦ CREATE ${esc(K.name.toUpperCase())}</button>`, { noBack: first });
+  },
+  showHeroes() {
+    const list = Save.heroes();
+    const cards = list.map((h) => {
+      const r = h.rec, K = CLASSES[r.currentClass] || CLASSES[h.base], t = (r.tower || {});
+      const cp = h.active ? Prog.power(r.currentClass) : r.cpCache || 0;
+      return `<div class="hero-slot ${h.active ? 'sel' : ''}"><img src="${this.heroImg(r.currentClass || h.base)}"><div class="hs-info"><b>${esc(h.name)}</b><small style="color:${TIER_COLORS[K.tier]}">${esc(K.name)} · Tier ${K.tier}</small>
+        <small>Lv ${r.level} · CP ${fmt(cp)} · Floor ${t.best || 0}/${TOWER_FLOORS}</small></div>
+        <div class="hs-btns">${h.active ? '<span class="tag">Active</span>' : `<button class="gold" data-act="selectHero" data-arg="${h.id}">Select</button>`}<button class="danger sm" data-act="deleteHero" data-arg="${h.id}">✕</button></div></div>`;
+    }).join('');
+    this.screen('heroes', 'Heroes', `<p class="hint">Each hero has its own level, class line, skills, gear, coins, story and tower record.</p>${cards}
+      ${list.length < MAX_HEROES ? `<button class="big" data-act="newHero">+ Create a new hero</button>` : `<p class="hint">Hero slots full (${MAX_HEROES}).</p>`}`);
+  },
   showMenu() {
+    if (!Save.data.hero) return this.showCreate(true);
     const d = Save.data, C = CLASSES[d.currentClass];
     const evoReady = Prog.anyEvolutionAvailable();
     const ach = ACHIEVEMENTS.filter((a) => d.achievements[a.id]).length;
@@ -70,10 +104,11 @@ const UI = {
       <div class="title"><h1>LAST STAND</h1><p>ENDLESS FANTASY SURVIVAL</p></div>
       <div class="menu-hero" data-act="go" data-arg="classes">
         <canvas id="menu-hero" width="360" height="360"></canvas>
-        <div class="hero-tag"><b style="color:${TIER_COLORS[C.tier]}">${esc(C.name)}</b><small>Tier ${C.tier} · ${TIER_NAMES[C.tier]} · Lv ${d.level}</small></div>
+        <div class="hero-tag"><b>${esc(d.hero.name)}</b><small style="color:${TIER_COLORS[C.tier]}">${esc(C.name)} · Tier ${C.tier}</small><small>Lv ${d.level} · CP ${fmt(Prog.power(d.currentClass))}</small></div>
       </div>
       <div class="menu-buttons">
         <button class="big play" data-act="go" data-arg="play">▶ PLAY</button>
+        <button class="wide" data-act="go" data-arg="heroes">${this.icon('star', '#ffd84a')}Heroes <small>switch or create</small></button>
         <div class="grid2">
           <button data-act="go" data-arg="character">${this.icon('hp', '#ff7070')}Character</button>
           <button data-act="go" data-arg="classes" class="${evoReady ? 'notify' : ''}">${this.icon('skillpt', '#c060ff')}Class Development${evoReady ? '<i class="dot"></i>' : ''}</button>
@@ -102,8 +137,19 @@ const UI = {
   acts: {
     noop() {},
     back() { this.closeModals(); this.showMenu(); },
-    go(id) { this.closeModals(); ({ play: () => this.showPlay(), character: () => this.showCharacter(), classes: () => this.showClasses(), skills: () => this.showSkills(), armory: () => this.showArmory(), equipment: () => this.showEquipment(), achievements: () => this.showAchievements(), story: () => this.showStoryScreen(), settings: () => this.showSettings() })[id](); },
+    go(id) { this.closeModals(); ({ play: () => this.showPlay(), character: () => this.showCharacter(), classes: () => this.showClasses(), skills: () => this.showSkills(), armory: () => this.showArmory(), equipment: () => this.showEquipment(), achievements: () => this.showAchievements(), story: () => this.showStoryScreen(), heroes: () => this.showHeroes(), settings: () => this.showSettings() })[id](); },
     help() { this.showHelp(); },
+    pickBase(id) { const n = document.getElementById('hero-name'); this.createName = n ? n.value : ''; this.createBase = id; this.showCreate(!Save.data.hero); },
+    createHero() {
+      const n = document.getElementById('hero-name'), base = this.createBase || 'warrior';
+      if (!Save.createHero(n ? n.value : '', base)) { AudioSys.play('deny'); return this.toast('Could not create hero', '#ff6060'); }
+      this.createName = ''; this.createBase = null; AudioSys.play('evolve');
+      this.toast(`${Save.data.hero.name} the ${CLASSES[base].name} joins the Last Stand!`); this.showMenu();
+    },
+    newHero() { this.createBase = null; this.createName = ''; this.showCreate(false); },
+    selectHero(id) { if (Save.switchHero(id)) { AudioSys.play('buy'); this.toast(`Now playing ${Save.data.hero.name}`); this.showMenu(); } },
+    deleteHero(id) { const h = Save.heroes().find((x) => x.id === id); if (!h) return; this.modal(`<h3>Delete ${esc(h.name)}?</h3><p>This hero's level, classes, skills, gear, coins and tower record are lost forever.</p><div class="row"><button data-act="noop" data-close>Cancel</button><button class="danger" data-act="doDeleteHero" data-arg="${id}" data-close>Delete</button></div>`); },
+    doDeleteHero(id) { Save.deleteHero(id); this.closeModals(); if (Save.data.hero) this.showHeroes(); else this.showMenu(); },
     // play setup
     mode(id) { Save.data.lastMode = id; this.showPlay(); },
     arena(id) { Save.data.arena = id; this.showPlay(); },
@@ -200,12 +246,17 @@ const UI = {
   towerStartHtml() {
     const d = Save.data, t = towerData(), cps = [1];
     for (let f = 11; f <= t.checkpoint; f += 10) cps.push(f);
-    const show = cps.length > 6 ? [1].concat(cps.slice(-5)) : cps;
-    if (!cps.includes(d.towerStart)) d.towerStart = 1;
+    let show = cps.length > 5 ? [1].concat(cps.slice(-4)) : cps;
+    // "Continue": retry the highest floor this hero has reached
+    const last = Math.min(TOWER_FLOORS, t.best || 0);
+    if (last > 1 && !show.includes(last)) show = show.concat(last);
+    if (!show.includes(d.towerStart) && !(d.towerStart >= 1 && d.towerStart <= Math.max(t.best, t.checkpoint))) d.towerStart = 1;
+    if (!show.includes(d.towerStart)) show = show.concat(d.towerStart).sort((a, b) => a - b);
     return `<section><h3>Starting Floor <small>best ${t.best}/${TOWER_FLOORS}</small></h3><div class="opts floors">${show.map((f) => {
-      const r = regionOf(f);
-      return `<button class="opt ${d.towerStart === f ? 'sel' : ''}" data-act="startFloor" data-arg="${f}"><i class="swatch" style="background:${r.R.color}"></i><b>Floor ${f}</b><small>${esc(r.R.name)}${f > 1 ? ' · checkpoint, hero catches up automatically' : ' · the full climb'}</small></button>`;
-    }).join('')}</div><p class="hint">Beat a guardian (every 10th floor) to unlock the floor above it as a checkpoint.</p></section>`;
+      const r = regionOf(f), cont = f === last && f > 1;
+      const note = cont ? 'continue · last floor reached' : f > 1 ? 'checkpoint' : 'from the gate';
+      return `<button class="opt ${d.towerStart === f ? 'sel' : ''} ${cont ? 'cont' : ''}" data-act="startFloor" data-arg="${f}"><i class="swatch" style="background:${r.R.color}"></i><b>${cont ? '▶ ' : ''}Floor ${f}</b><small>${esc(r.R.name)} · ${note}</small></button>`;
+    }).join('')}</div><p class="hint">Continue from the last floor you reached, or restart at a checkpoint (the floor above each beaten guardian). Your hero catches up in levels automatically, but only floors climbed in this run give XP.</p></section>`;
   },
   // in-run story card (prologue / epilogue)
   showStory(g, which) {
@@ -234,7 +285,7 @@ const UI = {
   },
   showPlay() {
     const d = Save.data, best = d.stats.bestWave;
-    if (!d.unlockedClasses.includes(d.currentClass)) d.currentClass = 'warrior';
+    if (!d.unlockedClasses.includes(d.currentClass)) d.currentClass = d.unlockedClasses[0];
     const C = CLASSES[d.currentClass];
     const modes = Object.entries(GAME_MODES).map(([id, M]) => {
       const locked = M.unlock && best < M.unlock;
@@ -281,7 +332,7 @@ const UI = {
     this.screen('character', 'Character', `
       <div class="char-top"><img src="${this.heroImg(id, true)}"><div>
         <h3>Survivor · Level ${d.level}</h3><div class="xpbar"><i style="width:${d.level >= MAX_LEVEL ? 100 : d.xp / need * 100}%"></i><span>${d.level >= MAX_LEVEL ? 'MAX' : fmt(d.xp) + ' / ' + fmt(need) + ' XP'}</span></div>
-        <h4 style="color:${TIER_COLORS[C.tier]}">${esc(C.name)} — Rank ${rec.rank}/${MAX_RANK}</h4><div class="xpbar rank"><i style="width:${rankNeed ? rec.rxp / rankNeed * 100 : 100}%"></i><span>${rankNeed ? fmt(rec.rxp) + ' / ' + fmt(rankNeed) + ' class XP' : 'MAX RANK'}</span></div>
+        <h4 style="color:${TIER_COLORS[C.tier]}">${esc(C.name)} — Rank ${rec.rank}/${MAX_RANK} <small>${rankTitle(rec.rank)} · +${(rec.rank - 1) * 3}% HP &amp; ATK</small></h4><div class="xpbar rank"><i style="width:${rankNeed ? rec.rxp / rankNeed * 100 : 100}%"></i><span>${rankNeed ? fmt(rec.rxp) + ' / ' + fmt(rankNeed) + ' class XP' : 'MAX RANK'}</span></div>
         <p class="pass"><b>${esc(C.passive.name)}:</b> ${esc(C.passive.desc)}</p>
       </div></div>
       <section><h3>Attributes <small>(permanent, before run upgrades)</small></h3><div class="stat-grid">${rows.map((r) => `<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')}</div></section>
@@ -299,7 +350,9 @@ const UI = {
   // ===================================================================
   showClasses() {
     const d = Save.data;
-    const base = this.classTab || (Prog.lineage(d.currentClass)[0] || 'warrior');
+    const own = BASE_CLASSES.filter((b) => d.unlockedClasses.includes(b));
+    let base = this.classTab || (Prog.lineage(d.currentClass)[0] || own[0]);
+    if (!own.includes(base)) base = own[0];
     this.classTab = base;
     // all descendants of this base class
     const set = new Set([base]), q = [base];
@@ -308,7 +361,7 @@ const UI = {
     for (const id of set) tiers[CLASSES[id].tier].push(id);
     // order tier rows by parent position for tidier lines
     for (let t = 2; t <= 5; t++) { const prev = tiers[t - 1]; tiers[t].sort((a, b) => avgIdx(a) - avgIdx(b)); function avgIdx(id) { const ps = CLASSES[id].parents.map((p) => prev.indexOf(p)).filter((i) => i >= 0); return ps.length ? ps.reduce((x, y) => x + y, 0) / ps.length : 99; } }
-    const tabs = BASE_CLASSES.map((b) => `<button class="${b === base ? 'sel' : ''}" data-act="lineage" data-arg="${b}">${esc(CLASSES[b].name)}</button>`).join('');
+    const tabs = own.length < 2 ? '' : own.map((b) => `<button class="${b === base ? 'sel' : ''}" data-act="lineage" data-arg="${b}">${esc(CLASSES[b].name)}</button>`).join('');
     const rows = tiers.slice(1).map((ids, ti) => ids.length ? `<div class="tier-row"><div class="tier-label" style="color:${TIER_COLORS[ti + 1]}">T${ti + 1}<small>${TIER_NAMES[ti + 1]}</small></div><div class="tier-nodes">${ids.map((id) => {
       const K = CLASSES[id], un = d.unlockedClasses.includes(id), cur = d.currentClass === id;
       const can = !un && K.parents.some((p) => Prog.canEvolve(id, p));
@@ -510,7 +563,7 @@ const UI = {
   showEquipment() {
     const d = Save.data, f = this.eqFilter || 'all';
     const slots = SLOTS.map((s) => { const it = d.equipment.slots[s]; return `<div class="eslot">${it ? this.itemCard(it, true) : `<div class="item empty">${this.icon('slot:' + s, '#555')}<span><b>${SLOT_NAMES[s]}</b><small>Empty</small></span></div>`}</div>`; }).join('');
-    const inv = d.equipment.inv.filter((it) => f === 'all' || it.slot === f).sort((a, b) => RARITY_ORDER.indexOf(b.rarity) - RARITY_ORDER.indexOf(a.rarity) || b.ilvl - a.ilvl);
+    const inv = d.equipment.inv.filter((it) => f === 'all' || it.slot === f).sort((a, b) => ITEM_RARITY_ORDER.indexOf(b.rarity) - ITEM_RARITY_ORDER.indexOf(a.rarity) || b.ilvl - a.ilvl);
     const filt = ['all'].concat(SLOTS).map((s) => `<button class="${f === s ? 'sel' : ''}" data-act="eqFilter" data-arg="${s}">${s === 'all' ? 'All' : SLOT_NAMES[s].split(' ')[0]}</button>`).join('');
     // summary of equipment stats
     const tot = {}; for (const s of SLOTS) { const it = d.equipment.slots[s]; if (!it) continue; if (it.slot === 'weapon' && it.arch && it.arch !== CLASSES[d.currentClass].arch) continue; for (const k in it.stats) tot[k] = (tot[k] || 0) + it.stats[k] * itemStatMult(it); }

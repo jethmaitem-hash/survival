@@ -124,9 +124,13 @@ Object.assign(Game.prototype, {
     const n = 3;
     for (let i = 0; i < n; i++) {
       const a = i / n * TAU + rand(-0.3, 0.3), r = rand(260, 380);
-      const x = clamp(e.x + Math.cos(a) * r, 90, this.W - 90), y = clamp(e.y + Math.sin(a) * r, 90, this.H - 90);
+      let x = clamp(e.x + Math.cos(a) * r, 90, this.W - 90), y = clamp(e.y + Math.sin(a) * r, 90, this.H - 90);
+      // in a duel the crystals must stand inside the ring, where the player can reach them
+      const R = this.duelRing;
+      if (R) { const rr = R.r * rand(0.45, 0.75); x = R.x + Math.cos(a) * rr; y = R.y + Math.sin(a) * rr; }
       const c = this.spawnEnemy('wardcrystal', x, y, { summoned: true, force: true, evo: e.evo });
-      if (c) { c.maxHp = c.hp = c.hp * (1 + this.wave * 0.02); c.wardOf = e; e.wardCrystals.push(c); this.fx.burst(x, y - 20, '#80c0ff', 14, 160, 3, 0.5); }
+      // each crystal is a short job (4% of the boss), not a second boss
+      if (c) { c.maxHp = c.hp = Math.min(c.hp * (1 + this.wave * 0.02), e.maxHp * 0.04); c.wardOf = e; e.wardCrystals.push(c); this.fx.burst(x, y - 20, '#80c0ff', 14, 160, 3, 0.5); }
     }
     this.banner('WARDED!', 'Destroy the Ward Crystals to break its shield', '#80c0ff', 2.6);
   },

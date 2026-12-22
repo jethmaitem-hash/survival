@@ -443,5 +443,9 @@ const EVO_REQ = {
   4: { level: 28, rank: 7, wave: 25, bosses: 4, kills: 500, skillLvl: 3, mats: { shard: 60, core: 6, scale: 2 }, coins: 18000 },
   5: { level: 45, rank: 10, wave: 40, bosses: 12, kills: 1500, skillLvl: 5, mats: { shard: 150, core: 20, scale: 12, essence: 5 }, coins: 90000, special: 'dragonEvo' },
 };
+// cumulative class-rank XP. Ranks 11-30 are the long climb (+3% HP/attack and 1 SP each).
 const CLASS_RANK_XP = [0, 0, 400, 1100, 2200, 3800, 6000, 9000, 13000, 18500, 26000];
-const MAX_RANK = 10;
+for (let r = 11; r <= 30; r++) CLASS_RANK_XP[r] = Math.round(CLASS_RANK_XP[r - 1] + (CLASS_RANK_XP[r - 1] - CLASS_RANK_XP[r - 2]) * 1.08);
+const MAX_RANK = 30;
+const RANK_TITLES = ['Novice', 'Adept', 'Veteran', 'Elite', 'Master', 'Grandmaster', 'Legend'];
+function rankTitle(r) { return RANK_TITLES[Math.min(RANK_TITLES.length - 1, Math.floor(r / 5))]; }

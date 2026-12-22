@@ -178,6 +178,7 @@ const HUD = {
     // off-screen boss arrow
     if (g.boss && !g.inView(g.boss.x, g.boss.y, -20)) this.offArrow(ctx, g, g.boss, W, H, '#ff3030');
     if (g.gate && !g.inView(g.gate.x, g.gate.y, -20)) this.offArrow(ctx, g, g.gate, W, H, g.gate.color);
+    if (g.captain && !g.captain.dead && !g.inView(g.captain.x, g.captain.y, -20)) this.offArrow(ctx, g, g.captain, W, H, '#ffb040');
     const tt = g.trialTarget();
     if (tt && !g.inView(tt.x, tt.y, -20)) this.offArrow(ctx, g, tt, W, H, g.trial ? TRIALS[g.trial.type].color : '#ffd84a');
     ctx.restore();

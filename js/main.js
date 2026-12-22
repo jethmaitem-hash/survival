@@ -148,7 +148,8 @@ const App = {
   // Permanent rewards are banked every wave (and at the end of the run), so
   // closing the page mid-run never loses more than the current wave, and the
   // character visibly levels up during play.
-  runXp(g) { return Math.round(g.kills * 1.2 + (g.wave - 1) * 45 + g.bossKills * 350 + g.time * 0.6 + (g.trialsDone || 0) * 120); },
+  // only floors climbed in this run count (starting from a checkpoint is not free XP)
+  runXp(g) { return Math.round(g.kills * 1.2 + (g.wave - (g.startFloor || 1)) * 45 + g.bossKills * 350 + g.time * 0.6 + (g.trialsDone || 0) * 120); },
   bankProgress(g, final) {
     if (!g) return;
     const d = Save.data, st = d.stats;

@@ -94,7 +94,7 @@ const EQ_SETS = {
 const SET_BY_ARCH = { warrior: 'juggernaut', archer: 'windrunner', mage: 'archon', assassin: 'nightstalker' };
 function setPieces(slots, setId) { let n = 0; for (const s of SLOTS) if (slots[s] && slots[s].set === setId) n++; return n; }
 const UNIQUE_IDS = Object.keys(UNIQUES);
-const EQ_PREFIX = { common: ['Worn', 'Plain', 'Sturdy'], rare: ['Fine', 'Tempered', 'Gleaming'], epic: ['Runed', 'Exalted', 'Mystic'], legendary: ['Mythforged', 'Ancient', 'Divine'] };
+const EQ_PREFIX = { common: ['Worn', 'Plain', 'Sturdy'], rare: ['Fine', 'Tempered', 'Gleaming'], epic: ['Runed', 'Exalted', 'Mystic'], legendary: ['Mythforged', 'Ancient', 'Divine'], mythic: ['Godslayer', 'Worldbreaker', 'Eternal'] };
 const EQ_SUFFIX = { range: 'of the Hawk', area: 'of the Titan', abilityDmg: 'of Sorcery', ultDmg: 'of Cataclysm', thorns: 'of Thorns', execute: 'of the Headsman', poisonCh: 'of Venom', burnCh: 'of Embers', freezeCh: 'of Frost', dashCd: 'of Blinking', armorPct: 'of the Fortress', explDmg: 'of Ruin', summonDmg: 'of the Grave', atkPct: 'of Power', crit: 'of Precision', hp: 'of the Bear', armor: 'of Iron', speedPct: 'of the Wind', lifesteal: 'of the Leech', xpMult: 'of Wisdom', goldMult: 'of Greed', resist: 'of Warding', abilityDmg: 'of Sorcery', critDmg: 'of Slaughter', dodge: 'of Shadows', regen: 'of Mending', atkSpd: 'of Haste', atk: 'of Might' };
 
 function rollRarity(luck = 0, minRarity = 'common') {
@@ -102,26 +102,32 @@ function rollRarity(luck = 0, minRarity = 'common') {
   return RARITY_ORDER.indexOf(r) < RARITY_ORDER.indexOf(minRarity) ? minRarity : r;
 }
 // generate a random equipment item
+// flat stats grow steadily with item level; percentage stats grow slowly (log) so
+// high-floor gear is stronger without pushing crit/dodge/cdr to absurd values
+const EQ_FLAT = new Set(['hp', 'armor', 'atk', 'regen']);
+function eqScale(stat, ilvl) { return EQ_FLAT.has(stat) ? 1 + ilvl * 0.045 : 1 + 0.6 * Math.log2(1 + ilvl / 10); }
 function genItem(ilvl, luck = 0, forceRarity, forceSlot, arch) {
-  const rarity = forceRarity || rollRarity(luck);
+  let rarity = forceRarity || rollRarity(luck);
+  // legendaries found at floor 40+ can awaken into Mythic (more likely higher up)
+  if (rarity === 'legendary' && ilvl >= 40 && chance(Math.min(0.45, 0.1 + (ilvl - 40) * 0.003))) rarity = 'mythic';
   const slot = forceSlot || pick(SLOTS);
-  const tierIdx = clamp(Math.floor(ilvl / 10) + RARITY_ORDER.indexOf(rarity) - 1, 0, 4);
+  const tierIdx = clamp(Math.floor(ilvl / 10) + ITEM_RARITY_ORDER.indexOf(rarity) - 1, 0, 4);
   let itemArch = null, base;
   if (slot === 'weapon') { itemArch = arch || pick(BASE_CLASSES); base = EQ_WEAPON_BASES[itemArch][tierIdx]; }
   else base = EQ_BASES[slot][tierIdx];
   const focus = arch || null, fav = focus ? EQ_ARCH_STATS[focus] : null;
   const pool = EQ_STATS[slot].slice();
   const n = RARITY[rarity].n + (rarity === 'legendary' && chance(0.35) ? 1 : 0);
-  const scale = (1 + ilvl * 0.035) * RARITY[rarity].mult;
   const stats = {};
   for (let i = 0; i < n && pool.length; i++) {
     const j = weightedPick(pool.map((_, q) => q), (q) => (fav && fav.has(pool[q][0]) ? 3 : 1));
     const [k, v] = pool.splice(j, 1)[0];
-    stats[k] = +(v * scale * rand(0.85, 1.15)).toFixed(4);
+    stats[k] = +(v * eqScale(k, ilvl) * RARITY[rarity].mult * rand(0.85, 1.15)).toFixed(4);
   }
   let unique = null, set = null;
-  if (focus && (rarity === 'epic' || rarity === 'legendary') && chance(rarity === 'legendary' ? 0.3 : 0.2)) set = SET_BY_ARCH[focus];
-  else if (rarity === 'legendary' || (rarity === 'epic' && chance(0.25))) {
+  const top = rarity === 'legendary' || rarity === 'mythic';
+  if (focus && (rarity === 'epic' || top) && chance(top ? 0.3 : 0.2)) set = SET_BY_ARCH[focus];
+  else if (top || (rarity === 'epic' && chance(0.25))) {
     const own = UNIQUE_IDS.filter((u) => UNIQUES[u].arch === focus), general = UNIQUE_IDS.filter((u) => !UNIQUES[u].arch);
     unique = own.length && chance(0.5) ? pick(own) : pick(focus ? general : UNIQUE_IDS);
   }
@@ -131,7 +137,7 @@ function genItem(ilvl, luck = 0, forceRarity, forceSlot, arch) {
 }
 function itemStatMult(item) { return 1 + item.up * 0.1; }
 function itemUpgradeCost(item) {
-  const r = RARITY_ORDER.indexOf(item.rarity) + 1, n = item.up + 1;
+  const r = ITEM_RARITY_ORDER.indexOf(item.rarity) + 1, n = item.up + 1;
   return { coins: Math.round(120 * Math.pow(n, 1.6) * r), shard: n >= 6 ? (n - 5) * r : 0 };
 }
 function itemSalvage(item) { return Math.round((20 + item.ilvl * 3) * RARITY[item.rarity].mult * (1 + item.up * 0.3)); }
