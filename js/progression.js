@@ -63,9 +63,8 @@ const Prog = {
     const list = [
       { label: `Character Level ${R.level}`, cur: d.level, need: R.level },
       { label: `${CLASSES[parentId].name} Rank ${R.rank}`, cur: pr.rank, need: R.rank },
-      { label: `Reach wave ${R.wave} as ${CLASSES[parentId].name}`, cur: pr.bestWave, need: R.wave },
     ];
-    if (R.bosses) list.push({ label: `Defeat ${R.bosses} boss${R.bosses > 1 ? 'es' : ''} as ${CLASSES[parentId].name}`, cur: pr.bosses, need: R.bosses });
+    if (R.bosses) list.push({ label: `Defeat ${R.bosses} tower guardian${R.bosses > 1 ? 's' : ''} as ${CLASSES[parentId].name}`, cur: pr.bosses, need: R.bosses });
     list.push({ label: `Slay ${killNeed} ${killName}${killNeed > 1 && !isBossKill ? 's' : ''} as ${CLASSES[parentId].name}`, cur: killCur, need: killNeed });
     list.push({ label: `Skill: ${skillNode.name} Lv${skillNeed} (${CLASSES[parentId].name})`, cur: skillCur, need: skillNeed });
     for (const [m, n] of Object.entries(R.mats)) list.push({ label: `${MAT_NAMES[m]} x${n}`, cur: d.mats[m] || 0, need: n, mat: m });

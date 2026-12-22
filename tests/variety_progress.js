@@ -98,10 +98,10 @@ module.exports = { viewport: { width: 1280, height: 800 }, clear: true, async ru
   log('ascend', JSON.stringify(await pg.evaluate(() => {
     const d = Save.data;
     App.startRun({ mode: 'endless', classId: 'warrior', arena: 'grassland' }); const g = App.game, p = g.player; g.addBuff('invuln', 1e5, null, { invuln: true });
-    g.addXp(5000); g.levelUpQueue = 0; const early = g.canAscend(); g.wave = 11;
+    const lowBlocked = !g.canAscend(); g.addXp(5000); g.levelUpQueue = 0; const onFloor1 = g.canAscend(); if (!lowBlocked || !onFloor1) throw new Error('FAIL ascension should depend on run level only');
     g.update(1 / 60);
     const shown = UI.cur;
-    return { lvl: p.level, earlyBlocked: !early, shown, opts: g.ascendOptions() };
+    return { lvl: p.level, lowBlocked, onFloor1, shown, opts: g.ascendOptions() };
   })));
   await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300);
   await pg.evaluate(() => UI.showAscension(App.game)); await pg.waitForTimeout(600);

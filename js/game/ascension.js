@@ -8,8 +8,9 @@
 // =====================================================================
 // Ascension is a milestone of the climb: it needs BOTH the run level and the floor
 // (just past a guardian), so the highest forms are long-term goals, not floor-10 rewards.
-const ASCEND_LEVELS = { 1: 10, 2: 22, 3: 34, 4: 45 };
-const ASCEND_WAVES = { 1: 11, 2: 31, 3: 61, 4: 101 };
+// One clear rule: the next class is offered at a run level. Levels are tuned to the XP curve
+// (about floor 10 / 26 / 60 / 110 when climbing normally; grinding gets you there sooner).
+const ASCEND_LEVELS = { 1: 12, 2: 28, 3: 38, 4: 44 };
 Object.assign(Game.prototype, {
   initAscension() {
     this.ascOffered = {}; this.ascTrial = null; this.ascUnlocked = []; this.ascPath = [];
@@ -22,13 +23,11 @@ Object.assign(Game.prototype, {
   ascendHint() {
     const p = this.player, C = p.cls, lvl = ASCEND_LEVELS[C.tier];
     if (!lvl || !C.children.length || this.ascOffered[C.tier] || this.ascTrial) return null;
-    const wv = `${this.journey ? 'floor' : 'wave'} ${ASCEND_WAVES[C.tier]}`;
-    return `✦ Next class at LV ${lvl} and ${wv}: ${C.children.map((c) => CLASSES[c].name).join(' / ')}`;
+    return `✦ Next class at LV ${lvl}: ${C.children.map((c) => CLASSES[c].name).join(' / ')}`;
   },
   canAscend() {
     const p = this.player, C = p.cls, lvl = ASCEND_LEVELS[C.tier];
-    const waveOk = this.wave >= ASCEND_WAVES[C.tier];
-    return !!lvl && p.level >= lvl && waveOk && C.children.length > 0 && !this.ascOffered[C.tier] && !this.ascTrial && !p.dead && !this.over;
+    return !!lvl && p.level >= lvl && C.children.length > 0 && !this.ascOffered[C.tier] && !this.ascTrial && !p.dead && !this.over;
   },
   ascendOptions() {
     const d = Save.data, C = this.player.cls;

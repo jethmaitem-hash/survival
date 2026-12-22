@@ -438,10 +438,10 @@ const BASE_CLASSES = ['warrior', 'archer', 'mage', 'assassin'];
 
 // Evolution requirement profiles by tier. Rank/wave/bosses are measured on the PARENT class you evolve from.
 const EVO_REQ = {
-  2: { level: 8, rank: 3, wave: 11, bosses: 1, kills: 60, skillLvl: 2, mats: { shard: 5 }, coins: 600 },
-  3: { level: 18, rank: 6, wave: 31, bosses: 3, kills: 200, skillLvl: 3, mats: { shard: 20, core: 1 }, coins: 3500 },
-  4: { level: 32, rank: 9, wave: 61, bosses: 6, kills: 500, skillLvl: 3, mats: { shard: 60, core: 6, scale: 2 }, coins: 18000 },
-  5: { level: 50, rank: 12, wave: 101, bosses: 10, kills: 1500, skillLvl: 5, mats: { shard: 150, core: 20, scale: 12, essence: 5 }, coins: 90000, special: 'dragonEvo' },
+  2: { level: 8, rank: 3, bosses: 1, kills: 60, skillLvl: 2, mats: { shard: 5 }, coins: 600 },
+  3: { level: 18, rank: 6, bosses: 3, kills: 200, skillLvl: 3, mats: { shard: 20, core: 1 }, coins: 3500 },
+  4: { level: 32, rank: 9, bosses: 6, kills: 500, skillLvl: 3, mats: { shard: 60, core: 6, scale: 2 }, coins: 18000 },
+  5: { level: 50, rank: 12, bosses: 10, kills: 1500, skillLvl: 5, mats: { shard: 150, core: 20, scale: 12, essence: 5 }, coins: 90000, special: 'dragonEvo' },
 };
 // cumulative class-rank XP. Ranks 11-30 are the long climb (+3% HP/attack and 1 SP each).
 const CLASS_RANK_XP = [0, 0, 400, 1100, 2200, 3800, 6000, 9000, 13000, 18500, 26000];

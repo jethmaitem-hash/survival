@@ -345,7 +345,7 @@ const UI = {
           ${atkOpts.length > 1 ? `<div class="seg">${atkOpts.map((a, i) => `<button class="${pa === i ? 'sel' : ''}" data-act="atkOpt" data-arg="${i}">${esc(a.name)}</button>`).join('')}</div>` : `<p><b>Attack:</b> ${esc(C.attack.name)}</p>`}
           <div class="mini-stats"><span>❤ ${Math.round(stats.maxHp)}</span><span>⚔ ${stats.atk.toFixed(0)}</span><span>✦ ${Math.round(stats.crit * 100)}%</span><span>🛡 ${Math.round(stats.armor)}</span></div>
           <p class="abil"><b>E</b> ${esc(ABILITIES[C.active].name)} · <b>Q</b> ${esc(ABILITIES[C.ult].name)}</p>
-          ${C.children.length && ASCEND_LEVELS[C.tier] ? `<p class="asc-note">✦ Ascension at run level ${ASCEND_LEVELS[C.tier]} and floor ${ASCEND_WAVES[C.tier]}: ${C.children.map((c) => `<span style="color:${TIER_COLORS[CLASSES[c].tier]}">${esc(CLASSES[c].name)}${d.unlockedClasses.includes(c) ? '' : ' 🔒'}</span>`).join(' / ')}</p>` : ''}</div>
+          ${C.children.length && ASCEND_LEVELS[C.tier] ? `<p class="asc-note">✦ Ascension at run level ${ASCEND_LEVELS[C.tier]}: ${C.children.map((c) => `<span style="color:${TIER_COLORS[CLASSES[c].tier]}">${esc(CLASSES[c].name)}${d.unlockedClasses.includes(c) ? '' : ' 🔒'}</span>`).join(' / ')}</p>` : ''}</div>
         </div></section>
       <button class="big play sticky" data-act="start">▶ ENTER THE HOLLOW TOWER</button>`);
   },
@@ -438,9 +438,9 @@ const UI = {
     let reqHtml = '';
     if (!un && K.parents.length) {
       const P = K.parents.filter((p) => d.unlockedClasses.includes(p)), best = (d.ascBest && d.ascBest[id]) || 0, need = 3 + K.tier;
-      const lv = ASCEND_LEVELS[K.tier - 1], wv = ASCEND_WAVES[K.tier - 1];
+      const lv = ASCEND_LEVELS[K.tier - 1];
       reqHtml = `<div class="evo-path asc-path"><h4>Ascend in a run <small>free</small></h4>
-        <p>Start a run as ${K.parents.map((p) => esc(CLASSES[p].name)).join(' or ')}. Once you reach run level ${lv} and tower floor ${wv}, the Ascension screen appears — choose <b>${esc(K.name)}</b>, then clear ${need} more floors to unlock it forever.${best ? ` <b>Best attempt: ${best}/${need} floors.</b>` : ''}</p>
+        <p>Start a run as ${K.parents.map((p) => esc(CLASSES[p].name)).join(' or ')}. Once you reach run level ${lv} in a run, the Ascension screen appears — choose <b>${esc(K.name)}</b>, then clear ${need} more floors to unlock it forever.${best ? ` <b>Best attempt: ${best}/${need} floors.</b>` : ''}</p>
         ${P.length ? P.map((p) => `<button class="big gold" data-act="ascendFrom" data-arg="${p}">▶ Play as ${esc(CLASSES[p].name)}</button>`).join('') : `<p class="hint">Unlock ${K.parents.map((p) => esc(CLASSES[p].name)).join(' or ')} first.</p>`}</div>
         <h4 class="or">— or evolve instantly —</h4>` + K.parents.map((p) => {
         const has = d.unlockedClasses.includes(p), reqs = Prog.evoRequirements(id, p), can = Prog.canEvolve(id, p);
