@@ -633,3 +633,9 @@ button.google small { flex-basis: 100%; color: #555; font-weight: 500; }
 .reqs.cmp li.down span { opacity: .8; } .reqs.cmp b.eq { color: #888; }
 .cmp-head { margin: 4px 0 0; }
 .eq-best small { color: #4a2a00; opacity: .85; }
+/* build 22: four classes per row must fit a phone */
+.tier-nodes { min-width: 0; gap: 5px; }
+.cnode { flex: 0 1 84px; width: auto; min-width: 0; }
+.cnode img { width: 100%; max-width: 64px; height: auto; aspect-ratio: 64 / 70; }
+.cnode b { font-size: 10.5px; overflow-wrap: anywhere; }
+@media (max-width: 420px) { .tier-label { width: 32px; font-size: 16px; } .tier-row { gap: 4px; } }

@@ -21,7 +21,11 @@ module.exports = { device: 'iPhone 13', async run(pg, shot, log) {
     UI.lvTreeOpen = true; UI.lvChoices = g.rollChoices('level'); UI.lvKind = 'level'; UI.renderLevelUp(); out.wrows = document.querySelectorAll('.wtree .wrow').length; UI.lvTreeOpen = false; UI.hide();
     if (out.wrows !== p.armory.length) F('tree weapons');
     // ---- phase 4: class identity ----
-    out.classes = Object.keys(CLASSES).length; if (out.classes !== 41) F('class count');
+    out.classes = Object.keys(CLASSES).length; if (out.classes !== 52) F('class count');
+    // build 22: parents always come from the same line and the tier just below; two Mythics per line; every tier-3 class has 2 tier-4 paths
+    for (const C of Object.values(CLASSES)) for (const pid of C.parents) if (CLASSES[pid].arch !== C.arch || CLASSES[pid].tier !== C.tier - 1) F('cross link ' + C.id + '<' + pid);
+    for (const C of Object.values(CLASSES)) if (C.tier === 3 && C.children.length < 2) F('one path ' + C.id);
+    for (const C of Object.values(CLASSES)) for (const a of [C.active, C.ult]) if (!ABILITIES[a]) F('ability ' + a);
     for (const C of Object.values(CLASSES)) {
       if (C.tier < 5 && !C.children.some((k) => CLASSES[k].arch === C.arch)) F('dead end ' + C.id);
       const mine = BRANCH_CARDS.filter((c) => c.branch === C.id);
@@ -29,7 +33,7 @@ module.exports = { device: 'iPhone 13', async run(pg, shot, log) {
       if (C.tier >= 4 && mine.filter((c) => c.keystone).length !== 1) F('keystone ' + C.id);
     }
     const lines = BASE_CLASSES.map((a) => Object.values(CLASSES).filter((c) => c.arch === a && c.tier === 5).length);
-    out.mythicsPerLine = lines.join(','); if (lines.some((n) => n < 1)) F('line without mythic');
+    out.mythicsPerLine = lines.join(','); if (lines.some((n) => n !== 2)) F('two mythics per line');
     App.startRun({ mode: 'endless', classId: 'windarcher', arena: 'grassland' }); g = App.game;
     out.windOpts = g.ascendOptions().map((o) => o.id).join(','); if (g.ascendOptions().some((o) => CLASSES[o.id].arch !== 'archer')) F('cross-line ascension');
     App.startRun({ mode: 'endless', classId: 'starsovereign', arena: 'grassland' }); g = App.game;

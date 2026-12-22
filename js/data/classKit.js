@@ -260,6 +260,18 @@ const BRANCH_CARDS = [
   ks('co_horizon', 'cosmicoverlord', 'com', 'Event Horizon', '+25% area · +40% blast damage · ultimate +30% damage', { mods: { area: 0.25, explDmg: 0.4, ultDmg: 0.3 } }),
   ks('es_night', 'eternalshadow', 'def', 'Endless Night', '+60% critical damage · +5% dodge · crits bleed', { mods: { critDmg: 0.6, dodge: 0.05 }, flagsSet: { critBleed: true } }),
   ks('ss_heaven', 'starsovereign', 'off', 'Heavens Aligned', 'Every 2nd arrow pierces everything · +50% critical damage', { flagsMin: { pierceEvery: 2 }, mods: { critDmg: 0.5 } }),
+  // ---- build 22: keystones of the new classes ----
+  ks('ic_wall', 'ironcolossus', 'def', 'Living Wall', '+25% max HP · +8% damage reduction · reflect +40% melee damage', { mods: { hpPct: 0.25, dr: 0.08, thorns: 0.4 } }),
+  ks('sl_feast', 'sanguinelord', 'com', 'Endless Feast', '+4% life steal · +30% damage to wounded foes · +15% damage', { mods: { lifesteal: 0.04, execute: 0.3, atkPct: 0.15 } }),
+  ks('tr_gale', 'tempestranger', 'com', 'Riding the Gale', 'Lightning chains to 2 more foes · +20% attack speed', { flagsAdd: { chainBonus: 2 }, mods: { atkSpd: 0.2 } }),
+  ks('pa_howl', 'primalalpha', 'def', 'Great Howl', '+70% companion damage · +15% max HP', { mods: { summonDmg: 0.7, hpPct: 0.15 } }),
+  ks('gl_march', 'gravelord', 'def', 'Endless March', '+10% chance on kill to raise a skeleton · +40% summon damage', { flagsAdd: { summonOnKill: 0.1 }, mods: { summonDmg: 0.4 } }),
+  ks('nr_reap', 'nightreaper', 'off', 'Final Harvest', '+40% damage to wounded foes · +40% critical damage', { mods: { execute: 0.4, critDmg: 0.4 } }),
+  ks('bs_perfect', 'bladesaint', 'com', 'Perfect Edge', '+20% attack speed · +6% dodge · +10% damage', { mods: { atkSpd: 0.2, dodge: 0.06, atkPct: 0.1 } }),
+  ks('sg_court', 'shadowshogun', 'def', 'Loyal Shadows', '+60% clone damage · +30% critical damage', { mods: { summonDmg: 0.6, critDmg: 0.3 } }),
+  ks('vs_bloom', 'verdantsovereign', 'def', 'Eternal Spring', '+80% companion damage · +25% max HP · +4 HP/s', { mods: { summonDmg: 0.8, hpPct: 0.25, regen: 4 } }),
+  ks('uk_crown', 'undyingking', 'def', 'Crown of the Dead', '+12% chance on kill to raise a skeleton · +60% summon damage · shatter +20%', { flagsAdd: { summonOnKill: 0.12, shatter: 0.2 }, mods: { summonDmg: 0.6 } }),
+  ks('mb_myriad', 'myriadblade', 'off', 'Ten Thousand Cuts', '+60% critical damage · +20% attack speed · crits bleed', { mods: { critDmg: 0.6, atkSpd: 0.2 }, flagsSet: { critBleed: true } }),
 ];
 // Spoils: each class line's own utility cards
 const SPOILS = {
