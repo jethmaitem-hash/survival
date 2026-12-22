@@ -24,6 +24,6 @@ module.exports = { device: 'iPhone 13', async run(pg, shot, log) {
   await pg.evaluate(() => { const g = App.game; g.kills = 77; g.player.flags.block = 0; g.player.iframes = 0; g.player.revives = 0; g.hurtPlayer(1e9, 'physical'); });
   await pg.waitForTimeout(2500); await shot('ms_gameover');
   log(await pg.evaluate(() => JSON.stringify({ cur: UI.cur, cls: Save.data.currentClass, unlocked: Save.data.unlockedClasses, stored: !!localStorage.getItem('laststand_save') })));
-  await pg.reload(); await pg.waitForFunction(() => typeof UI !== 'undefined' && UI.cur === 'heroes'); await pg.evaluate(() => UI.showMenu());
+  await pg.reload(); await pg.waitForFunction(() => typeof UI !== 'undefined' && UI.cur === 'title'); await pg.evaluate(() => UI.showMenu());
   log('after reload', await pg.evaluate(() => JSON.stringify({ cls: Save.data.currentClass, runs: Save.data.stats.runs, kills: Save.data.stats.totalKills })));
 }};

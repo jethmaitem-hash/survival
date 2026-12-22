@@ -44,7 +44,7 @@ const UI = {
     const h = Save.data.hero;
     if (h && HERO_SCREENS.includes(id)) title = `<small class="who">${esc(h.name)}</small>${title}`;
     this.root.innerHTML = `<div class="screen ${id}">
-      <header>${opts.noBack ? '' : `<button class="back" data-act="back">‹</button>`}<h2>${title}</h2>${id === 'heroes' || id === 'create' ? '' : this.currency()}</header>
+      <header>${opts.noBack ? '' : `<button class="back" data-act="${opts.backAct || 'back'}">‹</button>`}<h2>${title}</h2>${id === 'heroes' || id === 'create' ? '' : this.currency()}</header>
       <div class="content">${body}</div></div>`;
     this.root.classList.add('on');
     document.body.classList.add('menu');
@@ -69,6 +69,23 @@ const UI = {
   // ===================================================================
   // HEROES — create, choose, delete. Each hero keeps its own record.
   // ===================================================================
+  // TITLE — the first thing you see: what the game is, and one clear button
+  showTitle() {
+    const h = Save.data.hero, n = Save.heroes().length;
+    const K = h ? CLASSES[Save.data.currentClass] : null, t = h ? (Save.data.tower || {}) : {};
+    this.cur = 'title';
+    this.root.innerHTML = `<div class="screen title-screen"><div class="content">
+      <div class="title-logo"><h1>LAST STAND</h1><p>ENDLESS FANTASY SURVIVAL</p></div>
+      <p class="title-pitch">The Hollow Tower rises over a dying realm. Climb its <b>300 floors</b>, cut through the horde, defeat the guardian of every tenth floor, and grow your hero from a simple fighter into a legend.</p>
+      ${h ? `<div class="title-hero"><img src="${this.heroImg(Save.data.currentClass, true)}"><div><b>${esc(h.name)}</b><small>${esc(K.name)} · Lv ${Save.data.level} · Best floor ${t.best || 0}</small></div></div>
+        <button class="big play" data-act="titlePlay">▶ CONTINUE</button>
+        <button class="wide" data-act="titleHeroes">Switch or create hero <small>${n} hero${n === 1 ? '' : 'es'}</small></button>`
+      : `<button class="big play" data-act="titlePlay">▶ START YOUR ADVENTURE</button>
+        <ol class="title-steps"><li><b>Create a hero</b>: pick a class and a name.</li><li><b>Enter the tower</b>: move, and your hero attacks on their own; use your skills.</li><li><b>Grow</b>: choose upgrades as you level, find gear, unlock new classes.</li></ol>`}
+      <p class="hint title-ctrl">📱 Left thumb moves · skill buttons on the right &nbsp;·&nbsp; ⌨️ WASD / mouse · E, Q, Space</p>
+      </div></div>`;
+    this.root.classList.add('on'); document.body.classList.add('menu');
+  },
   showCreate(first) {
     const base = this.createBase || 'warrior';
     const ROLE = { warrior: ['Tank · Melee', 1, 'Shrugs off hits, cleaves crowds. Forgiving: the best first hero.'], archer: ['Ranged · Precision', 2, 'Fast attacks, crits and multishot. Keep your distance.'], mage: ['Caster · Area', 3, 'Huge area spells and the strongest ultimate, but fragile.'], assassin: ['Burst · Mobility', 3, 'Crits, dodges and dashes. High risk, high reward.'] };
@@ -79,13 +96,13 @@ const UI = {
     const K = CLASSES[base], R = ROLE[base];
     const lines = []; let c = base; for (let t = 0; t < 4; t++) { const kids = CLASSES[c].children || []; if (!kids.length) break; lines.push(kids.map((k) => CLASSES[k].name).join(' / ')); c = kids[0]; }
     this.screen('create', first ? 'Create Your Hero' : 'New Hero', `
-      ${first ? `<p class="hint">Every hero has its own record: level, class line, skills, gear, coins, story and tower floors. You can create up to ${MAX_HEROES} heroes and switch any time.</p>` : ''}
-      <section><h3>Name</h3><input id="hero-name" class="hero-name" maxlength="14" placeholder="${esc(K.name)}" value="${esc(this.createName || '')}" autocomplete="off"></section>
-      <section><h3>Class</h3><div class="hero-picks">${cards}</div>
+      ${first ? `<p class="hint">Two quick steps. Not sure? <b>Warrior</b> is the easiest start; you can create more heroes later.</p>` : ''}
+      <section><h3><span class="step">1</span> Choose a class</h3><div class="hero-picks">${cards}</div>
         <div class="hero-preview"><img src="${this.heroImg(base, true)}"><div><h4 style="color:${TIER_COLORS[1]}">${esc(K.name)} <small>${R[0]}</small></h4><p>${esc(K.desc)}</p><p class="hint">${R[2]}</p>
-          <p class="abil"><b>E</b> ${esc(ABILITIES[K.active].name)} · <b>Q</b> ${esc(ABILITIES[K.ult].name)}</p>
-          <p class="hint">Class line: ${lines.map(esc).join(' → ')}</p></div></div></section>
-      <button class="big play sticky" data-act="createHero">✦ CREATE ${esc(K.name.toUpperCase())}</button>`, { noBack: first });
+          <p class="abil"><b>Skill</b> ${esc(ABILITIES[K.active].name)} · <b>Ultimate</b> ${esc(ABILITIES[K.ult].name)}</p>
+          <p class="hint">Grows into: ${lines.map(esc).join(' → ')}</p></div></div></section>
+      <section><h3><span class="step">2</span> Name your hero <small>(optional)</small></h3><input id="hero-name" class="hero-name" maxlength="14" placeholder="${esc(K.name)}" value="${esc(this.createName || '')}" autocomplete="off"></section>
+      <button class="big play sticky" data-act="createHero">✦ ${first ? 'BEGIN AS' : 'CREATE'} ${esc(K.name.toUpperCase())}</button>`, first ? { backAct: 'title' } : {});
   },
   showHeroes(launch) {
     const list = Save.heroes();
@@ -101,7 +118,7 @@ const UI = {
     }).join('');
     this.screen('heroes', launch ? 'Choose Your Hero' : 'Heroes', `<p class="hint">Each hero has its own class development, skill tree, equipment, armory, coins, story and tower floors.</p>${cards}
       ${list.length < MAX_HEROES ? `<button class="big" data-act="newHero">+ Create a new hero <small>${list.length}/${MAX_HEROES}</small></button>` : `<p class="hint">Hero slots full (${MAX_HEROES}).</p>`}
-      ${launch ? '<button class="wide" data-act="go" data-arg="heroes">Manage heroes (delete)</button>' : ''}`, { noBack: launch });
+      ${launch ? '<button class="wide" data-act="go" data-arg="heroes">Manage heroes (delete)</button>' : ''}`, launch ? { backAct: 'title' } : {});
   },
   showMenu() {
     if (!Save.data.hero) return this.showCreate(true);
@@ -151,6 +168,10 @@ const UI = {
     back() { this.closeModals(); this.showMenu(); },
     go(id) { this.closeModals(); ({ play: () => this.showPlay(), character: () => this.showCharacter(), classes: () => this.showClasses(), skills: () => this.showSkills(), armory: () => this.showArmory(), equipment: () => this.showEquipment(), achievements: () => this.showAchievements(), story: () => this.showStoryScreen(), heroes: () => this.showHeroes(), settings: () => this.showSettings() })[id](); },
     help() { this.showHelp(); },
+    title() { this.closeModals(); this.showTitle(); },
+    // title PLAY: continue the current hero, otherwise start creating the first one
+    titlePlay() { AudioSys.play('buy'); if (Save.data.hero) { this.heroLaunch = false; this.showMenu(); } else this.showCreate(true); },
+    titleHeroes() { this.showHeroes(true); },
     kit(a) { this.showKit(a); },
     pickBase(id) { const n = document.getElementById('hero-name'); this.createName = n ? n.value : ''; this.createBase = id; this.showCreate(!Save.data.hero); },
     createHero() {

@@ -442,3 +442,16 @@ body.lefty .joy-hint { left: auto; right: calc(var(--sar) + 90px); transform: tr
 @media (max-width: 560px) { .utree { grid-template-columns: 1fr; } }
 @media (max-width: 700px) { .card .pathline { grid-column: 2; text-align: left; } .card:has(.pathline) { grid-template-areas: 'ic tag' 'ic b' 'ic span' 'ic path' 'ic em' !important; } .card .pathline { grid-area: path; } }
 .pathline i, .pathline u { font-size: 11px !important; flex: none !important; }
+
+/* build 12: title screen */
+.title-screen .content { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 100%; max-width: 520px; margin: 0 auto; text-align: center; padding: 24px 16px; }
+.title-logo h1 { font-size: clamp(44px, 13vw, 72px); margin: 0; color: #ffd84a; letter-spacing: 3px; text-shadow: 0 4px 0 #8a4a10, 0 0 30px rgba(255, 180, 60, .5); }
+.title-logo p { margin: 0; letter-spacing: 4px; color: #e8dcc8; font-size: 13px; }
+.title-pitch { color: #d8d0c4; line-height: 1.5; margin: 4px 0; }
+.title-hero { display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,216,74,.4); border-radius: 10px; padding: 8px 14px; text-align: left; }
+.title-hero img { width: 56px; height: 56px; object-fit: contain; }
+.title-hero b { display: block; font-size: 18px; color: #ffd84a; } .title-hero small { color: #c8c0b4; }
+.title-screen .big.play { width: 100%; }
+.title-steps { text-align: left; color: #d8d0c4; line-height: 1.6; padding-left: 22px; margin: 0; }
+.title-ctrl { font-size: 12px; }
+.create .step { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; background: #ffd84a; color: #111; align-items: center; justify-content: center; font-size: 13px; margin-right: 6px; }

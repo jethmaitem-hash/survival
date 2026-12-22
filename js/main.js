@@ -43,7 +43,7 @@ const App = {
     const next = () => {
       if (i >= steps.length) {
         bar.style.width = '100%'; txt.textContent = 'Ready';
-        setTimeout(() => { const L = document.getElementById('loading'); L.classList.add('done'); setTimeout(() => L.remove(), 700); UI.showHeroes(true); }, 150);
+        setTimeout(() => { const L = document.getElementById('loading'); L.classList.add('done'); setTimeout(() => L.remove(), 700); UI.showTitle(); }, 150);
         requestAnimationFrame((t) => { this.last = t; this.loop(t); });
         return;
       }

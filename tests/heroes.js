@@ -4,6 +4,10 @@ module.exports = {
   async run(pg, shot, log) {
     const cur = () => pg.evaluate(() => UI.cur);
     log('first screen:', await cur());
+    if (await cur() !== 'title') throw new Error('FAIL first screen should be the title');
+    await shot('heroes_title_new');
+    await pg.click('[data-act="titlePlay"]'); await pg.waitForTimeout(200);
+    if (await cur() !== 'create') throw new Error('FAIL title play -> create');
     await shot('heroes_create');
     // pick mage, type a name, create
     await pg.click('[data-act="pickBase"][data-arg="mage"]');
@@ -30,8 +34,10 @@ module.exports = {
     s = await pg.evaluate(() => ({ hero: Save.data.hero.name, cls: Save.data.currentClass, coins: Save.data.coins, lvl: Save.data.level, best: towerData().best }));
     log('switched back:', JSON.stringify(s));
     // persist across reload
-    await pg.reload(); await pg.waitForFunction(() => typeof UI !== 'undefined' && UI.cur === 'heroes');
-    await pg.waitForTimeout(900);
+    await pg.reload(); await pg.waitForFunction(() => typeof UI !== 'undefined' && UI.cur === 'title');
+    await pg.waitForTimeout(900); await shot('heroes_title_return');
+    log('title (returning):', await pg.evaluate(() => [!!document.querySelector('.title-hero'), document.querySelector('[data-act="titlePlay"]').textContent].join(' ')));
+    await pg.click('[data-act="titleHeroes"]'); await pg.waitForTimeout(200);
     await shot('heroes_launch');
     s = await pg.evaluate(() => ({ cur: UI.cur, title: document.querySelector('header h2').textContent, enter: document.querySelectorAll('[data-act="selectHero"]').length, hero: Save.data.hero.name, coins: Save.data.coins, heroes: Save.heroes().map((h) => h.name + ':' + h.rec.level) }));
     log('after reload (launch screen):', JSON.stringify(s));
