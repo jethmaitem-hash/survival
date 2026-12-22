@@ -73,18 +73,29 @@ const UI = {
   showTitle() {
     const h = Save.data.hero, n = Save.heroes().length;
     const K = h ? CLASSES[Save.data.currentClass] : null, t = h ? (Save.data.tower || {}) : {};
+    const best = t.best || 0, pct = Math.min(100, best / TOWER_FLOORS * 100);
     this.cur = 'title';
+    const feats = `<div class="title-feats"><span>🏰 <b>${TOWER_FLOORS}</b> floors</span><span>👑 <b>${TOWER_FLOORS / 10}</b> guardians</span><span>✦ <b>${Object.keys(CLASSES).length}</b> classes</span></div>`;
+    const logo = `<div class="title-logo"><div class="logo-crest"><span class="sw l">🗡️</span><span class="gem">◆</span><span class="sw r">🗡️</span></div><h1><span>LAST</span> <span>STAND</span></h1><p>ENDLESS FANTASY SURVIVAL</p></div>`;
     this.root.innerHTML = `<div class="screen title-screen"><div class="content">
-      <div class="title-logo"><h1>LAST STAND</h1><p>ENDLESS FANTASY SURVIVAL</p></div>
-      <p class="title-pitch">The Hollow Tower rises over a dying realm. Climb its <b>300 floors</b>, cut through the horde, defeat the guardian of every tenth floor, and grow your hero from a simple fighter into a legend.</p>
-      ${h ? `<div class="title-hero"><img src="${this.heroImg(Save.data.currentClass, true)}"><div><b>${esc(h.name)}</b><small>${esc(K.name)} · Lv ${Save.data.level} · Best floor ${t.best || 0}</small></div></div>
-        <button class="big play" data-act="titlePlay">▶ CONTINUE</button>
-        <button class="wide" data-act="titleHeroes">Switch or create hero <small>${n} hero${n === 1 ? '' : 'es'}</small></button>`
-      : `<button class="big play" data-act="titlePlay">▶ START YOUR ADVENTURE</button>
-        <ol class="title-steps"><li><b>Create a hero</b>: pick a class and a name.</li><li><b>Enter the tower</b>: move, and your hero attacks on their own; use your skills.</li><li><b>Grow</b>: choose upgrades as you level, find gear, unlock new classes.</li></ol>`}
-      <p class="hint title-ctrl">📱 Left thumb moves · skill buttons on the right &nbsp;·&nbsp; ⌨️ WASD / mouse · E, Q, Space</p>
+      ${logo}
+      ${h ? `<div class="title-hero">
+          <canvas id="menu-hero" width="360" height="360"></canvas>
+          <div class="th-info"><b>${esc(h.name)}</b><small style="color:${TIER_COLORS[K.tier]}">${esc(K.name)} · Tier ${K.tier}</small><small>Lv ${Save.data.level} · CP ${fmt(Prog.power(Save.data.currentClass))}</small>
+            <div class="tw-bar"><i style="width:${pct.toFixed(1)}%"></i></div><small class="tw-txt">Tower: best floor <b>${best}</b> / ${TOWER_FLOORS}</small></div>
+        </div>
+        <button class="big play glow" data-act="titlePlay">▶ CONTINUE</button>
+        <button class="wide ghost" data-act="titleHeroes">Switch or create hero <small>${n} hero${n === 1 ? '' : 'es'}</small></button>
+        ${feats}`
+      : `<p class="title-pitch">The Hollow Tower rises over a dying realm. <b>Climb it.</b></p>
+        <div class="title-classes">${BASE_CLASSES.map((id, i) => `<div style="--d:${i * 0.25}s"><img src="${this.heroImg(id, true)}"><small>${esc(CLASSES[id].name)}</small></div>`).join('')}</div>
+        <button class="big play glow" data-act="titlePlay">▶ START YOUR ADVENTURE</button>
+        ${feats}
+        <div class="title-steps"><span><i>1</i>Create a hero</span><span><i>2</i>Climb the tower</span><span><i>3</i>Grow into a legend</span></div>`}
+      <p class="hint title-ctrl">📱 Left thumb moves · skills on the right &nbsp;·&nbsp; ⌨️ WASD · E · Q · Space · T target</p>
       </div></div>`;
     this.root.classList.add('on'); document.body.classList.add('menu');
+    App.menuHeroCanvas = document.getElementById('menu-hero');
     this.talentNotice();
   },
   // one-time notice when old per-class skill trees were merged into the hero talent tree
@@ -134,12 +145,14 @@ const UI = {
     const rec = Prog.classRec(d.currentClass), t = towerData();
     this.root.innerHTML = `<div class="screen mainmenu">
       <div class="title"><h1>LAST STAND</h1><p>ENDLESS FANTASY SURVIVAL</p></div>
+      ${(() => { const nb = Math.floor((t.best || 0) / 10) * 10 + 10, msg = evoReady ? ['✦', 'A class evolution is ready!', 'classes'] : d.sp > 0 ? ['◆', `${d.sp} talent point${d.sp > 1 ? 's' : ''} to spend`, 'skills'] : ['👑', `Next guardian: floor ${Math.min(TOWER_FLOORS, nb)}`, 'play']; return `<button class="menu-goal" data-act="go" data-arg="${msg[2]}"><i>${msg[0]}</i>${msg[1]}</button>`; })()}
       <div class="menu-hero" data-act="go" data-arg="character">
         <canvas id="menu-hero" width="360" height="360"></canvas>
         <div class="hero-tag"><b>${esc(d.hero.name)}</b><small style="color:${TIER_COLORS[C.tier]}">${esc(C.name)} · Tier ${C.tier} · Rank ${rec.rank} ${rankTitle(rec.rank)}</small><small>Lv ${d.level} · CP ${fmt(Prog.power(d.currentClass))} · Best floor ${t.best || 0}</small></div>
       </div>
       <div class="menu-buttons">
-        <button class="big play" data-act="go" data-arg="play">▶ PLAY ${t.best > 1 ? `<small>continue from floor ${t.best}</small>` : ''}</button>
+        <div class="tw-bar wide-bar" title="Tower progress"><i style="width:${Math.min(100, (t.best || 0) / TOWER_FLOORS * 100).toFixed(1)}%"></i><span>Floor ${t.best || 0} / ${TOWER_FLOORS}</span></div>
+        <button class="big play glow" data-act="go" data-arg="play">▶ PLAY ${t.best > 1 ? `<small>continue from floor ${t.best}</small>` : ''}</button>
         <div class="hero-panel"><h3>${esc(d.hero.name)}'s development</h3>
         <div class="grid2">
           <button data-act="go" data-arg="classes" class="${evoReady ? 'notify' : ''}">${this.icon('skillpt', '#c060ff')}Class Development${evoReady ? '<i class="dot"></i>' : ''}</button>
