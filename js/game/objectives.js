@@ -101,17 +101,16 @@ Object.assign(Game.prototype, {
     const sx = p.x, sy = p.y - 40;
     const shards = 1 + Math.floor(w / 10);
     switch (tr.type) {
-      case 'bounty': this.spawnPickup('goldchest', sx, sy); this.spawnPickup('shard', sx + 20, sy, shards); break;
-      case 'shrine': this.healPlayer(p.stats.maxHp * 0.4); this.chestQueue.push('chest'); this.spawnPickup('ultorb', sx, sy); this.spawnPickup('shard', sx + 20, sy, shards); break;
-      case 'totems': { const e = tr.targets[tr.targets.length - 1]; this.spawnPickup('legendchest', e.x, e.y); this.spawnPickup('shard', e.x + 20, e.y, shards + 1); break; }
+      case 'bounty': for (let i = 0; i < 12; i++) this.spawnPickup('coin', sx + rand(-50, 50), sy + rand(-40, 40), Math.ceil((4 + w) * p.stats.goldMult)); this.spawnPickup('shard', sx + 20, sy, shards); break;
+      case 'shrine': this.healPlayer(p.stats.maxHp * 0.4); this.addBuff('blessing', 30, { atkPct: 0.15 }, { name: 'Blessing', icon: 'star', color: '#ffe080' }); this.spawnPickup('ultorb', sx, sy); this.spawnPickup('shard', sx + 20, sy, shards); break;
+      case 'totems': { const e = tr.targets[tr.targets.length - 1]; this.spawnPickup('item', e.x, e.y, genItem(w + 3, p.stats.rareDrop + 0.5, rollRarity(1, 'rare'), null, this.lootArch())); this.spawnPickup('shard', e.x + 20, e.y, shards + 1); break; }
       case 'goblin': {
         const e = tr.targets[0];
         for (let i = 0; i < 20; i++) this.spawnPickup('coin', e.x + rand(-50, 50), e.y + rand(-50, 50), Math.ceil((4 + w) * p.stats.goldMult));
-        this.spawnPickup('goldchest', e.x, e.y);
         this.spawnPickup('item', e.x - 20, e.y, genItem(w + 2, p.stats.rareDrop + 0.5, null, null, this.lootArch()));
         break;
       }
-      case 'slaughter': this.addBuff('bloodlust', 15, { atkPct: 0.35, atkSpd: 0.2 }, { name: 'Bloodlust', icon: 'atk', color: '#ff4040' }); this.spawnPickup('goldchest', sx, sy); break;
+      case 'slaughter': this.addBuff('bloodlust', 15, { atkPct: 0.35, atkSpd: 0.2 }, { name: 'Bloodlust', icon: 'atk', color: '#ff4040' }); for (let i = 0; i < 12; i++) this.spawnPickup('coin', sx + rand(-50, 50), sy + rand(-40, 40), Math.ceil((4 + w) * p.stats.goldMult)); break;
     }
     this.banner('TRIAL COMPLETE', `${T.name} — reward earned`, '#60ff90', 2.4);
     AudioSys.play('chest');

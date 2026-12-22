@@ -418,3 +418,27 @@ body.lefty .joy-hint { left: auto; right: calc(var(--sar) + 90px); transform: tr
 .specs { margin: 8px 0 12px; }
 .spec-row { border-left: 3px solid var(--pc); padding: 4px 8px; margin: 4px 0; background: rgba(255,255,255,0.04); border-radius: 4px; }
 .spec-row small { display: block; opacity: 0.8; }
+
+/* build 12: upgrade hierarchy */
+.card .pathline { display: block; width: 100%; text-align: center; margin-top: 2px; font-size: 11px; line-height: 1.5; color: #cfd6e6; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 4px; }
+.card .pathline strong { color: var(--pc); }
+.pathline i { font-style: normal; padding: 0 4px; border-radius: 3px; background: rgba(255,255,255,0.08); }
+.pathline i.here { background: var(--pc); color: #111; font-weight: 700; }
+.pathline i.lock { opacity: 0.55; }
+.pathline u { text-decoration: none; opacity: 0.5; margin: 0 2px; }
+.utree { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 900px; max-height: 70vh; overflow-y: auto; }
+.tcol { border: 1px solid var(--pc); border-radius: 8px; padding: 6px; background: rgba(0,0,0,0.3); }
+.tcol h4 { color: var(--pc); margin: 0 0 6px; font-size: 14px; }
+.tcol h4 small { font-size: 9px; background: var(--pc); color: #111; padding: 1px 4px; border-radius: 3px; margin-left: 2px; }
+.tcol h5 { margin: 4px 0; font-size: 11px; color: #ffe08a; }
+.tcol h5 small { display: block; color: #9aa4b8; font-weight: normal; }
+.tt.locked { opacity: 0.5; }
+.tlink { text-align: center; color: var(--pc); font-size: 11px; line-height: 1; }
+.tn { display: flex; justify-content: space-between; gap: 4px; font-size: 11px; padding: 3px 5px; margin: 2px 0; border-radius: 4px; background: rgba(255,255,255,0.05); }
+.tn.own { background: color-mix(in srgb, var(--pc) 30%, transparent); }
+.tn.offer { outline: 2px solid #ffd84a; }
+.tn span { opacity: 0.8; }
+.offer-k { color: #ffd84a; }
+@media (max-width: 560px) { .utree { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .card .pathline { grid-column: 2; text-align: left; } .card:has(.pathline) { grid-template-areas: 'ic tag' 'ic b' 'ic span' 'ic path' 'ic em' !important; } .card .pathline { grid-area: path; } }
+.pathline i, .pathline u { font-size: 11px !important; flex: none !important; }

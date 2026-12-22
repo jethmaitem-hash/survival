@@ -46,7 +46,18 @@ module.exports = { device: 'iPhone 13', async run(pg, shot, log) {
     out.knightDefShare = +(fav / tot).toFixed(2); if (fav / tot < 0.36) F('specialty favour');
     // every Advanced class has a specialty
     for (const C of Object.values(CLASSES)) if (C.tier >= 2 && !specialtyOf(C.id)) F('no specialty ' + C.id);
-    App.game && App.game.end && 0;
+    // one chest per floor: ordinary, elite and champion kills drop none; the Floor Captain drops the Stage Chest
+    g = start('warrior');
+    for (let i = 0; i < 600; i++) { const e = g.spawnEnemy('zombie', g.player.x + 200, g.player.y, { force: true }); e.elite = i % 5 === 0; if (i % 50 === 0) { e.champion = true; e.elite = true; } g.killEnemy(e); }
+    out.randomChests = g.pickups.filter((k) => k.type.endsWith('chest')).length; if (out.randomChests) F('random chests');
+    const cap = g.spawnEnemy('zombie', g.player.x + 200, g.player.y, { force: true }); cap.elite = true; cap.captain = true; g.killEnemy(cap);
+    if (g.pickups.filter((k) => k.type.endsWith('chest')).length !== 1) F('captain stage chest');
+    // level-up cards show their path line; the tree view lists every path
+    g.pickups.length = 0; g.enemies.length = 0; g.levelUpQueue = 0; g.chestQueue.length = 0;
+    UI.lvTreeOpen = false; UI.showLevelUp(g, 'level');
+    out.pathLines = document.querySelectorAll('.levelup .card .pathline').length;
+    UI.acts.lvTree.call(UI); out.treeCols = document.querySelectorAll('.utree .tcol').length; if (out.treeCols !== 3) F('tree cols');
+    UI.acts.lvTree.call(UI); if (!document.querySelector('.levelup .card')) F('tree back'); UI.hide(); g.paused = false;
     return out;
   });
   log(JSON.stringify(r));

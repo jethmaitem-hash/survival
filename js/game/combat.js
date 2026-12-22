@@ -158,11 +158,10 @@ Object.assign(Game.prototype, {
     if (chance((e.elite ? 0.3 : e.mods && e.mods.length ? 0.08 : 0.003) * rd)) this.spawnPickup('ultorb', e.x + rand(-10, 10), e.y);
     if (e.elite || (e.mods && e.mods.length)) {
       if (e.elite) this.spawnPickup('shard', e.x + 10, e.y, 1 + (e.mods.length > 1 ? 1 : 0));
-      // chests (an extra upgrade pick) and gear are rewards, not confetti: the Floor Captain is the floor's sure chest
-      if (!e.captain && chance((e.elite ? 0.12 : 0.015) * rd)) this.spawnPickup('goldchest', e.x, e.y);
+      // ONE chest per floor: the Floor Captain drops the Stage Chest (the guardian drops the Boss Chest). No random chests.
       if (chance((e.elite ? 0.07 : 0.012) * rd)) this.spawnPickup('item', e.x - 10, e.y, genItem(w, p.stats.rareDrop, null, null, this.lootArch()));
       if (e.captain) { this.spawnPickup(this.wave % 5 === 0 ? 'legendchest' : 'goldchest', e.x, e.y); this.spawnPickup('shard', e.x, e.y + 12, 1); }
-      else if (e.champion) { this.spawnPickup('legendchest', e.x, e.y); this.spawnPickup('shard', e.x, e.y + 12, 3); this.spawnPickup('ultorb', e.x - 14, e.y); }
+      else if (e.champion) { for (let i = 0; i < 10; i++) this.spawnPickup('coin', e.x + rand(-40, 40), e.y + rand(-40, 40), Math.ceil((4 + this.wave) * p.stats.goldMult)); this.spawnPickup('shard', e.x, e.y + 12, 3); this.spawnPickup('ultorb', e.x - 14, e.y); }
       if (e.bounty) this.spawnPickup('item', e.x - 10, e.y + 10, genItem(w + 2, p.stats.rareDrop + 0.5, chance(0.3) ? 'epic' : 'rare', null, this.lootArch()));
     }
     if (chance(0.0008 * rd)) this.spawnPickup('item', e.x, e.y, genItem(w, p.stats.rareDrop, null, null, this.lootArch()));
@@ -226,13 +225,13 @@ Object.assign(Game.prototype, {
         this.notify('BOMB!', '#ffd040', 'pickup:bomb'); break;
       }
       case 'invuln': this.addBuff('invuln', 6, null, { invuln: true }); this.notify('Invincible for 6s!', '#ffe060', 'pickup:invuln'); AudioSys.play('pickup'); break;
-      case 'goldchest': this.coins += Math.round((20 + this.wave * 8) * s.goldMult); this.chestQueue.push('chest'); AudioSys.play('chest'); this.notify('Gold Chest opened!', '#ffd040', 'pickup:goldchest'); break;
+      case 'goldchest': this.coins += Math.round((20 + this.wave * 8) * s.goldMult); this.chestQueue.push('chest'); AudioSys.play('chest'); this.notify('Stage Chest opened!', '#ffd040', 'pickup:goldchest'); break;
       case 'legendchest': case 'bosschest': {
         this.coins += Math.round((80 + this.wave * 25) * s.goldMult * (k.type === 'bosschest' ? 3 : 1));
         const it = genItem(this.wave + 5, s.rareDrop + 1, k.type === 'bosschest' ? (chance(0.4) ? 'legendary' : 'epic') : rollRarity(2, 'rare'), null, this.lootArch());
         this.addItem(it); this.chestQueue.push('legend');
         if (k.type === 'bosschest') this.addItem(genItem(this.wave + 5, s.rareDrop + 1, rollRarity(2, 'rare'), null, this.lootArch())); AudioSys.play('chest');
-        this.notify(k.type === 'bosschest' ? 'Boss Chest opened!' : 'Legendary Chest opened!', '#ff9a20', 'pickup:' + k.type); break;
+        this.notify(k.type === 'bosschest' ? 'Boss Chest opened!' : 'Legendary Stage Chest opened!', '#ff9a20', 'pickup:' + k.type); break;
       }
       case 'item': this.addItem(k.val); AudioSys.play('pickup'); break;
       case 'ultorb': p.ult = Math.min(100, p.ult + 25); p.abilityCd = 0; this.notify('Ability Crystal: ability ready, +25% ultimate', '#c080ff', 'pickup:ultorb'); AudioSys.play('pickup'); this.fx.ring(p.x, p.y - 15, 70, '#c080ff', 0.4, 4); break;

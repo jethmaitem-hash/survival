@@ -251,6 +251,7 @@ const UI = {
     choose(i) { this.pickChoice(+i); },
     ascend(id) { const g = App.game; if (!g) return; this.hide(); g.paused = false; if (id === 'stay') g.declineAscension(); else g.ascend(id); Input.st.lmb = false; },
     equipFound(id) { const g = App.game; if (!g) return; if (g.equipFound(id)) AudioSys.play('buy'); this.showPause(g); },
+    lvTree() { this.lvTreeOpen = !this.lvTreeOpen; this.renderLevelUp(); },
     reroll() { const g = App.game; if (!g || g.rerolls <= 0) return; g.rerolls--; this.lvChoices = g.rollChoices(this.lvKind); this.renderLevelUp(); },
     resume() { this.resumeGame(); },
     pauseSettings() { this.showPauseSettings(); },
@@ -651,15 +652,55 @@ const UI = {
   },
   renderLevelUp() {
     const g = App.game, kind = this.lvKind;
-    const title = kind === 'legend' ? 'LEGENDARY TREASURE' : kind === 'chest' ? 'GOLD CHEST' : 'LEVEL UP!';
+    if (this.lvTreeOpen) return this.renderUpgradeTree(g);
+    const title = kind === 'legend' ? 'LEGENDARY TREASURE' : kind === 'chest' ? 'STAGE CHEST' : 'LEVEL UP!';
     const sub = kind === 'level' ? `Level ${g.player.level} — choose an upgrade` : 'Choose your reward';
     this.cur = 'levelup';
     this.root.innerHTML = `<div class="overlay levelup ${kind}"><h2>${title}</h2><p>${sub}</p><div class="cards">${this.lvChoices.map((c, i) => {
       const I = g.choiceInfo(c);
-      return `<button class="card r-${I.rarity} ${I.evo ? 'evo' : ''}" data-act="choose" data-arg="${i}" style="--rc:${I.color}"><i class="key">${i + 1}</i><small class="tag">${esc(I.tag)}</small>${this.icon(I.icon, I.color, 'ico lg')}<b>${esc(I.title)}</b><span>${esc(I.desc)}</span><em>${RARITY[I.rarity] ? RARITY[I.rarity].name : ''}${I.lvl ? ' · ' + esc(I.lvl) : ''}</em></button>`;
+      return `<button class="card r-${I.rarity} ${I.evo ? 'evo' : ''}" data-act="choose" data-arg="${i}" style="--rc:${I.color}"><i class="key">${i + 1}</i><small class="tag">${esc(I.tag)}</small>${this.icon(I.icon, I.color, 'ico lg')}<b>${esc(I.title)}</b><span>${esc(I.desc)}</span>${c.type === 'card' ? this.cardPathLine(g, c) : ''}<em>${RARITY[I.rarity] ? RARITY[I.rarity].name : ''}${I.lvl ? ' · ' + esc(I.lvl) : ''}</em></button>`;
     }).join('')}</div>
-      <div class="row"><button class="${g.rerolls > 0 ? '' : 'disabled'}" data-act="reroll">↻ Reroll (${g.rerolls})</button></div>
+      <div class="row"><button data-act="lvTree">🌳 Upgrade Tree</button><button class="${g.rerolls > 0 ? '' : 'disabled'}" data-act="reroll">↻ Reroll (${g.rerolls})</button></div>
       ${this.buildSummary(g)}</div>`;
+    this.root.classList.add('on');
+  },
+  // where a card leads: its place in the path hierarchy and what this pick moves you toward
+  cardPathLine(g, c) {
+    const C = CARD_BY_ID[c.id]; if (!C || C.spoils || C.tier === 'spec') return '';
+    const arch = C.arch, P = CLASS_PATHS[arch][C.path], T = g.player.cls.tier, R = ['', 'I', 'II', 'III'];
+    const steps = [1, 2, 3].map((t) => { const open = t === 1 || g.tierOpen(C.path, t), here = t === C.tier; return `<i class="${here ? 'here' : open ? 'open' : 'lock'}">${open ? '' : '🔒'}${R[t]}</i>`; }).join('<u>›</u>');
+    let next = '';
+    if (C.tier === 1) {
+      const n = g.pathRanks(C.path, 1);
+      if (!g.tierOpen(C.path, 2)) next = n + 1 >= 3 ? (T >= 2 ? 'Unlocks Tier II techniques!' : `Tier II: ${Math.min(3, n + 1)}/3 ranks ✔ · needs an Advanced class`) : `Tier II: ${n + 1}/3 ranks`;
+    } else if (C.tier === 2) {
+      const n = g.pathRanks(C.path, 2);
+      if (!g.tierOpen(C.path, 3)) next = n + 1 >= 2 ? (T >= 3 ? 'Unlocks the Keystone!' : 'Keystone: 2/2 ✔ · needs an Elite class') : `Keystone: ${n + 1}/2 ranks`;
+    } else next = 'Path keystone';
+    if (!next) next = C.tier === 1 ? (g.tierOpen(C.path, 3) ? 'All tiers open' : 'Tier II open · next: 2 Tier II ranks → Keystone') : 'Keystone open';
+    const el = PATH_ELEMENT[arch][C.path]; let att = '';
+    if (el && g.player.attuned !== el) { const w = g.pathRanks(C.path, 1) + g.pathRanks(C.path, 2) * 2 + g.pathRanks(C.path, 3) * 3, add = C.tier; if (w + add >= 3) att = ` · ${ELEMENT_INFO[el].icon} attunes ${ELEMENT_INFO[el].name}`; }
+    return `<small class="pathline" style="--pc:${P.color}"><strong>${esc(P.name)}</strong> ${steps}<br>${next}${att}</small>`;
+  },
+  // the whole in-run upgrade hierarchy of the hero's class line: owned ranks, offered cards, locks
+  renderUpgradeTree(g) {
+    const p = g.player, arch = p.cls.arch, R = ['', 'I', 'II', 'III'], offered = new Set(this.lvChoices.filter((c) => c.type === 'card').map((c) => c.id));
+    const req = { 2: 'Advanced class + 3 Tier I ranks', 3: 'Elite class + 2 Tier II ranks' };
+    const cols = PATH_IDS.map((pid) => {
+      const P = CLASS_PATHS[arch][pid], el = PATH_ELEMENT[arch][pid], EL = el && ELEMENT_INFO[el];
+      const tiers = [3, 2, 1].map((t) => {
+        const open = t === 1 || g.tierOpen(pid, t), cards = RUN_CARDS[arch].filter((c) => c.path === pid && c.tier === t && !c.spoils);
+        const have = g.pathRanks(pid, t);
+        return `<div class="tt ${open ? '' : 'locked'}"><h5>${open ? '' : '🔒 '}Tier ${R[t]} <small>${t === 1 ? `${have} ranks` : open ? `${have} ranks` : req[t]}</small></h5>${cards.map((c) => {
+          const n = p.upgrades[c.id] || 0;
+          return `<div class="tn ${n ? 'own' : ''} ${offered.has(c.id) ? 'offer' : ''}" title="${esc(cardText(c, 'common'))}"><b>${esc(c.name)}</b><span>${n}/${c.max}</span></div>`;
+        }).join('')}</div>`;
+      }).join('<div class="tlink">▲</div>');
+      const specs = g.branchCards().filter((c) => c.path === pid).map((c) => `<div class="tn spec ${(p.upgrades[c.id] || 0) ? 'own' : ''} ${offered.has(c.id) ? 'offer' : ''}"><b>${esc(c.name)}</b><span>${p.upgrades[c.id] || 0}/${c.max}</span></div>`).join('');
+      return `<div class="tcol" style="--pc:${P.color}"><h4>${EL ? EL.icon + ' ' : ''}${esc(P.name)}${p.attuned && p.attuned === el ? ' <small>ATTUNED</small>' : ''}${p.specialty && p.specialty.path === pid ? ' <small>★ specialty</small>' : ''}</h4>${tiers}${specs ? `<h5>Specialization</h5>${specs}` : ''}</div>`;
+    }).join('');
+    this.root.innerHTML = `<div class="overlay levelup tree"><h2>UPGRADE TREE</h2><p>${esc(p.cls.name)} · build upward: Tier I → Tier II → Keystone. <b class="offer-k">Gold</b> = offered now.</p>
+      <div class="utree">${cols}</div><div class="row"><button class="big gold" data-act="lvTree">◀ Back to choices</button></div></div>`;
     this.root.classList.add('on');
   },
   pickChoice(i) {

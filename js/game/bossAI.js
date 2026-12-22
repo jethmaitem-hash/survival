@@ -345,7 +345,7 @@ Object.assign(Game.prototype, {
       for (let i = 0; i < 6; i++) this.spawnXp(e.x + rand(-50, 50), e.y + rand(-50, 50), B.xp * (1 + this.wave * 0.05) / 6);
       this.spawnPickup('potion', e.x - 30, e.y + 20);
       this.spawnPickup('ultorb', e.x + 30, e.y + 20);
-      for (let i = 0; i < e.affixes.length; i++) this.spawnPickup('goldchest', e.x + rand(-50, 50), e.y + rand(30, 60));
+      for (let i = 0; i < e.affixes.length * 6; i++) this.spawnPickup('coin', e.x + rand(-60, 60), e.y + rand(30, 70), Math.ceil((5 + this.wave) * p.stats.goldMult)); // affixes pay out coins (one chest per floor)
     });
     this.onBossDefeated(e);
   },
