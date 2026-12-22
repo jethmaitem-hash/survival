@@ -5,6 +5,8 @@
 // achievements, settings; in-run overlays: level-up, pause, game over.
 // =====================================================================
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// screens that belong to the active hero (their header shows the hero's name)
+const HERO_SCREENS = ['classes', 'skills', 'equipment', 'armory', 'character', 'story', 'achievements', 'play'];
 const UI = {
   root: null, cur: null, stack: [],
   heroCache: {},
@@ -37,8 +39,10 @@ const UI = {
   },
   screen(id, title, body, opts = {}) {
     this.cur = id;
+    const h = Save.data.hero;
+    if (h && HERO_SCREENS.includes(id)) title = `<small class="who">${esc(h.name)}</small>${title}`;
     this.root.innerHTML = `<div class="screen ${id}">
-      <header>${opts.noBack ? '' : `<button class="back" data-act="back">‹</button>`}<h2>${title}</h2>${this.currency()}</header>
+      <header>${opts.noBack ? '' : `<button class="back" data-act="back">‹</button>`}<h2>${title}</h2>${id === 'heroes' || id === 'create' ? '' : this.currency()}</header>
       <div class="content">${body}</div></div>`;
     this.root.classList.add('on');
     document.body.classList.add('menu');
@@ -81,17 +85,21 @@ const UI = {
           <p class="hint">Class line: ${lines.map(esc).join(' → ')}</p></div></div></section>
       <button class="big play sticky" data-act="createHero">✦ CREATE ${esc(K.name.toUpperCase())}</button>`, { noBack: first });
   },
-  showHeroes() {
+  showHeroes(launch) {
     const list = Save.heroes();
+    if (!list.length) return this.showCreate(true);
+    this.heroLaunch = !!launch;
     const cards = list.map((h) => {
-      const r = h.rec, K = CLASSES[r.currentClass] || CLASSES[h.base], t = (r.tower || {});
+      const r = h.rec, K = CLASSES[r.currentClass] || CLASSES[h.base], t = (r.tower || {}), rk = ((r.classes || {})[r.currentClass] || {}).rank || 1;
       const cp = h.active ? Prog.power(r.currentClass) : r.cpCache || 0;
-      return `<div class="hero-slot ${h.active ? 'sel' : ''}"><img src="${this.heroImg(r.currentClass || h.base)}"><div class="hs-info"><b>${esc(h.name)}</b><small style="color:${TIER_COLORS[K.tier]}">${esc(K.name)} · Tier ${K.tier}</small>
-        <small>Lv ${r.level} · CP ${fmt(cp)} · Floor ${t.best || 0}/${TOWER_FLOORS}</small></div>
-        <div class="hs-btns">${h.active ? '<span class="tag">Active</span>' : `<button class="gold" data-act="selectHero" data-arg="${h.id}">Select</button>`}<button class="danger sm" data-act="deleteHero" data-arg="${h.id}">✕</button></div></div>`;
+      const main = h.active && !launch ? '<span class="tag">Playing</span>' : `<button class="gold" data-act="selectHero" data-arg="${h.id}">${launch ? 'Enter' : 'Select'}</button>`;
+      return `<div class="hero-slot ${h.active ? 'sel' : ''}"><img src="${this.heroImg(r.currentClass || h.base)}"><div class="hs-info"><b>${esc(h.name)}</b><small style="color:${TIER_COLORS[K.tier]}">${esc(K.name)} · Tier ${K.tier} · Rank ${rk} ${rankTitle(rk)}</small>
+        <small>Lv ${r.level} · CP ${fmt(cp)} · Best floor ${t.best || 0} · ${fmt(r.coins || 0)} coins</small></div>
+        <div class="hs-btns">${main}${launch ? '' : `<button class="danger sm" data-act="deleteHero" data-arg="${h.id}">✕</button>`}</div></div>`;
     }).join('');
-    this.screen('heroes', 'Heroes', `<p class="hint">Each hero has its own level, class line, skills, gear, coins, story and tower record.</p>${cards}
-      ${list.length < MAX_HEROES ? `<button class="big" data-act="newHero">+ Create a new hero</button>` : `<p class="hint">Hero slots full (${MAX_HEROES}).</p>`}`);
+    this.screen('heroes', launch ? 'Choose Your Hero' : 'Heroes', `<p class="hint">Each hero has its own class development, skill tree, equipment, armory, coins, story and tower floors.</p>${cards}
+      ${list.length < MAX_HEROES ? `<button class="big" data-act="newHero">+ Create a new hero <small>${list.length}/${MAX_HEROES}</small></button>` : `<p class="hint">Hero slots full (${MAX_HEROES}).</p>`}
+      ${launch ? '<button class="wide" data-act="go" data-arg="heroes">Manage heroes (delete)</button>' : ''}`, { noBack: launch });
   },
   showMenu() {
     if (!Save.data.hero) return this.showCreate(true);
@@ -100,27 +108,29 @@ const UI = {
     const ach = ACHIEVEMENTS.filter((a) => d.achievements[a.id]).length;
     AudioSys.setMusic('menu');
     this.cur = 'menu';
+    const rec = Prog.classRec(d.currentClass), t = towerData();
     this.root.innerHTML = `<div class="screen mainmenu">
       <div class="title"><h1>LAST STAND</h1><p>ENDLESS FANTASY SURVIVAL</p></div>
-      <div class="menu-hero" data-act="go" data-arg="classes">
+      <div class="menu-hero" data-act="go" data-arg="character">
         <canvas id="menu-hero" width="360" height="360"></canvas>
-        <div class="hero-tag"><b>${esc(d.hero.name)}</b><small style="color:${TIER_COLORS[C.tier]}">${esc(C.name)} · Tier ${C.tier}</small><small>Lv ${d.level} · CP ${fmt(Prog.power(d.currentClass))}</small></div>
+        <div class="hero-tag"><b>${esc(d.hero.name)}</b><small style="color:${TIER_COLORS[C.tier]}">${esc(C.name)} · Tier ${C.tier} · Rank ${rec.rank} ${rankTitle(rec.rank)}</small><small>Lv ${d.level} · CP ${fmt(Prog.power(d.currentClass))} · Best floor ${t.best || 0}</small></div>
       </div>
       <div class="menu-buttons">
-        <button class="big play" data-act="go" data-arg="play">▶ PLAY</button>
-        <button class="wide" data-act="go" data-arg="heroes">${this.icon('star', '#ffd84a')}Heroes <small>switch or create</small></button>
+        <button class="big play" data-act="go" data-arg="play">▶ PLAY ${t.best > 1 ? `<small>continue from floor ${t.best}</small>` : ''}</button>
+        <div class="hero-panel"><h3>${esc(d.hero.name)}'s development</h3>
         <div class="grid2">
-          <button data-act="go" data-arg="character">${this.icon('hp', '#ff7070')}Character</button>
           <button data-act="go" data-arg="classes" class="${evoReady ? 'notify' : ''}">${this.icon('skillpt', '#c060ff')}Class Development${evoReady ? '<i class="dot"></i>' : ''}</button>
           <button data-act="go" data-arg="skills" class="${d.sp > 0 ? 'notify' : ''}">${this.icon('ability', '#60d0ff')}Skill Tree${d.sp > 0 ? `<i class="dot">${d.sp}</i>` : ''}</button>
+          <button data-act="go" data-arg="equipment">${this.icon('slot:chest', '#8a9ab0')}Equipment <small>${d.equipment.inv.length} in bag</small></button>
           <button data-act="go" data-arg="armory">${this.icon('w:rifle', '#d4a63a')}Armory</button>
-          <button data-act="go" data-arg="equipment">${this.icon('slot:chest', '#8a9ab0')}Equipment</button>
-          <button data-act="go" data-arg="achievements">${this.icon('trophy', '#ffd84a')}Achievements <small>${ach}/${ACHIEVEMENTS.length}</small></button>
+          <button data-act="go" data-arg="character">${this.icon('hp', '#ff7070')}Stats &amp; Records</button>
           <button data-act="go" data-arg="story">${this.icon('crown', '#ffd860')}Story <small>${shardCount()}/5 shards</small></button>
-        </div>
+          <button data-act="go" data-arg="achievements">${this.icon('trophy', '#ffd84a')}Achievements <small>${ach}/${ACHIEVEMENTS.length}</small></button>
+          <button data-act="go" data-arg="heroes">${this.icon('star', '#ffd84a')}Change Hero</button>
+        </div></div>
         <button class="wide" data-act="go" data-arg="settings">${this.icon('cdr', '#a0a0b0')}Settings</button>
       </div>
-      <div class="menu-foot">${this.currency()}<small>Tower floor ${towerData().best || 0}/${TOWER_FLOORS} · ${fmt(d.stats.totalKills)} kills · build ${GAME_BUILD}</small></div>
+      <div class="menu-foot">${this.currency()}<small>${esc(d.hero.name)} · ${fmt(d.stats.totalKills)} kills · ${Save.heroes().length} hero${Save.heroes().length > 1 ? 'es' : ''} · build ${GAME_BUILD}</small></div>
     </div>`;
     this.root.classList.add('on'); document.body.classList.add('menu');
     App.menuHeroCanvas = document.getElementById('menu-hero');
@@ -147,9 +157,9 @@ const UI = {
       this.toast(`${Save.data.hero.name} the ${CLASSES[base].name} joins the Last Stand!`); this.showMenu();
     },
     newHero() { this.createBase = null; this.createName = ''; this.showCreate(false); },
-    selectHero(id) { if (Save.switchHero(id)) { AudioSys.play('buy'); this.toast(`Now playing ${Save.data.hero.name}`); this.showMenu(); } },
+    selectHero(id) { if (Save.switchHero(id)) { AudioSys.play('buy'); this.heroLaunch = false; this.toast(`Now playing ${Save.data.hero.name}`); this.showMenu(); } },
     deleteHero(id) { const h = Save.heroes().find((x) => x.id === id); if (!h) return; this.modal(`<h3>Delete ${esc(h.name)}?</h3><p>This hero's level, classes, skills, gear, coins and tower record are lost forever.</p><div class="row"><button data-act="noop" data-close>Cancel</button><button class="danger" data-act="doDeleteHero" data-arg="${id}" data-close>Delete</button></div>`); },
-    doDeleteHero(id) { Save.deleteHero(id); this.closeModals(); if (Save.data.hero) this.showHeroes(); else this.showMenu(); },
+    doDeleteHero(id) { Save.deleteHero(id); this.closeModals(); if (Save.data.hero) this.showHeroes(); else this.showCreate(true); },
     // play setup
     mode(id) { Save.data.lastMode = id; this.showPlay(); },
     arena(id) { Save.data.arena = id; this.showPlay(); },
@@ -211,22 +221,25 @@ const UI = {
     },
     salvage(id) {
       const d = Save.data, i = d.equipment.inv.findIndex((x) => x.id === id); if (i < 0) return;
-      const it = d.equipment.inv[i], v = itemSalvage(it); d.equipment.inv.splice(i, 1); d.coins += v; Save.save();
+      const it = d.equipment.inv[i]; if (it.locked) return this.toast('Unlock the item first', '#ff6060');
+      const v = itemSalvage(it); d.equipment.inv.splice(i, 1); d.coins += v; Save.save();
       AudioSys.play('coin'); this.toast(`Salvaged for ${v} coins`); this.closeModals(); this.showEquipment();
     },
-    salvageCommons() {
-      const d = Save.data; let v = 0;
-      d.equipment.inv = d.equipment.inv.filter((it) => { if (it.rarity === 'common' && !it.unique) { v += itemSalvage(it); return false; } return true; });
-      d.coins += v; Save.save(); this.toast(`Salvaged commons for ${v} coins`); this.showEquipment();
+    salvageCommons(r) {
+      // bulk salvage up to a rarity; locked, unique and set items are always kept
+      const d = Save.data, max = ITEM_RARITY_ORDER.indexOf(r || 'common'); let v = 0, n = 0;
+      d.equipment.inv = d.equipment.inv.filter((it) => { if (ITEM_RARITY_ORDER.indexOf(it.rarity) <= max && !it.unique && !it.set && !it.locked) { v += itemSalvage(it); n++; return false; } return true; });
+      d.coins += v; Save.save(); AudioSys.play('coin'); this.toast(`Salvaged ${n} items for ${fmt(v)} coins`); this.showEquipment();
     },
+    lockItem(id) { const it = this.findItem(id); if (!it) return; it.locked = !it.locked; Save.save(); this.showItem(id); },
     // settings
     toggle(k) { const s = Save.data.settings; s[k] = !s[k]; Save.save(); this.applySettings(); this.showSettings(); },
     setOpt(arg) { const [k, v] = arg.split('|'); Save.data.settings[k] = isNaN(+v) ? v : +v; Save.save(); this.applySettings(); this.showSettings(); },
     exportSave() { const code = Save.export(); this.modal(`<h3>Export save</h3><p>Copy this code and keep it safe:</p><textarea readonly class="code">${code}</textarea><button data-act="noop" data-close>Close</button>`); const ta = document.querySelector('.code'); ta && ta.select(); },
     importSave() { this.modal(`<h3>Import save</h3><p>Paste a save code. Your current progress will be replaced.</p><textarea class="code" id="import-code"></textarea><div class="row"><button data-act="noop" data-close>Cancel</button><button class="gold" data-act="doImport">Import</button></div>`); },
     doImport() { const v = document.getElementById('import-code').value; if (Save.import(v)) { this.closeModals(); this.toast('Save imported'); this.applySettings(); this.showMenu(); } else this.toast('Invalid save code', '#ff6060'); },
-    resetSave() { this.modal(`<h3>Reset ALL progress?</h3><p>This permanently deletes your save. This cannot be undone.</p><div class="row"><button data-act="noop" data-close>Cancel</button><button class="danger" data-act="doReset" data-close>Delete everything</button></div>`); },
-    doReset() { Save.reset(); this.applySettings(); this.showMenu(); this.toast('Progress reset'); },
+    resetSave() { this.modal(`<h3>Reset ALL progress?</h3><p>This permanently deletes every hero and all their records. This cannot be undone.</p><div class="row"><button data-act="noop" data-close>Cancel</button><button class="danger" data-act="doReset" data-close>Delete everything</button></div>`); },
+    doReset() { Save.reset(); this.applySettings(); this.showCreate(true); this.toast('All heroes and progress reset'); },
     // in-run
     choose(i) { this.pickChoice(+i); },
     ascend(id) { const g = App.game; if (!g) return; this.hide(); g.paused = false; if (id === 'stay') g.declineAscension(); else g.ascend(id); Input.st.lmb = false; },
@@ -237,6 +250,7 @@ const UI = {
     abandon() { this.modal(`<h3>Abandon run?</h3><p>You keep the rewards earned so far.</p><div class="row"><button data-act="noop" data-close>Cancel</button><button class="danger" data-act="doAbandon" data-close>Abandon</button></div>`); },
     doAbandon() { const g = App.game; this.hide(); if (g) { g.paused = false; g.player.dead = true; g.endRun(false); } },
     retry() { const o = this.lastRunOpts; this.hide(); App.startRun(o); },
+    retryFloor(f) { const o = Object.assign({}, this.lastRunOpts, { startFloor: +f }); Save.data.towerStart = +f; Save.save(); this.hide(); App.startRun(o); },
     menu() { App.toMenu(); },
   },
   applySettings() { const s = Save.data.settings; AudioSys.setVolumes({ master: s.master, sfx: s.sfx, music: s.music }); App.onSettings && App.onSettings(); },
@@ -558,7 +572,7 @@ const UI = {
   findItem(id) { const d = Save.data; return d.equipment.inv.find((x) => x.id === id) || Object.values(d.equipment.slots).find((x) => x && x.id === id); },
   itemCard(it, equipped) {
     const C = CLASSES[Save.data.currentClass], incompat = it.slot === 'weapon' && it.arch && it.arch !== C.arch;
-    return `<button class="item ${incompat ? 'incompat' : ''}" data-act="item" data-arg="${it.id}" style="--rc:${RARITY[it.rarity].color}">${this.icon('slot:' + it.slot, RARITY[it.rarity].color)}<span><b>${esc(it.name)}${it.up ? ' +' + it.up : ''}</b><small>${RARITY[it.rarity].name} ${SLOT_NAMES[it.slot]}${it.arch ? ' · ' + CLASSES[it.arch].name : ''}${equipped ? ' · equipped' : ''}</small></span></button>`;
+    return `<button class="item ${incompat ? 'incompat' : ''}" data-act="item" data-arg="${it.id}" style="--rc:${RARITY[it.rarity].color}">${this.icon('slot:' + it.slot, RARITY[it.rarity].color)}<span><b>${it.locked ? '🔒 ' : ''}${esc(it.name)}${it.up ? ' +' + it.up : ''}</b><small>${RARITY[it.rarity].name} ${SLOT_NAMES[it.slot]}${it.arch ? ' · ' + CLASSES[it.arch].name : ''}${equipped ? ' · equipped' : ''}</small></span></button>`;
   },
   showEquipment() {
     const d = Save.data, f = this.eqFilter || 'all';
@@ -567,12 +581,14 @@ const UI = {
     const filt = ['all'].concat(SLOTS).map((s) => `<button class="${f === s ? 'sel' : ''}" data-act="eqFilter" data-arg="${s}">${s === 'all' ? 'All' : SLOT_NAMES[s].split(' ')[0]}</button>`).join('');
     // summary of equipment stats
     const tot = {}; for (const s of SLOTS) { const it = d.equipment.slots[s]; if (!it) continue; if (it.slot === 'weapon' && it.arch && it.arch !== CLASSES[d.currentClass].arch) continue; for (const k in it.stats) tot[k] = (tot[k] || 0) + it.stats[k] * itemStatMult(it); }
-    this.screen('equipment', 'Equipment', `<div class="eslots">${slots}</div>
+    const gs = SLOTS.reduce((a, s) => a + (d.equipment.slots[s] ? Game.prototype.itemPower(d.equipment.slots[s]) : 0), 0);
+    this.screen('equipment', 'Equipment', `<p class="gs">Gear Score <b>${fmt(gs)}</b> · Combat Power <b>${fmt(Prog.power(d.currentClass))}</b></p><div class="eslots">${slots}</div>
       <p class="hint">${Object.keys(tot).length ? 'Total: ' + Object.entries(tot).map(([k, v]) => statText(k, v)).join(' · ') : 'Equip items found in runs (chests, elites, bosses). Weapons only work for their class archetype.'}</p>
       ${Object.keys(EQ_SETS).filter((sid) => setPieces(d.equipment.slots, sid) > 0).map((sid) => this.setHtml(sid)).join('')}
       <section><h3>Inventory <small>${d.equipment.inv.length}/${INVENTORY_MAX}</small></h3><div class="seg tabs small">${filt}</div>
       <div class="inv">${inv.map((it) => this.itemCard(it)).join('') || '<p class="hint">No items yet.</p>'}</div>
-      ${d.equipment.inv.some((it) => it.rarity === 'common' && !it.unique) ? '<button class="wide" data-act="salvageCommons">Salvage all Common items</button>' : ''}</section>`);
+      <div class="row">${['common', 'rare', 'epic'].map((r) => `<button class="${d.equipment.inv.some((it) => ITEM_RARITY_ORDER.indexOf(it.rarity) <= ITEM_RARITY_ORDER.indexOf(r) && !it.unique && !it.set && !it.locked) ? '' : 'disabled'}" data-act="salvageCommons" data-arg="${r}">Salvage ≤ ${RARITY[r].name}</button>`).join('')}</div>
+      <p class="hint">Bulk salvage keeps locked 🔒, unique and set items.</p></section>`);
   },
   showItem(id) {
     const d = Save.data, it = this.findItem(id); if (!it) return;
@@ -589,7 +605,8 @@ const UI = {
       <div class="row">
         ${equipped ? `<button data-act="unequip" data-arg="${it.slot}">Unequip</button>` : `<button class="gold" data-act="equip" data-arg="${it.id}">Equip</button>`}
         ${it.up < MAX_ITEM_UP ? `<button class="${canUp ? '' : 'disabled'}" data-act="upgradeItem" data-arg="${it.id}">Upgrade +${it.up + 1}<small>${fmt(c.coins)}c${c.shard ? ' · ' + c.shard + ' shards' : ''}</small></button>` : '<button class="disabled">Max +10</button>'}
-        ${equipped ? '' : `<button class="danger" data-act="salvage" data-arg="${it.id}">Salvage<small>+${itemSalvage(it)}c</small></button>`}
+        ${equipped ? '' : `<button data-act="lockItem" data-arg="${it.id}">${it.locked ? 'Unlock' : '🔒 Lock'}</button>`}
+        ${equipped || it.locked ? '' : `<button class="danger" data-act="salvage" data-arg="${it.id}">Salvage<small>+${itemSalvage(it)}c</small></button>`}
       </div><button data-act="noop" data-close>Close</button>`);
   },
   // ===================================================================
@@ -717,6 +734,7 @@ const UI = {
     this.cur = 'gameover';
     document.body.classList.add('menu');
     const lines = [
+      ...(g.player.dead && g.lastHitBy ? [['Slain by', esc(g.lastHitBy)]] : []),
       [g.journey ? 'Highest floor' : 'Final wave', g.wave], ['Time survived', fmtTime(g.time)], ['Enemies defeated', fmt(g.kills)], ['Bosses defeated', g.bossKills],
       ['Level reached', g.player.level], ['Trials completed', R.trials], ['Max combo', g.maxCombo], ['Score', fmt(g.score) + (R.newBest ? ' <i class="new">NEW BEST</i>' : '')],
     ];
@@ -736,7 +754,7 @@ const UI = {
       ${R.ascUnlocked.length ? `<p class="evo-note">✦ Ascension complete! Unlocked: ${R.ascUnlocked.map((c) => esc(CLASSES[c].name)).join(', ')}</p>` : ''}
       ${R.ascFailed ? `<p class="evo-note fail">Ascension Trial for ${esc(CLASSES[R.ascFailed].name)} was not finished. Ascend again next run, or evolve from Class Development.</p>` : ''}
       ${R.evolution ? `<p class="evo-note">✦ A class evolution is available! Visit Class Development.</p>` : ''}
-      <div class="row"><button class="big gold" data-act="retry">↻ Retry</button><button class="big" data-act="menu">Main Menu</button></div></div>`;
+      <div class="row">${g.journey && !g.storyComplete && towerData().best > ((this.lastRunOpts && this.lastRunOpts.startFloor) || 1) ? `<button class="big gold" data-act="retryFloor" data-arg="${towerData().best}">▶ Continue from floor ${towerData().best}</button>` : ''}<button class="big ${g.journey && towerData().best > 1 ? '' : 'gold'}" data-act="retry">↻ Retry${g.journey ? ` floor ${(this.lastRunOpts && this.lastRunOpts.startFloor) || 1}` : ''}</button><button class="big" data-act="menu">Main Menu</button></div></div>`;
     this.root.classList.add('on');
   },
 };

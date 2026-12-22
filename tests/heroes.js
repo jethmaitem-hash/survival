@@ -30,9 +30,27 @@ module.exports = {
     s = await pg.evaluate(() => ({ hero: Save.data.hero.name, cls: Save.data.currentClass, coins: Save.data.coins, lvl: Save.data.level, best: towerData().best }));
     log('switched back:', JSON.stringify(s));
     // persist across reload
-    await pg.reload(); await pg.waitForFunction(() => typeof UI !== 'undefined' && UI.cur === 'menu');
-    s = await pg.evaluate(() => ({ hero: Save.data.hero.name, coins: Save.data.coins, heroes: Save.heroes().map((h) => h.name + ':' + h.rec.level) }));
-    log('after reload:', JSON.stringify(s));
+    await pg.reload(); await pg.waitForFunction(() => typeof UI !== 'undefined' && UI.cur === 'heroes');
+    await pg.waitForTimeout(900);
+    await shot('heroes_launch');
+    s = await pg.evaluate(() => ({ cur: UI.cur, title: document.querySelector('header h2').textContent, enter: document.querySelectorAll('[data-act="selectHero"]').length, hero: Save.data.hero.name, coins: Save.data.coins, heroes: Save.heroes().map((h) => h.name + ':' + h.rec.level) }));
+    log('after reload (launch screen):', JSON.stringify(s));
+    await pg.click(`[data-act="selectHero"][data-arg="${mageId}"]`);
+    s = await pg.evaluate(() => ({ cur: UI.cur, panel: document.querySelector('.hero-panel h3').textContent, btns: [...document.querySelectorAll('.hero-panel button')].map((b) => b.dataset.arg).join(',') }));
+    log('hub:', JSON.stringify(s));
+    await shot('heroes_hub');
+    await pg.evaluate(() => UI.acts.go.call(UI, 'classes'));
+    log('classes header:', await pg.evaluate(() => document.querySelector('header h2').textContent));
+    // equipment: gear score, lock, bulk salvage keeps locked
+    const eq = await pg.evaluate(() => {
+      const d = Save.data; d.equipment.inv = [genItem(10, 0, 'common', 'ring'), genItem(10, 0, 'common', 'helmet'), genItem(10, 0, 'rare', 'boots')];
+      d.equipment.slots.ring = genItem(20, 0, 'epic', 'ring');
+      const keep = d.equipment.inv[0].id; UI.showEquipment(); UI.acts.item.call(UI, keep); UI.acts.lockItem.call(UI, keep);
+      UI.closeModals(); UI.acts.salvageCommons.call(UI, 'rare');
+      return { gs: document.querySelector('.gs').textContent, left: d.equipment.inv.map((i) => i.rarity + (i.locked ? '(locked)' : '')) };
+    });
+    log('equipment:', JSON.stringify(eq));
+    await shot('heroes_equipment');
     // play screen: continue from last floor reached
     await pg.evaluate(() => { Save.data.lastMode = 'endless'; UI.showPlay(); });
     const floors = await pg.$$eval('[data-act="startFloor"]', (els) => els.map((e) => e.dataset.arg + (e.classList.contains('cont') ? '*' : '')));
@@ -59,7 +77,16 @@ module.exports = {
     });
     log('captain:', JSON.stringify(cap));
     await shot('heroes_run');
-    await pg.evaluate(() => { App.game.paused = true; });
+    // death screen: who killed you, continue from the best floor
+    const go = await pg.evaluate(async () => {
+      const g = App.game, p = g.player; p.revives = 0; p.iframes = 0; p.dashT = 0; g.buffs && (g.buffs.length = 0);
+      const foe = g.enemies.find((e) => !e.boss) || { name: 'Test Ogre' };
+      g.hurtPlayer(1e12, 'physical', foe);
+      for (let i = 0; i < 400 && UI.cur !== 'gameover'; i++) { g.update(1 / 60); await new Promise((r) => setTimeout(r, 5)); }
+      return { cur: UI.cur, dead: p.dead, slain: [...document.querySelectorAll('.go-grid li')].map((l) => l.textContent).find((t) => t.startsWith('Slain')), btns: [...document.querySelectorAll('.row button')].map((b) => b.textContent.trim()) };
+    });
+    log('game over:', JSON.stringify(go));
+    await shot('heroes_gameover');
     // delete the warrior
     await pg.evaluate(() => { UI.closeModals(); UI.showHeroes(); });
     const wid = await pg.evaluate(() => Save.heroes().find((h) => h.name === 'Brannoc').id);

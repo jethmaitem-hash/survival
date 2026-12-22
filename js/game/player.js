@@ -150,6 +150,7 @@ Object.assign(Game.prototype, {
     const p = this.player, s = p.stats;
     if (p.dead || this.over) return;
     if (!dot && (p.iframes > 0 || p.dashT > 0)) return;
+    this.lastHitBy = (src && (src.name || (src.def && src.def.name))) || (this.boss && !this.boss.dead ? this.boss.name : this.lastHitBy);
     if (this.hasBuff('invuln')) return;
     if (!dot && chance(s.dodge)) {
       this.fx.text(p.x, p.y - 40, 'DODGE', '#c0f0ff', 13);

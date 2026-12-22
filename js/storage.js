@@ -9,6 +9,8 @@ const SAVE_VERSION = 5;
 // Keys shared by every hero on this device; everything else belongs to the active hero.
 const ACCOUNT_KEYS = ['version', 'settings', 'roster', 'activeChar'];
 const MAX_HEROES = 6;
+// one-time fresh start: build 10 wipes every older save once (requested reset for the hero update)
+const SAVE_WIPE_TAG = 'laststand_wipe_b10';
 
 function defaultSave() {
   const classes = {};
@@ -65,7 +67,10 @@ const Save = {
   data: null,
   load() {
     let raw = null;
-    try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { console.warn('LocalStorage unavailable', e); }
+    try {
+      if (!localStorage.getItem(SAVE_WIPE_TAG)) { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_BACKUP_KEY); localStorage.setItem(SAVE_WIPE_TAG, '1'); }
+      raw = localStorage.getItem(SAVE_KEY);
+    } catch (e) { console.warn('LocalStorage unavailable', e); }
     let parsed = null;
     if (raw) {
       try { parsed = JSON.parse(raw); } catch (e) {

@@ -11,8 +11,8 @@ const { chromium, devices } = require('playwright');
   await pg.goto((process.env.GAME_URL || 'http://localhost:8765/index.html') + (spec.query || ''));
   if (spec.clear) { await pg.evaluate(() => localStorage.clear()); await pg.reload(); }
   // a fresh save opens hero creation; older specs get a ready-made hero that owns all basic classes
-  await pg.waitForFunction(() => typeof UI !== 'undefined' && (UI.cur === 'menu' || UI.cur === 'create'), null, { timeout: 15000 });
-  if (!spec.heroes) await pg.evaluate(() => { if (!Save.data.hero) { Save.createHero('Tester', 'warrior'); Save.data.hero.legacy = true; Save.validate(); Save.save(); UI.showMenu(); } });
+  await pg.waitForFunction(() => typeof UI !== 'undefined' && (UI.cur === 'menu' || UI.cur === 'create' || UI.cur === 'heroes'), null, { timeout: 15000 });
+  if (!spec.heroes) await pg.evaluate(() => { if (!Save.data.hero) { Save.createHero('Tester', 'warrior'); Save.data.hero.legacy = true; Save.validate(); Save.save(); } if (UI.cur !== 'menu') UI.showMenu(); });
   // the one-time story prologue would block tap-driven tests; tests that want it set spec.story
   if (!spec.story) await pg.evaluate(() => { storyData().seenIntro = true; Save.save(); });
   const dir = require('path').join(__dirname, 'shots') + '/'; require('fs').mkdirSync(dir, { recursive: true });
