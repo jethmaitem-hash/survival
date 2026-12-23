@@ -31,6 +31,7 @@ Object.assign(Game.prototype, {
     if (echo) { /* an Awakening echo: free, no cooldown */ } else if (ult) { if (p.ult < 100) { if (!this._ultWarn || this.time - this._ultWarn > 1) { this.fx.text(p.x, p.y - 50, 'ULTIMATE NOT READY', '#aaa', 11); this._ultWarn = this.time; } return; } p.ult = 0; }
     else { if (p.abilityCd > 0) { Input.st.manualAim = null; return; } p.abilityCd = Ab.cd * (1 - s.abilityCdr); }
     const cm = echo ? 1 : this.comboOnCast(ult); // Combo Arts: Blitz / Finisher (combos.js)
+    if (!echo) this.after(0.05, () => this.artOn(ult ? 'ult' : 'skill')); // Class Arts
     const ctx = {
       ult, power: s.atk * (ult ? s.ultDmg : s.abilityDmg) * (echo || 1) * cm, area: ult ? s.ultArea * Math.sqrt(s.area) : s.abilityArea * Math.sqrt(s.area),
       aimX: p.x + Math.cos(p.aim) * 260, aimY: p.y + Math.sin(p.aim) * 260, color: Ab.color, endX: p.x, endY: p.y,

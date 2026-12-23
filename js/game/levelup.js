@@ -117,8 +117,14 @@ Object.assign(Game.prototype, {
       let w = c.tier === 1 ? (c.spoils ? 2.5 : 6) : c.tier === 2 ? 11 : c.tier === 3 ? 16 : c.keystone ? 14 : 10;
       if (c.key && recipes.has(c.key)) w *= 2.3;
       if (p.specialty && p.specialty.path === c.path) w *= 1.5; // the specialty's school comes up more often
+      if (c.tier === 'spec' && c.branch !== this.classId) w *= 0.35; // build 32: an ancestor's signatures fade; your own class leads
       const rarity = c.tier === 1 ? this.rollUpRarity(minR) : c.tier === 3 || c.keystone ? 'legendary' : 'epic';
       pool.push({ w, c: { type: 'card', id: c.id, rarity } });
+    }
+    // Class Arts (data/classArts.js): the CURRENT class's own two signature mechanics, weighted high
+    for (const c of ARTS_BY_CLASS[this.classId] || []) {
+      const have = p.upgrades[c.id] || 0; if (have >= c.max) continue;
+      pool.push({ w: have ? 12 : 18, c: { type: 'card', id: c.id, rarity: have ? 'legendary' : 'epic' } });
     }
     // late-run pools (js/data/feats.js): Feats for every line from run level 30, Awakenings from 44
     if (p.level >= FEAT_LEVEL) for (const c of FEAT_CARDS) if (!p.upgrades[c.id] && this.upgradeUseful(c)) pool.push({ w: 5, c: { type: 'card', id: c.id, rarity: 'epic' } });
@@ -138,9 +144,9 @@ Object.assign(Game.prototype, {
     switch (c.type) {
       case 'card': {
         const C = CARD_BY_ID[c.id], have = p.upgrades[c.id] || 0, P = pathOf(C.arch, C.path);
-        const tierLbl = C.feat ? 'Feat · any class' : C.awaken ? 'Awakening · skill & ultimate' : C.keystone ? `${CLASSES[C.branch].name} Keystone` : C.tier === 'spec' ? `${CLASSES[C.branch].name} Signature` : C.spoils ? 'Spoils' : `${P.name} · Tier ${ROMAN[C.tier]}`;
+        const tierLbl = C.tier === 'art' ? `${CLASSES[C.cls].name} Art · only this class` : C.feat ? 'Feat · any class' : C.awaken ? 'Awakening · skill & ultimate' : C.keystone ? `${CLASSES[C.branch].name} Keystone` : C.tier === 'spec' ? `${CLASSES[C.branch].name} Signature` : C.spoils ? 'Spoils' : `${P.name} · Tier ${ROMAN[C.tier]}`;
         const mult = c.lb ? limitBreakMult(have - C.max) : 1;
-        return { title: (c.lb ? 'Limit Break: ' : '') + C.name, desc: cardText(C, c.rarity, mult) + (c.lb ? ` (Limit Break ${have - C.max + 1}/${LB_MAX})` : ''), icon: C.icon, color: C.tier === 1 ? RARITY[c.rarity].color : P.color, rarity: c.rarity, tag: tierLbl, lvl: c.lb ? `${have} → ${have + 1}` : `${have} → ${have + 1} / ${C.max}`, pathColor: P.color, keystone: C.tier === 3 };
+        return { title: (c.lb ? 'Limit Break: ' : '') + C.name, desc: (C.tier === 'art' ? artText(C, have + 1) + (have ? ' (rank II: stronger)' : '') : cardText(C, c.rarity, mult)) + (c.lb ? ` (Limit Break ${have - C.max + 1}/${LB_MAX})` : ''), icon: C.icon, color: C.tier === 1 ? RARITY[c.rarity].color : P.color, rarity: c.rarity, tag: tierLbl, lvl: c.lb ? `${have} → ${have + 1}` : `${have} → ${have + 1} / ${C.max}`, pathColor: P.color, keystone: C.tier === 3 };
       }
       case 'weapon': { const W = WEAPONS[c.id]; return { title: W.name, desc: W.desc, icon: 'w:' + c.id, color: RARITY[c.rarity].color, rarity: c.rarity, tag: 'New Weapon', lvl: 'NEW' }; }
       case 'wlevel': { const W = WEAPONS[c.w.id]; return { title: W.name, desc: WEAPON_LEVELS[c.w.level + 1].t, icon: 'w:' + c.w.id, color: RARITY[c.w.rarity].color, rarity: c.w.rarity, tag: 'Weapon Upgrade', lvl: `Lv ${c.w.level} → ${c.w.level + 1}` }; }
@@ -156,11 +162,13 @@ Object.assign(Game.prototype, {
       case 'card': {
         const C = CARD_BY_ID[c.id], have = p.upgrades[c.id] || 0, R = p.runFlags || (p.runFlags = { add: {}, min: {}, set: {} });
         const mult = c.lb ? limitBreakMult(have - C.max) : 1;
-        p.upgrades[c.id] = have + 1;
+        p.upgrades[c.id] = have + 1; p._upV = (p._upV || 0) + 1;
         const addMod = (k, v) => { p.runMods[k] = (p.runMods[k] || 0) + v; };
         if (C.tier === 1) {
           addMod(C.stat, cardValue(C, c.rarity) * mult);
           if (C.extra) for (const k in C.extra) addMod(k, C.extra[k] * CARD_RARITY_MULT[c.rarity] * mult);
+        } else if (C.tier === 'art') { // Class Arts work through their trigger (classArts.js), never as flat stats
+          this.notify(`${C.name}: ${artText(C, have + 1)}`, CLASS_ART_COLOR(C), 'crown');
         } else {
           if (C.mods) for (const k in C.mods) addMod(k, C.mods[k]);
           if (C.flagsAdd) for (const k in C.flagsAdd) R.add[k] = (R.add[k] || 0) + C.flagsAdd[k];

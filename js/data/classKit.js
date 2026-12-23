@@ -291,13 +291,14 @@ function cardValue(c, rarity) {
   return +(c.val * CARD_RARITY_MULT[rarity || 'common']).toFixed(3);
 }
 function cardText(c, rarity, mult = 1) {
+  if (c.tier === 'art') return artText(c, 1);
   if (c.tier !== 1) return c.text;
   const v = cardValue(c, rarity) * mult;
   let s = c.fmt === 'pct' ? `${c.label} +${Math.round(v * 100)}%` : `${c.label} +${+v.toFixed(2)}`;
   if (c.extra) for (const k in c.extra) s += ' · ' + statText(k, c.extra[k] * CARD_RARITY_MULT[rarity || 'common'] * mult);
   return s;
 }
-function pathOf(arch, path) { return path === 'spoils' ? { name: 'Spoils', color: '#ffd84a' } : path === 'feat' ? { name: 'Feat', color: '#ffb040' } : path === 'awaken' ? { name: 'Awakening', color: '#ff70ff' } : CLASS_PATHS[arch][path]; }
+function pathOf(arch, path) { return path === 'spoils' ? { name: 'Spoils', color: '#ffd84a' } : path === 'feat' ? { name: 'Feat', color: '#ffb040' } : path === 'awaken' ? { name: 'Awakening', color: '#ff70ff' } : path === 'art' ? { name: 'Class Art', color: '#ffb0ff' } : CLASS_PATHS[arch][path]; }
 // the card (of your class line) that a weapon evolution needs, by recipe key
 function cardForKey(arch, key) { return RUN_CARDS[arch].find((c) => c.key === key) || null; }
 

@@ -56,6 +56,7 @@ class Game {
     this.time += dt;
     this.updatePlayer(dt);
     this.updateCombos(dt);
+    this.updateArts(dt);
     this.updateThreat(dt);
     this.updateWaves(dt);
     // timers

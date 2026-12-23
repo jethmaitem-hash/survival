@@ -53,7 +53,7 @@ Object.assign(Game.prototype, {
   headStart(floor) {
     const p = this.player, target = Math.min(120, Math.round(floor <= 30 ? 3 + floor * 0.95 : 31 + 7 * Math.log2(floor / 30)));
     const play = AudioSys.play; AudioSys.play = () => {};
-    const score = (c) => c.type === 'wevo' ? 9 : c.type === 'weapon' ? 8 : c.type === 'wlevel' ? 6 : c.type === 'card' ? ((t) => (t === 3 ? 8 : t === 2 ? 6 : t === 'spec' ? 5.5 : 3))(CARD_BY_ID[c.id].tier) + (CARD_BY_ID[c.id].spoils ? -2 : 0) + ({ dmg: 3, maxhp: 2.5, atkspd: 2 }[CARD_BY_ID[c.id].key] || 0) + Math.random() : 1;
+    const score = (c) => c.type === 'wevo' ? 9 : c.type === 'weapon' ? 8 : c.type === 'wlevel' ? 6 : c.type === 'card' ? ((t) => (t === 3 ? 8 : t === 2 ? 6 : t === 'spec' ? 5.5 : t === 'art' ? 7 : 3))(CARD_BY_ID[c.id].tier) + (CARD_BY_ID[c.id].spoils ? -2 : 0) + ({ dmg: 3, maxhp: 2.5, atkspd: 2 }[CARD_BY_ID[c.id].key] || 0) + Math.random() : 1;
     try {
       while (p.level < target - 3) {
         p.level++; p.xpNext = this.xpForLevel(p.level);

@@ -593,6 +593,7 @@ const UI = {
         <div>${this.icon('trophy', '#ffd84a')}<div><b>Passive — ${esc(K.passive.name)}</b><small>${esc(K.passive.desc)}</small></div></div>${isRanged(id) ? `<div>${this.icon('shield', '#80d0ff')}<div><b>${esc(RANGED_TRAIT.name)}</b><small>${esc(RANGED_TRAIT.desc)}</small></div></div>` : ''}${(() => { const SP = specialtyOf(id); return SP ? `<div>${this.icon('crown', '#ffd84a')}<div><b>Specialty — ${esc(SP.name)}</b><small>${esc(SP.desc)}</small></div></div>` : ''; })()}
         <div>${this.icon('ability', Ab.color)}<div><b>[E] ${esc(Ab.name)}</b> <i>${Ab.cd}s</i><small>${esc(Ab.desc)}</small></div></div>
         <div>${this.icon('ult', Ul.color)}<div><b>[Q] ${esc(Ul.name)}</b> <i>Ultimate</i><small>${esc(Ul.desc)}</small></div></div>
+        ${(ARTS_BY_CLASS[id] || []).map((c) => `<div>${this.icon(c.icon, CLASS_ART_COLOR(c))}<div><b>Class Art — ${esc(c.name)}</b> <i>level-up card</i><small>${esc(artText(c, 1))}</small></div></div>`).join('')}
       </div>`;
   },
   showClassInfo(id) {
@@ -935,6 +936,7 @@ const UI = {
   // where a card leads: its place in the path hierarchy and what this pick moves you toward
   cardPathLine(g, c) {
     const C = CARD_BY_ID[c.id]; if (!C || C.spoils || C.tier === 'spec') return '';
+    if (C.tier === 'art') return ''; // the tag already says whose Art it is
     if (C.feat || C.awaken) { const P = pathOf(null, C.path); return `<small class="pathline" style="--pc:${P.color}"><strong>${P.name}</strong> ${C.feat ? 'A one-time upgrade open to every class' : 'Changes how your skill and ultimate work'}</small>`; }
     const arch = C.arch, P = CLASS_PATHS[arch][C.path], T = g.player.cls.tier, R = ['', 'I', 'II', 'III'];
     const steps = [1, 2, 3].map((t) => { const open = t === 1 || g.tierOpen(C.path, t), here = t === C.tier; return `<i class="${here ? 'here' : open ? 'open' : 'lock'}">${open ? '' : '🔒'}${R[t]}</i>`; }).join('<u>›</u>');
@@ -992,7 +994,7 @@ const UI = {
     const p = g.player;
     // build by path: ranks per path, keystones highlighted
     const arch = p.cls.arch, paths = PATH_IDS.map((pid) => { const P = CLASS_PATHS[arch][pid], n = [1, 2, 3].reduce((a, t) => a + g.pathRanks(pid, t), 0); return n ? `<span class="pathchip" style="--pc:${P.color}">${esc(P.name)} ${n}</span>` : ''; }).join('');
-    const keys = Object.keys(p.upgrades).filter((id) => CARD_BY_ID[id] && (CARD_BY_ID[id].tier === 3 || CARD_BY_ID[id].tier === 'spec')).map((id) => `<span class="pathchip key" title="${esc(CARD_BY_ID[id].text)}">${CARD_BY_ID[id].tier === 3 ? '♛ ' : ''}${esc(CARD_BY_ID[id].name)}</span>`).join('');
+    const keys = Object.keys(p.upgrades).filter((id) => CARD_BY_ID[id] && (CARD_BY_ID[id].tier === 3 || CARD_BY_ID[id].tier === 'spec' || CARD_BY_ID[id].tier === 'art')).map((id) => `<span class="pathchip key" title="${esc(CARD_BY_ID[id].tier === 'art' ? artText(CARD_BY_ID[id], p.upgrades[id]) : CARD_BY_ID[id].text)}">${CARD_BY_ID[id].tier === 3 ? '♛ ' : CARD_BY_ID[id].tier === 'art' ? '✦ ' : ''}${esc(CARD_BY_ID[id].name)}</span>`).join('');
     const ups = paths + keys;
     const ws = p.armory.map((w) => `<span>${this.icon('w:' + w.id, RARITY[w.rarity].color, 'ico sm')}${w.level}</span>`).join('');
     return ups || ws ? `<div class="build">${ws}${ups}</div>` : '';

@@ -82,8 +82,10 @@ Object.assign(Game.prototype, {
       if (o.drain) this.healPlayer(d * o.drain, true);
       p.ult = Math.min(100, p.ult + 0.05 * s.ultCharge);
       if (crit && o.critExplode) this.explode(e.x, e.y, o.critExplode, d * 0.5, '#a0f0ff', { raw: true, noCrit: true });
+      // Class Arts (classArts.js): hits and crits of your own attacks and weapons (never of Arts themselves)
+      if (!o.art && !o.dot && !o.chained && (o.fromAttack || o.direct || o.proj)) { if (crit) this.artOn('crit', e); this.artOn('hit', e); }
     }
-    if (e.hp <= 0) this.killEnemy(e, o.src);
+    if (e.hp <= 0) { this.killEnemy(e, o.src); if (!e.ally && !e.isAlly) this.artOn('kill', e); }
     return d;
   },
   applyBurn(e, dps) { e.burn.dps = Math.max(e.burn.dps, dps); e.burn.t = 3; },
@@ -319,7 +321,7 @@ Object.assign(Game.prototype, {
         if (dist2(pr.x, pr.y, e.x, e.y - e.r * 0.8) > rr * rr) continue;
         pr.hit.push(e.id);
         const far = pr.farBonus && dist2(pr.ox, pr.oy, e.x, e.y) > 300 * 300 ? 1 + pr.farBonus : 0;
-        this.dealDamage(e, pr.dmg, { el: pr.el, critBonus: pr.critBonus, knock: pr.knock, kAng: Math.atan2(pr.vy, pr.vx), src: pr.src, proj: true, direct: true, fromX: pr.ox, fromY: pr.oy, fromAttack: pr.fromAttack, chain: pr.chain, critExplode: pr.critExplode, burnMul: pr.burnMul, far, raw: pr.raw });
+        this.dealDamage(e, pr.dmg, { el: pr.el, critBonus: pr.critBonus, knock: pr.knock, kAng: Math.atan2(pr.vy, pr.vx), src: pr.src, proj: true, direct: true, fromX: pr.ox, fromY: pr.oy, fromAttack: pr.fromAttack, chain: pr.chain, critExplode: pr.critExplode, burnMul: pr.burnMul, far, raw: pr.raw, art: pr.art, isAbility: pr.isAbility });
         if (pr.splash) { this.damageArea(pr.x, pr.y, pr.splash, pr.dmg * 0.6 * (pr.splashMult || 1), { el: pr.el, exclude: [e.id], src: pr.src, noCrit: true }); this.fx.ring(pr.x, pr.y, pr.splash, pr.color || '#fff', 0.25, 3); this.fx.burst(pr.x, pr.y, pr.color || '#fff', 6, 140, 3, 0.35); }
         if (pr.explode) { this.explode(pr.x, pr.y, pr.explode, pr.dmg, pr.color || '#ff8020', { src: pr.src, el: pr.el }); if (pr.burnZone) this.addZone({ x: pr.x, y: pr.y, r: pr.explode * 0.6, dur: 3, dmg: pr.dmg * 0.25, el: 'fire', owner: 'p', kind: 'fire', color: '#ff6020' }); }
         if (pr.echo) { pr.echo = false; this.explode(pr.x, pr.y, 95 * this.player.stats.area, this.player.stats.atk * 2.6, '#80c0ff', { el: 'arcane', noCrit: true }); }
@@ -408,7 +410,7 @@ Object.assign(Game.prototype, {
           if (z.dmg) {
             let el = z.el;
             if (el === 'cycle') el = CYCLE_ELS[Math.floor(z.t * 2) % 3];
-            this.damageArea(z.x, z.y, z.r, z.dmg, { el, raw: true, noCrit: !z.crit, drain: z.drain, dot: true, silent: false, isAbility: true });
+            this.damageArea(z.x, z.y, z.r, z.dmg, { el, raw: true, noCrit: !z.crit, drain: z.drain, dot: true, silent: false, isAbility: true, art: z.art });
             if (z.slow) for (const e of this.enemiesNear(z.x, z.y, z.r, this.tmp)) { e.slowT = 1; e.slowAmt = z.slow; }
           }
           if (z.strikes) for (let i = 0; i < z.strikes; i++) { const a = rand(0, TAU), d = rand(0, z.r); this.lightningStrike(z.x + Math.cos(a) * d, z.y + Math.sin(a) * d, z.dmg * 2, 55); }

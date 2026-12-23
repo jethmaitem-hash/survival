@@ -145,6 +145,7 @@ Object.assign(Game.prototype, {
     if (p.dashCd > 0 || p.dead) return;
     this.breakFree && this.breakFree(); // dashing tears a net
     this.comboOnDash(p.x, p.y); // Combo Arts: Phantom Strike / Aftershock
+    this.after(0.18, () => this.artOn('dash')); // Class Arts (where the dash ends)
     let dx = mv.x, dy = mv.y;
     if (!dx && !dy) { dx = Math.cos(p.aim); dy = Math.sin(p.aim); }
     const dur = 0.17, sp = s.dashDist / dur;
@@ -188,6 +189,7 @@ Object.assign(Game.prototype, {
     p.shieldDelay = 4;
     if (d <= 0) { if (!dot) p.iframes = 0.3; return; }
     p.hp -= d;
+    if (!dot) this.artOn('hurt', src);
     if (src && !dot && src.mods && src.mods.includes('vampiric') && !src.dead) { const h = Math.min(src.maxHp - src.hp, src.maxHp * 0.12 + d * 2); if (h > 0) { src.hp += h; this.fx.text(src.x, src.y - src.r * 2 - 10, '+' + fmt(h), '#ff4060', 11); } }
     if (!dot) {
       p.hurtT = 0.25; p.iframes = 0.45; this.addShake(4); AudioSys.play('hurt');
