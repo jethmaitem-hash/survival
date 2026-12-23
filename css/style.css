@@ -659,3 +659,16 @@ button.title-avatar.title-avatar { position: fixed; top: max(12px, env(safe-area
 
 .combo-arts .lo-card { padding-bottom: 8px; cursor: default; }
 .combo-arts .lo-card i.seq { position: static; color: #ffd84a; font-size: 10.5px; font-style: normal; }
+
+/* build 33: ascension preview (tap a path, see your hero in it, then confirm) */
+.asc-preview { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 4px auto 8px; padding: 6px 14px; border-radius: 14px; background: rgba(0,0,0,0.35); border: 2px solid var(--rc); box-shadow: 0 0 22px color-mix(in srgb, var(--rc) 45%, transparent); max-width: 460px; }
+.asc-preview img.asc-from { width: 56px; height: 60px; object-fit: contain; opacity: 0.6; filter: grayscale(0.5); }
+.asc-preview img.asc-to { width: 108px; height: 120px; object-fit: contain; animation: ascPop 0.35s ease-out; }
+.asc-preview i { font-style: normal; font-size: 22px; color: var(--rc); }
+.asc-preview div { display: flex; flex-direction: column; text-align: left; }
+.asc-preview small { opacity: 0.7; font-size: 12px; }
+.asc-preview b { font-size: 22px; color: var(--rc); }
+@keyframes ascPop { from { transform: scale(0.7); opacity: 0.3; } to { transform: scale(1); opacity: 1; } }
+.card.asc.sel { outline: 3px solid var(--rc); outline-offset: 2px; box-shadow: 0 0 30px color-mix(in srgb, var(--rc) 80%, transparent); }
+.card.asc:not(.sel) { opacity: 0.72; }
+button.big.asc-go { background: var(--rc); color: #120a1e; font-weight: 800; }

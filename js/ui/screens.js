@@ -21,6 +21,7 @@ const UI = {
       if (this.acts[act]) { AudioSys.play('click'); this.acts[act].call(this, arg, el); }
     });
     window.addEventListener('keydown', (e) => {
+      if (this.cur === 'ascend' && e.code === 'Enter') { const b = this.root.querySelector('.asc-go'); if (b) b.click(); }
       if ((this.cur === 'levelup' || this.cur === 'ascend') && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { const i = +e.code.slice(-1) - 1; const c = this.root.querySelectorAll('.card')[i]; if (c) c.click(); }
     });
   },
@@ -432,6 +433,7 @@ const UI = {
     doReset() { Save.reset(); this.applySettings(); this.showCreate(true); this.toast('All heroes and progress reset'); },
     // in-run
     choose(i) { this.pickChoice(+i); },
+    ascPick(id) { const g = App.game; if (g) this.showAscension(g, id); },
     ascend(id) { const g = App.game; if (!g) return; this.hide(); g.paused = false; if (id === 'stay') g.declineAscension(); else g.ascend(id); Input.st.lmb = false; },
     equipFound(id) { const g = App.game; if (!g) return; if (g.equipFound(id)) AudioSys.play('buy'); this.showPause(g); },
     lvTree() { this.lvTreeOpen = !this.lvTreeOpen; this.renderLevelUp(); },
@@ -1002,18 +1004,22 @@ const UI = {
   // ===================================================================
   // IN-RUN: ASCENSION (choose the next branch of the class tree)
   // ===================================================================
-  showAscension(g) {
-    g.paused = true; this.cur = 'ascend';
+  // build 33: tap a path to preview your hero in it, then confirm (tapping no longer ascends at once)
+  showAscension(g, sel) {
+    const first = !sel; g.paused = true; this.cur = 'ascend';
     const C = g.player.cls, opts = g.ascendOptions();
-    AudioSys.play('evolve');
-    this.root.innerHTML = `<div class="overlay levelup ascend"><h2>ASCENSION</h2><p>Level ${g.player.level} — choose the path your ${esc(C.name)} will take</p>
+    if (!opts.some((o) => o.id === sel)) sel = opts.length ? opts[0].id : null;
+    if (first) AudioSys.play('evolve');
+    const S = sel && CLASSES[sel];
+    this.root.innerHTML = `<div class="overlay levelup ascend"><h2>ASCENSION</h2><p>Level ${g.player.level} — tap a path to see your ${esc(C.name)} in it, then confirm</p>
+      ${S ? `<div class="asc-preview" style="--rc:${TIER_COLORS[S.tier]}"><img class="asc-from" src="${this.heroImg(C.id || g.classId)}"><i>➜</i><img class="asc-to" src="${this.heroImg(sel, true)}"><div><small>${esc(C.name)} becomes</small><b>${esc(S.name)}</b></div></div>` : ''}
       <div class="cards asc-cards">${opts.map((o) => {
         const K = CLASSES[o.id], Ab = ABILITIES[K.active], Ul = ABILITIES[K.ult], col = TIER_COLORS[K.tier];
-        return `<button class="card asc" data-act="ascend" data-arg="${o.id}" style="--rc:${col}"><small class="tag">${TIER_NAMES[K.tier]} · Tier ${K.tier}</small><img class="asc-hero" src="${this.heroImg(o.id)}"><b>${esc(K.name)}</b><span>${esc(K.desc)}</span>
+        return `<button class="card asc ${o.id === sel ? 'sel' : ''}" data-act="ascPick" data-arg="${o.id}" style="--rc:${col}"><small class="tag">${TIER_NAMES[K.tier]} · Tier ${K.tier}</small><img class="asc-hero" src="${this.heroImg(o.id)}"><b>${esc(K.name)}</b><span>${esc(K.desc)}</span>
           <span class="asc-kit"><i>Passive</i> ${esc(K.passive.name)}<br><i>Ability</i> ${esc(Ab.name)}<br><i>Ultimate</i> ${esc(Ul.name)}</span>
           <em>${o.unlocked ? 'Already unlocked' : `Trial: survive ${o.need} ${g.journey ? 'floors' : 'waves'} to unlock forever`}</em></button>`;
       }).join('')}</div>
-      <div class="row"><button data-act="ascend" data-arg="stay">Stay ${esc(C.name)} (take a legendary reward)</button></div></div>`;
+      <div class="row">${S ? `<button class="big asc-go" data-act="ascend" data-arg="${sel}" style="--rc:${TIER_COLORS[S.tier]}">✦ Ascend as ${esc(S.name)}</button>` : ''}<button data-act="ascend" data-arg="stay">Stay ${esc(C.name)} (take a legendary reward)</button></div></div>`;
     this.root.classList.add('on');
   },
   // PATH GUIDE — the whole class-unique hierarchy of the hero's class line in one place
