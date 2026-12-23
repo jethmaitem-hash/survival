@@ -60,9 +60,10 @@ Object.assign(Game.prototype, {
     if (this.journey) this.waveT = Math.min(this.waveT, this.waveDur * 3);
     else if (this.waveT >= this.waveDur) this.nextWave();
     // horde event mid-wave
-    // tower battle floors: one finite army in squads (js/game/army.js), no endless spawning
-    if (this.armyActive()) { this.updateArmy(dt); return; }
-    this.army = null;
+    // tower battle floors: the army marches in squads (js/game/army.js) AND, build 31, the endless
+    // stream of foes from before the armies never stops (lighter while the army's main host marches)
+    const armyOn = this.armyActive();
+    if (armyOn) this.updateArmy(dt); else this.army = null;
     if (!this.hordeDone && this.waveT > this.waveDur * 0.5 && this.wave >= 4 && !this.boss && this.wave % 10 !== 0) {
       this.hordeDone = true;
       if (Math.random() < 0.35) this.hordeRing();
@@ -70,7 +71,8 @@ Object.assign(Game.prototype, {
     // continuous spawning towards a target population
     const w = this.wave, isBossWave = !!(this.boss || this.bossWarn);
     const K = this.journey && this.floorKind || FLOOR_KINDS.battle;
-    const tMul = (this.trial && this.trial.spawnMul || 1) * (this.journey && (this.floorCleared || (this.captain && this.floorKills >= floorNeed(w))) ? 0.3 : 1) * (K.pop || 1);
+    const hostMarching = armyOn && this.army && this.army.queue.length;
+    const tMul = (this.trial && this.trial.spawnMul || 1) * (this.journey && (this.floorCleared || (this.captain && this.floorKills >= floorNeed(w))) ? 0.3 : 1) * (K.pop || 1) * (hostMarching ? 0.5 : armyOn ? 0.75 : 1);
     const target = Math.min(this.maxEnemies, Math.floor((12 + w * 3 + Math.pow(w, 1.25)) * tMul * (1 + this.diff.spawn) * (isBossWave ? (this.journey ? 0 : 0.35) : 1)));
     const rate = (1.8 + w * 0.35) * tMul * ((K.rate || 1) / (K.pop || 1)) * (1 + this.diff.spawn) * (isBossWave ? 0.4 : 1) * (this.waveT < 3 && w > 1 ? 2.5 : 1);
     const alive = this.enemies.length;

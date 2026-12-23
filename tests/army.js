@@ -21,7 +21,7 @@ module.exports = { device: 'iPhone 13', async run(pg, shot, log) {
     }
     out.t = Math.round(t); out.roles = Object.keys(roles).join(','); out.rally = rally; out.maxAlive = maxAlive; out.extra = spawnedAfter;
     if (!g.floorCleared) F('floor not cleared in 160s: kills ' + g.floorKills + '/' + A.need + ' captain ' + (g.captain ? (g.captain.dead ? 'dead' : Math.round(g.captain.hp) + '/' + Math.round(g.captain.maxHp) + ' d=' + Math.round(Math.hypot(g.captain.x - p.x, g.captain.y - p.y))) : 'none') + ' alive ' + g.enemies.filter((e) => !e.dead).length + ' reinf ' + A.reinf);
-    if (spawnedAfter > 0) F('foes spawned outside the army: ' + spawnedAfter);
+    if (spawnedAfter < 1) F('no endless stream beside the army'); // build 31: the endless stream runs beside the army
     for (const k of ['front', 'bearer']) if (!roles[k]) F('role ' + k);
     if (!roles.ranged && !roles.catch) F('no back line');
     if (!rally) F('no rally');

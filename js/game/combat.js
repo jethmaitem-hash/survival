@@ -132,7 +132,7 @@ Object.assign(Game.prototype, {
     e.dead = true; e.deathT = 0;
     if (!e.noCorpse) { this.corpses.push(e); if (this.corpses.length > 70) this.corpses.shift(); }
     const p = this.player;
-    if (!e.summoned || e.def.xp >= 1) { this.kills++; if (!e.objective) this.floorKills = (this.floorKills || 0) + (e.champion ? 5 : e.elite ? 3 : 1); this.killsBy[e.type] = (this.killsBy[e.type] || 0) + 1; }
+    if (!e.summoned || e.def.xp >= 1) { this.kills++; if (!e.objective && (!this.army || e.sq || e.captain)) this.floorKills = (this.floorKills || 0) + (e.champion ? 5 : e.elite ? 3 : 1); /* build 31: on army floors only the army counts; the endless stream is pressure */ this.killsBy[e.type] = (this.killsBy[e.type] || 0) + 1; }
     if (src) this.weaponKills[src] = (this.weaponKills[src] || 0) + 1;
     p.combo++; p.comboT = 2.5; this.maxCombo = Math.max(this.maxCombo, p.combo);
     p.ult = Math.min(100, p.ult + (e.boss ? 40 : e.elite ? 4 : 0.6) * p.stats.ultCharge);
