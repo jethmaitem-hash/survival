@@ -208,8 +208,11 @@ Object.assign(Game.prototype, {
         return toward;
       }
       case 'stalker': {
-        if (A.state === 'ambush') { A.st -= dt; e.alpha = 1; if (A.st <= 0) { A.state = 'move'; A.cd = rand(3.5, 5.5); } return [toward[0] * 2.4, toward[1] * 2.4]; }
-        e.alpha = 0.3 + 0.1 * Math.sin(A.t * 4);
+        // build 33: hit-and-run. One strike from behind, then it flees and stays visible (no more hugging the hero)
+        if (A.state === 'ambush') { A.st -= dt; e.alpha = 1; if (A.st <= 0 || e.contactCd > 0.3) { A.state = 'flee'; A.st = 2.6; A.cd = rand(6, 9); e.contactCd = 2.6; } return [toward[0] * 2.2, toward[1] * 2.2]; }
+        if (A.state === 'flee') { A.st -= dt; e.alpha = 0.85; e.contactCd = Math.max(e.contactCd, 0.2); if (A.st <= 0) A.state = 'move'; return [-toward[0] * 1.3, -toward[1] * 1.3]; }
+        e.alpha = 0.65 + 0.1 * Math.sin(A.t * 4);
+        if (d < 150) return [-toward[0] * 0.9, -toward[1] * 0.9]; // waits at a distance for its next ambush
         if (A.cd <= 0 && d < 700) {
           const mvA = Math.atan2(p.vy, p.vx), behind = (Math.abs(p.vx) + Math.abs(p.vy) > 20) ? mvA + Math.PI : rand(0, TAU);
           this.fx.burst(e.x, e.y - 15, '#a040ff', 12, 120, 3, 0.4);

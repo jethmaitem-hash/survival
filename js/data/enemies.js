@@ -14,7 +14,7 @@ const ENEMIES = {
   darkmage: { name: 'Dark Mage', hp: 48, speed: 80, dmg: 14, xp: 4, r: 14, ai: 'caster', keep: 300, shot: { cd: 2.4, speed: 300, sprite: 'orb', color: '#c060ff', r: 8, dmg: 1 }, teleport: true, wave: 6, w: 5, el: 'arcane', desc: 'Ranged magic; teleports away.' },
   exploder: { name: 'Exploder', hp: 30, speed: 135, dmg: 30, xp: 2, r: 13, ai: 'exploder', blast: 80, wave: 8, w: 5, el: 'fire', desc: 'Explodes when close.' },
   darkknight: { name: 'Dark Knight', hp: 420, speed: 72, dmg: 32, xp: 14, r: 20, ai: 'knight', armor: 0.4, wave: 11, w: 4, desc: 'Heavy armor; powerful cleaves.' },
-  stalker: { name: 'Shadow Stalker', hp: 90, speed: 150, dmg: 22, xp: 7, r: 14, ai: 'stalker', wave: 11, w: 4, flying: true, desc: 'Teleports behind you to ambush.' },
+  stalker: { name: 'Shadow Stalker', hp: 90, speed: 150, dmg: 18, xp: 7, r: 14, ai: 'stalker', wave: 11, w: 4, flying: true, desc: 'Blinks behind you, strikes once, then flees.' },
   venom: { name: 'Venom Crawler', hp: 140, speed: 96, dmg: 16, xp: 7, r: 18, ai: 'crawler', wave: 16, w: 4, el: 'poison', desc: 'Leaves poison pools.' },
   reaper: { name: 'Soul Reaper', hp: 180, speed: 85, dmg: 18, xp: 10, r: 16, ai: 'reaper', keep: 260, shot: { cd: 2.2, speed: 220, sprite: 'orb', color: '#60ffd0', r: 8, homing: 2.2, dmg: 1 }, wave: 16, w: 3, flying: true, el: 'spirit', desc: 'Homing souls; summons spirits.' },
   firedemon: { name: 'Fire Demon', hp: 260, speed: 82, dmg: 22, xp: 12, r: 18, ai: 'caster', keep: 240, shot: { cd: 2.0, speed: 320, sprite: 'orb', color: '#ff6020', r: 9, dmg: 1, fireZone: true }, wave: 21, w: 3, el: 'fire', desc: 'Fireballs leave burning ground.' },

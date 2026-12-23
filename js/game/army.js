@@ -252,7 +252,8 @@ Object.assign(Game.prototype, {
     p.rootT = t; p.bindImmune = t + 2.2;
     this.fx.text(p.x, p.y - 56, 'BOUND! Dash to break free', '#ffd84a', 13); AudioSys.play('warning');
     // the hunt closes in: stalkers blink beside you
-    for (const e of this.enemies) if (e.sq && !e.dead && e.def.ai === 'stalker' && dist2(e.x, e.y, p.x, p.y) < 700 * 700) this.teleportEnemy(e, p.x, p.y, 110);
+    let nb = 0; // at most two blink in, and they keep their hit-and-run
+    for (const e of this.enemies) if (nb < 2 && e.sq && !e.dead && e.def.ai === 'stalker' && e.ai.state !== 'flee' && dist2(e.x, e.y, p.x, p.y) < 700 * 700) { this.teleportEnemy(e, p.x, p.y, 110); nb++; }
     return true;
   },
   breakFree() { const p = this.player; if (p.rootT > 0) { p.rootT = 0; this.fx.text(p.x, p.y - 50, 'BROKE FREE', '#80ffb0', 12); this.fx.burst(p.x, p.y - 10, '#e0c080', 14, 160, 3, 0.4); } },
