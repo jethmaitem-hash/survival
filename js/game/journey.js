@@ -6,7 +6,7 @@
 // a guardian. Sections of 10 floors are themed after the six REGIONS.
 // Guardian floors become checkpoints you can start later runs from.
 // =====================================================================
-const GATE_AUTO = 30; // seconds before the stairway pulls you up anyway
+const GATE_AUTO = 10; // seconds before the stairway pulls you up anyway
 Object.assign(Game.prototype, {
   initJourney(opts) {
     this.journey = this.mode === 'endless';
